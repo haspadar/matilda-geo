@@ -1,4 +1,4 @@
-# Обязательное ядро для golangci-lint 2.16.0
+# Required checks for golangci-lint 2.16.0
 version: "2"
 run:
   tests: true
@@ -7,7 +7,7 @@ run:
 linters:
   default: none
   enable:
-    # Корректность, ошибки и данные
+    # Correctness, error handling and data
     - govet
     - staticcheck
     - errcheck
@@ -19,7 +19,7 @@ linters:
     - makezero
     - bidichk
     - gosec
-    # Структура, копипаста и читаемость
+    # Structure, duplication and readability
     - dupl
     - gocritic
     - gochecknoinits
@@ -43,7 +43,7 @@ linters:
         - name: var-naming
         - name: early-return
         - name: indent-error-flow
-    # Ниже настройки дополнительных проверок. Включение через -E или список enable.
+    # Enable these optional checks with -E or add them to the enable list.
     depguard:
       rules:
         domain:
@@ -53,9 +53,9 @@ linters:
             - "!$test"
           deny:
             - pkg: "net/http"
-              desc: "Вынеси HTTP в транспортный адаптер"
+              desc: "Move HTTP handling to a transport adapter"
             - pkg: "database/sql"
-              desc: "Вынеси SQL в адаптер хранилища"
+              desc: "Move SQL queries to a storage adapter"
   exclusions:
     generated: strict
     presets: []
