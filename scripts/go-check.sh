@@ -31,6 +31,7 @@ case "$operation" in
         printf 'Успешных тестовых событий: %s; отчёт: .reports/tests.json\n' "$passed"
         if [ "$status" -ne 0 ]; then
             printf 'Запуск Go-тестов завершился с кодом %s\n' "$status" >&2
+            cat .reports/tests.json >&2 || printf 'Не удалось прочитать отчёт Go-тестов\n' >&2
             exit "$status"
         fi
         if [ "$passed" -eq 0 ]; then
