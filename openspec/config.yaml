@@ -1,0 +1,4 @@
+schema: spec-driven
+context: |
+  Write all artifacts in English. matilda-geo is a standalone worldwide
+  geographic reference service for applications that share place data.
