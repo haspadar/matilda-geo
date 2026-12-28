@@ -29,7 +29,11 @@ source record does not establish dissolution.
 
 Keep each external match or administrative claim traceable to its subject,
 relationship, target, applicable administrative level, source reference,
-observation date and basis. Record whether a match is a candidate or
+observation date and basis. Identify the revision or snapshot used for
+each claim. When a publisher replaces files at the same URL, keep a
+release identifier or a checksum to distinguish the versions.
+
+Record whether a match is a candidate or
 confirmed, and whether the claim has direct evidence or follows by inference.
 
 The regional directory confirms Linda's membership by name. Matching Linda

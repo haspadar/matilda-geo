@@ -22,10 +22,16 @@ SHALL NOT establish creation, dissolution or continuity of an object.
 
 For each external match or administrative claim the catalogue SHALL retain
 the subject, relationship, target, applicable administrative level, source
-reference, observation date and basis for the claim. It SHALL distinguish
+reference, observation date and basis for the claim. The reference SHALL identify the
+specific revision or snapshot used. The catalogue SHALL distinguish
 candidate matches from confirmed matches and direct evidence from inference.
 It SHALL retain conflicting claims and leave the disputed conclusion
 unresolved until evidence resolves the conflict.
+
+#### Scenario: A publisher replaces a file at the same URL
+
+- **WHEN** two claims come from different releases at one address
+- **THEN** each claim identifies its own release even after the file changes
 
 #### Scenario: Membership is known but the external match is uncertain
 
