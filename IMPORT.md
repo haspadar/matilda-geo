@@ -1,35 +1,118 @@
-# Importing source records
+# Trial import of German municipal records
 
-The importer is still at the design stage. The [import requirements](openspec/specs/record-import/spec.md)
-apply the [place identity model](MODEL.md). Providers, storage, identifier
-formats and the API remain undecided.
+The offline Go trial compares municipal codes from one GV100AD release and
+one GeoNames snapshot. It reads a prepared CSV projection from standard input
+and writes a JSON report to standard output. It does not write to a database
+or expose an API.
 
-## From an observation to a claim
+A shared code is a candidate match, not confirmed geographic identity.
+Missing codes do not establish dissolution. This trial does not match
+settlements or decide municipal membership conflicts. The broader
+[import requirements](openspec/specs/record-import/spec.md) and
+[place identity model](MODEL.md) remain the basis for future import work.
 
-Identify an observation by its source, exact revision or snapshot, record
-locator within that version and observation date. Keep the source reference
-and a release identifier or checksum when a URL can serve changing files.
-Processing time does not replace the observation date or establish when a
-geographic change took effect.
+## Run the sample
 
-Before matching, check that this provenance is present. Report missing
-provenance with the available input location and reason. Derive no claims
-from that record. Mark an interrupted load incomplete. A missing record,
-including an omission from a complete load, does not retract earlier
-evidence or establish dissolution.
+Set up Go as described in [Contributing](CONTRIBUTING.md), then run from the
+repository root:
 
-| Input case | Decision |
+```sh
+go run ./cmd/de-import -register 3 -geonames 4 < cmd/de-import/testdata/sample.csv
+```
+
+The sample contains selected real municipal observations with
+[source credits](cmd/de-import/testdata/CREDITS.md). Both flags are required
+positive counts of distinct observations expected from each source.
+Use independent counts so the command can detect a file cut short at a row
+boundary. The sample yields two shared codes, one register-only code and
+two GeoNames-only codes.
+
+## Prepare the nationwide comparisons
+
+Use the two GV100AD archives and two GeoNames Parquet files linked in
+[the German comparison](GERMANY.md#input-versions-and-credits). In a separate
+directory, place the unmodified UTF-8 text members from the archives as
+`2024.txt` and `2026.txt`, and the Parquet files as `23_03_2025.parquet` and
+`03_12_2026.parquet`.
+
+Run the [projection script](cmd/de-import/project.sql) from that directory
+with DuckDB (checked with version 2.0.1). Replace the example path with your
+checkout path:
+
+```sh
+duckdb -bail < /path/to/cmd/de-import/project.sql
+```
+
+The script checks SHA-256 digests of the original text and Parquet files
+before projecting them. The text digests differ from the archive digests
+listed in GERMANY.md. It filters GV100AD municipality records and German
+GeoNames ADM4 records, preserving codes as text. It writes `earlier.csv`,
+`later.csv` and a selected `sample.csv` in the input directory.
+
+From the repository root, compare the two pairs separately, replacing
+`/path/to/inputs` with that directory:
+
+```sh
+go run ./cmd/de-import -register 10752 -geonames 10784 < /path/to/inputs/earlier.csv
+go run ./cmd/de-import -register 10743 -geonames 10751 < /path/to/inputs/later.csv
+```
+
+The Go command trusts the prepared projection. It validates its format and
+expected observation counts. It does not authenticate the source files.
+
+Both runs reproduced the [nationwide counts](GERMANY.md#nationwide-code-comparison)
+and the [unmatched codes](GERMANY.md#what-happened-to-the-exceptions).
+Neither pair contained ambiguous codes or observation collisions. For example,
+the later GeoNames snapshot still lists Mechelroda under `16071055`. The
+register no longer lists that code. Establishing what happened requires
+separate evidence from the change register.
+
+## Input and validation
+
+The CSV header must be exactly:
+
+```csv
+source,revision,observed,locator,code,name
+```
+
+Use `gv100ad` or `geonames` as the source, a lowercase SHA-256 digest as the
+revision, an ISO date (`YYYY-MM-DD`) as the observation date, a positive
+decimal locator without leading zeros, an eight-digit municipal code and
+a nonblank UTF-8 name. The locator is the original GV100AD line number or
+GeoNames ID. Each source must have one revision and observation date per run.
+
+An observation is identified by its source, revision, date and locator.
+Identical retries count once. Different code or name values for that identity
+form a collision. All variants appear outside the code groups.
+The colliding identity still counts once toward the expected source count.
+Malformed records, mixed snapshots, read failures and a count mismatch
+produce a nonzero exit with a diagnostic on standard error and no successful
+comparison report. A count match alone does not prove that the correct
+observations were supplied.
+
+## Read the report
+
+The JSON contains `summary`, `groups` and `collisions`. The summary counts
+code groups in each status, plus the number of colliding observation identities:
+
+| Status | Meaning |
 | --- | --- |
-| The same observation is retried tomorrow | Keep its original date and conclusions. Do not duplicate claims, matches or conflicts |
-| A new snapshot at the same URL repeats the record | Retain both versions, even if the value is unchanged |
-| Different content uses the same observation identity | Report an observation collision. Do not replace evidence silently or let arrival order establish either value |
-| A record lacks an observation date | Report the rejected input and derive no claim |
-| A load ends before all records arrive | Report an incomplete load and retain earlier evidence |
+| `shared` | Exactly one usable observation on each side has the code |
+| `register_only` | One usable GV100AD observation and no usable GeoNames observation |
+| `geonames_only` | One usable GeoNames observation and no usable GV100AD observation |
+| `ambiguous` | More than one usable observation on either side has the code |
 
-An observation collision concerns the identity of the input evidence.
-Retain both variants for review. Reassess earlier conclusions that depend
-on the disputed input. Neither variant alone can establish a fact while
-the collision remains unresolved.
+Each group has `code`, `status`, `gv100ad` and `geonames`. Each source array
+retains `revision`, `observed`, `locator` and `name` for every usable record.
+Each collision retains `source`, `revision`, `observed`, `locator` and
+`variants`, whose entries contain `code` and `name`.
+
+The report is deterministic when input rows are reordered or identical rows
+are retried. Collision variants are preserved without selecting a winner.
+Observation dates describe the source records, not when a geographic change
+took effect. Paired snapshots may cover different dates.
+
+## Beyond the municipal trial
 
 For each valid observation, consider the object's role before attaching it
 to a place. Keep unmatched observations and all plausible candidates with
@@ -44,7 +127,7 @@ even when one source item describes both. In the [settlement check](SETTLEMENTS.
 Linda's and Köttendorf's GeoNames links remain candidates. Direct evidence
 of membership by name does not confirm those external links.
 
-## Decide whether claims conflict
+### Decide whether claims conflict
 
 Compare the subject, relationship, administrative level and applicable
 date before reporting a conflict. Preserve each claim's evidence and keep
@@ -62,7 +145,7 @@ If two observations instead named different municipalities on separate
 dates, without evidence covering the intervening period, report a gap in
 temporal evidence. Do not invent a transfer date or simultaneous conflict.
 
-### Example of a true conflict report
+### Example of a membership dispute
 
 Everything in the following example is fictional. It illustrates report
 content, not a file format or API contract. Assume the evidence confirms

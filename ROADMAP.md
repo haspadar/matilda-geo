@@ -19,12 +19,15 @@ The model separates settlement identity from municipal membership and
 records when a change took effect independently of when a source reported
 it. Data providers, storage and the API remain undecided.
 
+The [offline trial](IMPORT.md) compares projected German municipal codes,
+checks observation provenance and expected counts, and reports candidate
+matches, unmatched codes, ambiguity and input collisions. It does not persist
+data, establish place identity or resolve settlement membership conflicts.
+
 ## Next steps
 
-The [import design](IMPORT.md) describes observation identity, matching,
-incomplete inputs and conflict reporting. No importer runs yet.
-
-1. Run a trial import with source references and report conflicts
+1. Extend import work beyond municipal code candidates to evidence-backed
+   place matching and relationship claims under the [import requirements](openspec/specs/record-import/spec.md)
 2. Select display names by language and retain alternative spellings for search
 3. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
 4. Test updates and migration with applications that already store place identifiers
