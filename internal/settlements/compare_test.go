@@ -79,6 +79,59 @@ func TestLinkRoles(t *testing.T) {
 	}
 }
 
+func TestGreatCircleDistance(t *testing.T) {
+	for _, tt := range []struct {
+		name                   string
+		latitude, from, to     float64
+		angularDistanceDegrees float64
+	}{
+		{"opposite meridians at sixty degrees north", 60, 0, 180, 60},
+		{"short path across the antimeridian", 0, 179, -179, 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := s.Snapshot{
+				Items:  []s.Item{{ID: "Q1", Lat: tt.latitude, Lon: tt.from, Links: []s.Link{{ID: "1", Rank: "preferred"}}}},
+				Places: []s.Place{{ID: "1", Class: "P", Lat: tt.latitude, Lon: tt.to}},
+			}
+			matches := compare(t, input)[0].Results[0].Matches
+			if len(matches) != 1 {
+				t.Fatalf("expected one direct match, got %+v", matches)
+			}
+			want := tt.angularDistanceDegrees * math.Pi / 180 * 6371000
+			if matches[0].Reason != "direct" || math.Abs(matches[0].Distance-want) > 1e-6 {
+				t.Errorf("distance: %+v, want %f metres", matches[0], want)
+			}
+		})
+	}
+}
+
+func TestCodeEvidence(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		code      string
+		directory []s.Entry
+		want      string
+	}{
+		{"direct agreement preserves leading zeros", "01234000", []s.Entry{{Item: "Q1", Code: "01234000"}}, "same"},
+		{"unknown directory code", "07232096", []s.Entry{{Item: "Q1"}}, "unavailable"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := s.Snapshot{
+				Items:     []s.Item{{ID: "Q1", Links: []s.Link{{ID: "1", Rank: "normal"}}}},
+				Places:    []s.Place{{ID: "1", Class: "P", Code: tt.code}},
+				Directory: tt.directory,
+			}
+			matches := compare(t, input)[0].Results[0].Matches
+			if len(matches) != 1 {
+				t.Fatalf("expected one match, got %+v", matches)
+			}
+			if matches[0].CodeComparison != tt.want || matches[0].Place.Code != tt.code {
+				t.Errorf("code evidence: %+v, want %s", matches[0], tt.want)
+			}
+		})
+	}
+}
+
 func TestRetries(t *testing.T) {
 	a := s.Place{ID: "1", Class: "P"}
 	b := s.Place{ID: "2", Class: "ADM4"}

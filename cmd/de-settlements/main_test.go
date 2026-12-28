@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"testing"
@@ -26,10 +25,12 @@ func TestSample(t *testing.T) {
 	if len(input) != 2 || len(reports) != 2 {
 		t.Fatalf("cutoffs: %d in, %d out", len(input), len(reports))
 	}
-	for i, date := range []string{"2025-03-23", "2026-12-03"} {
+	for i, expected := range []struct{ date, digest string }{
+		{"2025-03-23", "753d3af7b796837e3c0d3fdb5988ff85cabdf639b6ab63bea035c0dda8bcdfb0"},
+		{"2026-12-03", "105818394c11d299b30affbb115e20c9cc6981ee4d10d832a5cdb2e1f07cde70"},
+	} {
 		source, report := input[i], reports[i]
-		digest, err := hex.DecodeString(report.Digest)
-		if err != nil || len(digest) != 32 || source.Digest != report.Digest || report.Date != date {
+		if source.Digest != report.Digest || report.Digest != expected.digest || report.Date != expected.date {
 			t.Fatalf("unexpected provenance: %s %s", report.Date, report.Digest)
 		}
 		checkCounts(t, source, report)
