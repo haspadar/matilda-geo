@@ -11,7 +11,7 @@ import (
 
 func TestPinnedRevisions(t *testing.T) {
 	t.Parallel()
-	reports := sampleReports(t, "Ru")
+	reports := sampleReports(t, "RU")
 	for i, expected := range []struct{ item, early, late string }{
 		{"Q1726", "2327715779", "2577495388"},
 		{"Q1796772", "2206848990", "2569436698"},
@@ -89,6 +89,7 @@ func TestInvalidRequests(t *testing.T) {
 	for _, args := range [][]string{
 		nil, {"-lang"}, {"-other", "en"}, {"-lang", "en", "-lang", "fr"},
 		{"-lang", "en-US"}, {"-lang", "e"}, {"-lang", "1a"}, {"-lang", "é"}, {"-lang", "Ka"}, {"-lang", " en"},
+		{"-lang", ""}, {"-lang", "a1"},
 	} {
 		var out bytes.Buffer
 		if err := run(args, &out); err == nil || out.Len() != 0 {
