@@ -1,7 +1,8 @@
 # Roadmap
 
-The Go development environment and CI are ready. We are now
-[comparing geographic data sources](SOURCES.md) for a worldwide catalogue.
+The Go development environment and CI are ready. The
+[source comparison](SOURCES.md) and German examples now inform the
+[place identity model](MODEL.md) for a worldwide catalogue.
 
 ## Germany comparison
 
@@ -14,14 +15,15 @@ on two dates with regional evidence. It confirms Linda's membership in
 Mellingen from 1 January 2026 and shows why a direct parent in Wikidata
 can be a locality within a municipality.
 
-Next, we propose using these cases to define place identity and dated
-administrative relationships, distinguishing effective dates from source
-observation dates and direct evidence from inference. Sources, technologies
-and the API remain undecided.
+The model separates settlement identity from municipal membership and
+records when a change took effect independently of when a source reported
+it. Data providers, storage and the API remain undecided.
 
-## Later work
+## Next steps
 
-The sequence depends on the findings.
+Next, design the import with source references, observation dates and
+claim evidence, preserving candidate matches, inferences and conflicts.
+Later steps depend on those findings.
 
 1. Import records with their source references and report conflicts
 2. Select display names by language and retain alternative spellings for search
