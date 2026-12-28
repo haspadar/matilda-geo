@@ -1,0 +1,37 @@
+version: '3'
+env:
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+vars:
+  VULN: v1.11.0
+  LINT: v2.16.0
+  ACTIONLINT: v1.7.12
+  TOOLS: '{{.ROOT_DIR}}/.tools'
+tasks:
+  tools:
+    cmds:
+      - mkdir -p '{{.TOOLS}}/golangci-{{.LINT}}' '{{.TOOLS}}/govulncheck-{{.VULN}}' '{{.TOOLS}}/actionlint-{{.ACTIONLINT}}'
+      - GOBIN='{{.TOOLS}}/golangci-{{.LINT}}' go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.LINT}}
+      - GOBIN='{{.TOOLS}}/govulncheck-{{.VULN}}' go install golang.org/x/vuln/cmd/govulncheck@{{.VULN}}
+      - GOBIN='{{.TOOLS}}/actionlint-{{.ACTIONLINT}}' go install github.com/rhysd/actionlint/cmd/actionlint@{{.ACTIONLINT}}
+      - go mod download
+  lint:
+    cmds:
+      - sh scripts/go-check.sh lint
+  test:
+    cmds:
+      - sh scripts/go-check.sh test
+  diagnose:
+    cmds:
+      - sh scripts/go-check.sh diagnose
+  build:
+    cmds:
+      - sh scripts/go-check.sh build
+  check:
+    cmds:
+      - go mod tidy -diff
+      - go mod verify
+      - task: lint
+      - task: test
+      - task: build
+      - sh scripts/go-check.sh vulnerabilities

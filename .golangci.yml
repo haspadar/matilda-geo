@@ -1,0 +1,68 @@
+# Обязательное ядро для golangci-lint 2.16.0
+version: "2"
+run:
+  tests: true
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+linters:
+  default: none
+  enable:
+    # Корректность, ошибки и данные
+    - govet
+    - staticcheck
+    - errcheck
+    - errorlint
+    - nilerr
+    - ineffassign
+    - unused
+    - durationcheck
+    - makezero
+    - bidichk
+    - gosec
+    # Структура, копипаста и читаемость
+    - dupl
+    - gocritic
+    - gochecknoinits
+    - nakedret
+    - predeclared
+    - unconvert
+    - revive
+    - nolintlint
+  settings:
+    dupl:
+      threshold: 100
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: var-naming
+        - name: early-return
+        - name: indent-error-flow
+    # Ниже настройки дополнительных проверок. Включение через -E или список enable.
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/domain/*.go"
+            - "**/domain/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: "net/http"
+              desc: "Вынеси HTTP в транспортный адаптер"
+            - pkg: "database/sql"
+              desc: "Вынеси SQL в адаптер хранилища"
+  exclusions:
+    generated: strict
+    presets: []
+formatters:
+  enable:
+    - gofmt
+    - goimports
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

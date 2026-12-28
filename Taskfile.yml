@@ -1,0 +1,56 @@
+version: '3'
+includes:
+  code: ./Taskfile.code.yml
+tasks:
+  tools:
+    cmds:
+      - test "$(go env GOVERSION)" = go1.27.5
+      - |
+        case "$(task --version)" in
+          '3.55.0'|'Task version: v3.55.0') ;;
+          *) printf 'Требуется Task 3.55.0\n' >&2; exit 1 ;;
+        esac
+      - test "$(gitleaks version)" = 8.30.1
+      - |
+        shellcheck --version | grep -Fx 'version: 0.12.0'
+      - task: code:tools
+  lint:
+    cmds:
+      - task: infrastructure
+      - task: code:lint
+  test:
+    cmds:
+      - task: code:test
+  diagnose:
+    cmds:
+      - task: code:diagnose
+  check:
+    deps: [secrets, infrastructure, 'code:check']
+  secrets:
+    cmds:
+      - gitleaks git --redact --no-banner .
+  infrastructure:
+    cmds:
+      - sh -n .githooks/pre-commit
+      - sh -n scripts/go-check.sh
+      - shellcheck .githooks/pre-commit scripts/go-check.sh
+      - .tools/actionlint-v1.7.12/actionlint
+  hooks-install:
+    cmds:
+      - |
+        set -eu
+        test -x .githooks/pre-commit
+        git diff --quiet main -- .githooks
+        test "$(git ls-tree main -- .githooks/pre-commit | awk '{print $1}')" = 100755
+        old=$(git config --get core.hooksPath || true)
+        test -z "$old" || test "$old" = .githooks
+        if [ -z "$old" ]; then
+          for hook in "$(git rev-parse --git-common-dir)"/hooks/*; do
+            case "$hook" in *.sample) continue ;; esac
+            if [ -f "$hook" ] && [ -x "$hook" ]; then
+              printf 'Сначала согласуйте существующий хук: %s\n' "$hook" >&2
+              exit 1
+            fi
+          done
+        fi
+        git config --local core.hooksPath .githooks
