@@ -47,14 +47,44 @@ func TestRetriesAndCollisions(t *testing.T) {
 			Variants: []german.Variant{{Code: "01000001", Name: "East"}, {Code: "01000001", Name: "West"}, {Code: "01000002", Name: "East"}},
 		}},
 	}
-	for _, input := range [][]string{rows, slices.Concat(rows, rows)} {
-		if len(input) > len(rows) {
-			slices.Reverse(input)
-		}
-		got, err := german.Compare(strings.NewReader(header+strings.Join(input, "\n")), german.Expected{Register: 3, GeoNames: 2})
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("report = %+v, error = %v, want %+v", got, err, want)
-		}
+	for _, tc := range []struct {
+		name     string
+		rows     []string
+		expected german.Expected
+		want     german.Report
+	}{
+		{"register collision", rows, german.Expected{Register: 3, GeoNames: 2}, want},
+		{"geonames collision and unmatched ambiguity", []string{
+			register + "5,02000001,Harbor", geo + "8,02000001,Harbor", geo + "8,02000002,Valley",
+			geo + "9,02000003,Elm", geo + "10,02000003,Ash",
+		}, german.Expected{Register: 1, GeoNames: 3}, german.Report{
+			Summary: german.Summary{RegisterOnly: 1, Ambiguous: 1, Collisions: 1},
+			Groups: []german.Group{
+				{Code: "02000001", Status: "register_only", Register: []german.Record{
+					{Revision: digest, Observed: date, Locator: "5", Name: "Harbor"},
+				}, GeoNames: []german.Record{}},
+				{Code: "02000003", Status: "ambiguous", Register: []german.Record{}, GeoNames: []german.Record{
+					{Revision: digest, Observed: date, Locator: "10", Name: "Ash"},
+					{Revision: digest, Observed: date, Locator: "9", Name: "Elm"},
+				}},
+			},
+			Collisions: []german.Collision{{
+				Source: "geonames", Revision: digest, Observed: date, Locator: "8",
+				Variants: []german.Variant{{Code: "02000001", Name: "Harbor"}, {Code: "02000002", Name: "Valley"}},
+			}},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, input := range [][]string{tc.rows, slices.Concat(tc.rows, tc.rows)} {
+				if len(input) > len(tc.rows) {
+					slices.Reverse(input)
+				}
+				got, err := german.Compare(strings.NewReader(header+strings.Join(input, "\n")), tc.expected)
+				if err != nil || !reflect.DeepEqual(got, tc.want) {
+					t.Fatalf("report = %+v, error = %v, want %+v", got, err, tc.want)
+				}
+			}
+		})
 	}
 }
 
