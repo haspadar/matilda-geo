@@ -1,6 +1,6 @@
 # Importing source records
 
-The importer is still at the design stage. The [import requirements](openspec/changes/design-record-import/specs/record-import/spec.md)
+The importer is still at the design stage. The [import requirements](openspec/specs/record-import/spec.md)
 apply the [place identity model](MODEL.md). Providers, storage, identifier
 formats and the API remain undecided.
 
