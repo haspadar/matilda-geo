@@ -93,6 +93,9 @@ func TestIncompleteOrConflictingObservations(t *testing.T) {
 		{"labels", func(o *names.Observation) {
 			o.Names = append(o.Names, names.Name{Language: "fr", Role: "label", Text: "Lugdunum"})
 		}},
+		{"reversed labels", func(o *names.Observation) {
+			o.Names = append([]names.Name{{Language: "fr", Role: "label", Text: "Lugdunum"}}, o.Names...)
+		}},
 	} {
 		invalid := valid
 		invalid.Item = "Q2"
