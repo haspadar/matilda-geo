@@ -1,0 +1,35 @@
+# Contributing to matilda-geo
+
+## Set up your environment
+
+Install Git and a C compiler for Go's race detector. Use the versions of Go,
+Task, Gitleaks and ShellCheck listed in [mise.toml](mise.toml).
+
+If you use mise, review the configuration before trusting it. Run these commands
+from the repository root in a shell with mise activated.
+
+```sh
+mise trust
+mise install
+```
+
+If you installed the tools yourself, make sure they're on your `PATH`.
+
+## Prepare your clone
+
+Run these commands once per clone from the repository root.
+
+```sh
+task tools
+task hooks-install
+```
+
+The pre-commit hook checks staged changes for whitespace errors and secrets.
+Git needs Gitleaks on its `PATH`, even when you commit from an editor.
+
+## Check your changes
+
+Run `task check` before opening a pull request. Until the module contains Go
+packages, this checks the repository and its configuration only.
+
+Run `task diagnose` for a separate report on code size and complexity.

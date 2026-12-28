@@ -1,4 +1,4 @@
-# Отдельный отчёт по размерам и сложности. Разбери каждое новое замечание.
+# Review each new finding in this separate size and complexity report.
 version: "2"
 run:
   tests: true

@@ -1,7 +1,4 @@
-# Интеграция с matilda-geo
+# Integrating with matilda-geo
 
-matilda-geo предназначен для предоставления географического справочника другим проектам через API.
-
-Сервис находится на этапе первоначальной подготовки. Работающего API и опубликованного контракта пока нет. Подключение потребителей ещё недоступно.
-
-Сценарии запросов, структура данных и правила доступа будут описаны после согласования контракта и проверки первого работающего сценария.
+The matilda-geo API is intended to provide geographic reference data to other
+applications. No endpoints or request and response formats are available yet.
