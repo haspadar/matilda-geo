@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -71,3 +72,39 @@ func TestOutputFailure(t *testing.T) {
 type failedOutput struct{}
 
 func (failedOutput) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestCollisionJSON(t *testing.T) {
+	t.Parallel()
+	digest := strings.Repeat("a", 64)
+	ref := "gv100ad," + digest + ",2026-11-30,7,"
+	input := "source,revision,observed,locator,code,name\n" +
+		ref + "01000001,West\n" + ref + "01000002,East\n" +
+		"geonames," + digest + ",2026-12-03,8,01000001,West\n"
+	var output strings.Builder
+	if err := run([]string{"-register", "1", "-geonames", "1"}, strings.NewReader(input), &output); err != nil {
+		t.Fatal(err)
+	}
+	type variant struct{ Code, Name string }
+	type collision struct {
+		Source, Revision, Observed, Locator string
+		Variants                            []variant
+	}
+	var report struct {
+		Collisions []collision
+		Groups     []struct {
+			Code, Status string
+			GV100AD      []json.RawMessage
+		}
+	}
+	if err := json.Unmarshal([]byte(output.String()), &report); err != nil {
+		t.Fatal(err)
+	}
+	want := []collision{{"gv100ad", digest, "2026-11-30", "7", []variant{{"01000001", "West"}, {"01000002", "East"}}}}
+	if !reflect.DeepEqual(report.Collisions, want) {
+		t.Fatalf("collisions = %+v, want %+v", report.Collisions, want)
+	}
+	if len(report.Groups) != 1 || report.Groups[0].Code != "01000001" ||
+		report.Groups[0].Status != "geonames_only" || len(report.Groups[0].GV100AD) != 0 {
+		t.Fatalf("unexpected groups: %+v", report.Groups)
+	}
+}
