@@ -2,7 +2,7 @@
 
 This model helps developers keep references to a place when its name,
 municipal code or administrative membership changes. It applies the
-[place identity requirements](openspec/changes/define-place-identity/specs/place-identity/spec.md)
+[place identity requirements](openspec/specs/place-identity/spec.md)
 to the evidence in [Germany](GERMANY.md) and [the settlement check](SETTLEMENTS.md).
 The choice of providers, storage, identifier formats and API remains open.
 
