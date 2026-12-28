@@ -1,0 +1,46 @@
+# Отдельный отчёт по размерам и сложности. Разбери каждое новое замечание.
+version: "2"
+run:
+  tests: true
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+linters:
+  default: none
+  enable:
+    - funlen
+    - gocyclo
+    - gocognit
+    - nestif
+    - interfacebloat
+    - lll
+    - revive
+  settings:
+    gocognit:
+      min-complexity: 20
+    gocyclo:
+      min-complexity: 15
+    nestif:
+      min-complexity: 5
+    funlen:
+      lines: 80
+      statements: 40
+      ignore-comments: true
+    interfacebloat:
+      max: 5
+    lll:
+      line-length: 140
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: file-length-limit
+          arguments:
+            - max: 400
+              skip-comments: false
+              skip-blank-lines: false
+  exclusions:
+    generated: strict
+    presets: []
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

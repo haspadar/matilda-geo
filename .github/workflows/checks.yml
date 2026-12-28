@@ -1,0 +1,39 @@
+name: Checks
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
+        with:
+          version: '2026.12.21'
+      - run: task tools
+      - run: task check
+      - name: Diagnostics
+        shell: bash
+        run: |
+          set +e
+          task --exit-code diagnose
+          status=$?
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$status" -eq 42 ]; then
+            echo '::warning::Диагностика размеров и сложности требует разбора'
+            exit 0
+          fi
+          exit "$status"
