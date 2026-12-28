@@ -1,0 +1,155 @@
+[
+  {
+    "date": "2025-03-23",
+    "item": "Q1726",
+    "revision": "2327715779",
+    "names": [
+      {"language": "be", "role": "label", "text": "Мюнхен"},
+      {"language": "de", "role": "alias", "text": "LHM"},
+      {"language": "de", "role": "alias", "text": "MUC"},
+      {"language": "de", "role": "alias", "text": "Minga"},
+      {"language": "de", "role": "alias", "text": "Monachium"},
+      {"language": "de", "role": "label", "text": "München"},
+      {"language": "en", "role": "alias", "text": "Minga"},
+      {"language": "en", "role": "alias", "text": "Monachium"},
+      {"language": "en", "role": "alias", "text": "Muenchen"},
+      {"language": "en", "role": "alias", "text": "Munchen"},
+      {"language": "en", "role": "alias", "text": "München"},
+      {"language": "en", "role": "alias", "text": "Münich"},
+      {"language": "en", "role": "label", "text": "Munich"},
+      {"language": "fr", "role": "alias", "text": "Minga"},
+      {"language": "fr", "role": "alias", "text": "München"},
+      {"language": "fr", "role": "label", "text": "Munich"},
+      {"language": "mul", "role": "label", "text": "München"},
+      {"language": "ru", "role": "label", "text": "Мюнхен"}
+    ]
+  },
+  {
+    "date": "2025-03-23",
+    "item": "Q1796772",
+    "revision": "2206848990",
+    "names": [
+      {"language": "de", "role": "label", "text": "Köttendorf"},
+      {"language": "en", "role": "label", "text": "Köttendorf"}
+    ]
+  },
+  {
+    "date": "2025-03-23",
+    "item": "Q1825828",
+    "revision": "1930688867",
+    "names": [
+      {"language": "de", "role": "label", "text": "Linda (Mechelroda)"},
+      {"language": "fr", "role": "label", "text": "Linda"}
+    ]
+  },
+  {
+    "date": "2025-03-23",
+    "item": "Q651563",
+    "revision": "2279268488",
+    "names": [
+      {"language": "de", "role": "label", "text": "Mechelroda"},
+      {"language": "en", "role": "label", "text": "Mechelroda"},
+      {"language": "fr", "role": "label", "text": "Mechelroda"},
+      {"language": "ru", "role": "label", "text": "Мехельрода"}
+    ]
+  },
+  {
+    "date": "2025-03-23",
+    "item": "Q651648",
+    "revision": "2281385520",
+    "names": [
+      {"language": "de", "role": "label", "text": "Kiliansroda"},
+      {"language": "en", "role": "label", "text": "Kiliansroda"},
+      {"language": "fr", "role": "label", "text": "Kiliansroda"},
+      {"language": "ru", "role": "label", "text": "Килиансрода"}
+    ]
+  },
+  {
+    "date": "2025-03-23",
+    "item": "Q684601",
+    "revision": "2281386165",
+    "names": [
+      {"language": "de", "role": "label", "text": "Mellingen"},
+      {"language": "en", "role": "label", "text": "Mellingen"},
+      {"language": "fr", "role": "label", "text": "Mellingen"},
+      {"language": "ru", "role": "label", "text": "Меллинген"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q1726",
+    "revision": "2577495388",
+    "names": [
+      {"language": "be", "role": "label", "text": "Мюнхен"},
+      {"language": "de", "role": "alias", "text": "LH München"},
+      {"language": "de", "role": "alias", "text": "LHM"},
+      {"language": "de", "role": "alias", "text": "Landeshauptstadt München"},
+      {"language": "de", "role": "alias", "text": "MUC"},
+      {"language": "de", "role": "alias", "text": "Monachium"},
+      {"language": "de", "role": "alias", "text": "Stadt München"},
+      {"language": "de", "role": "label", "text": "München"},
+      {"language": "en", "role": "alias", "text": "Monachium"},
+      {"language": "en", "role": "alias", "text": "Muenchen"},
+      {"language": "en", "role": "alias", "text": "Munich, Germany"},
+      {"language": "en", "role": "alias", "text": "Münich"},
+      {"language": "en", "role": "label", "text": "Munich"},
+      {"language": "fr", "role": "label", "text": "Munich"},
+      {"language": "mul", "role": "alias", "text": "Minga"},
+      {"language": "mul", "role": "alias", "text": "Munchen"},
+      {"language": "mul", "role": "alias", "text": "Munich"},
+      {"language": "mul", "role": "alias", "text": "München"},
+      {"language": "ru", "role": "label", "text": "Мюнхен"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q1796772",
+    "revision": "2569436698",
+    "names": [
+      {"language": "de", "role": "label", "text": "Köttendorf"},
+      {"language": "en", "role": "label", "text": "Köttendorf"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q1825828",
+    "revision": "2512526096",
+    "names": [
+      {"language": "de", "role": "label", "text": "Linda (Mechelroda)"},
+      {"language": "fr", "role": "label", "text": "Linda"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q651563",
+    "revision": "2553222873",
+    "names": [
+      {"language": "de", "role": "label", "text": "Mechelroda"},
+      {"language": "en", "role": "label", "text": "Mechelroda"},
+      {"language": "fr", "role": "label", "text": "Mechelroda"},
+      {"language": "ru", "role": "label", "text": "Мехельрода"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q651648",
+    "revision": "2550401929",
+    "names": [
+      {"language": "de", "role": "label", "text": "Kiliansroda"},
+      {"language": "en", "role": "label", "text": "Kiliansroda"},
+      {"language": "fr", "role": "label", "text": "Kiliansroda"},
+      {"language": "ru", "role": "label", "text": "Килиансрода"}
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "item": "Q684601",
+    "revision": "2569890707",
+    "names": [
+      {"language": "de", "role": "label", "text": "Mellingen"},
+      {"language": "en", "role": "label", "text": "Mellingen"},
+      {"language": "fr", "role": "label", "text": "Mellingen"},
+      {"language": "ru", "role": "label", "text": "Меллинген"}
+    ]
+  }
+]

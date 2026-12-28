@@ -30,10 +30,14 @@ separates direct settlement links, administrative links, deprecated links
 and name-and-distance candidates. Regional directory evidence remains dated
 independently, and candidate code differences remain conditional.
 
+The [name trial](NAMES.md) now selects a display label by language and reports
+German fallback when a translation is missing. It preserves labels and aliases
+with their source language and role at each cutoff for future search, without
+changing settlement matches.
+
 ## Next steps
 
-1. Select display names by language and retain alternative spellings for search
-2. Extend the small settlement trial to broader evidence-backed place matching
+1. Extend the small settlement trial to broader evidence-backed place matching
    and relationship claims under the [import requirements](openspec/specs/record-import/spec.md)
-3. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
-4. Test updates and migration with applications that already store place identifiers
+2. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
+3. Test updates and migration with applications that already store place identifiers
