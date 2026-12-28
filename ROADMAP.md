@@ -9,16 +9,21 @@ The Go development environment and CI are ready. We are now
 municipal codes after a merger. We compared administrative codes nationwide
 and checked settlement links for a small sample.
 
-Next, we propose checking those settlements against Wikidata revisions and
-a regional register. Can either source confirm when each settlement changed
-municipalities? The choice of sources remains open.
+[The settlement history check](SETTLEMENTS.md) compared six places in Wikidata
+on two dates with regional evidence. It confirms Linda's membership in
+Mellingen from 1 January 2026 and shows why a direct parent in Wikidata
+can be a locality within a municipality.
+
+Next, we propose using these cases to define place identity and dated
+administrative relationships, distinguishing effective dates from source
+observation dates and direct evidence from inference. Sources, technologies
+and the API remain undecided.
 
 ## Later work
 
 The sequence depends on the findings.
 
-1. Define how to identify places and represent administrative relationships over time
-2. Import records with their source references and report conflicts
-3. Select display names by language and retain alternative spellings for search
-4. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
-5. Test updates and migration with applications that already store place identifiers
+1. Import records with their source references and report conflicts
+2. Select display names by language and retain alternative spellings for search
+3. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
+4. Test updates and migration with applications that already store place identifiers
