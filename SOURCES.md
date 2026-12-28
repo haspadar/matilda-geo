@@ -33,6 +33,12 @@ coverage or establish identifier stability across releases.
 GeoNames ADM4 records nationwide. In the sample around Mellingen, settlement
 records still pointed to former municipalities after a merger.
 
+[The settlement history check](SETTLEMENTS.md) compares Wikidata revisions
+for six places with regional sources. Linda's direct administrative parent
+(P131) stayed Mechelroda. When Mechelroda became part of Mellingen, the
+municipality was two links away. Local records date Linda's transfer to
+1 January 2026.
+
 ## What each source can establish
 
 | Source | Coverage and names | Identifiers and updates |
