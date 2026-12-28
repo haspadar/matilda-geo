@@ -82,12 +82,118 @@ matches, dated municipal membership and unknown effective dates.
 
 ## Repeating the check
 
+Set up Go as described in [Contributing](CONTRIBUTING.md), then run from the
+repository root.
+
+```sh
+go run ./cmd/de-settlements
+```
+
+The command takes no arguments. It compares the bundled
+[source projection](cmd/de-settlements/sample.json) without downloading data
+or writing to a database. This settlement trial is separate from the
+[municipal code comparison](IMPORT.md), which reads CSV from standard input.
+
+| Cutoff | Direct settlement links | Candidates | Conditional code differences |
+| --- | ---: | ---: | ---: |
+| 23 March 2025 | 0 | 6 | 0 |
+| 3 December 2026 | 1 | 5 | 3 |
+
+The three differences concern Linda, Kiliansroda and Mechelroda. GeoNames
+retained their former codes while the January 2026 directory lists all
+three under Mellingen. The directory identifies places by name. Matching
+those places to GeoNames remains conditional.
+
+### Prepare the projection again
+
+Use the two GeoNames Parquet files and the corresponding GV100AD releases
+in [Input versions and credits](GERMANY.md#input-versions-and-credits).
+Verify their SHA-256 digests before projecting data. The bundled snapshot
+`digest` identifies its GeoNames Parquet input, not the projection itself.
+
 Use the [Wikidata revisions API][api] with each item ID as `titles`,
 `rvstart` set to the UTC cutoff, `rvdir=older`, `rvlimit=1`,
 `rvslots=main` and `rvprop=ids|timestamp|content`. Compare P131 and P31,
 their ranks and start/end qualifiers (P580 and P582), then check P439,
 P1566 and coordinates (P625). Compare the linked edits with their parent
-revisions. Two snapshots cannot rule out intervening edits.
+revisions. The twelve pinned revisions are linked in the table above.
+Two snapshots cannot rule out intervening edits.
+
+Repeat these steps for each cutoff.
+
+1. Retain the six items' IDs, revision IDs, German display labels, coordinates
+   from P625 and all P1566 IDs with their ranks. Project P131 as in the table
+   above, including the preferred contemporary parent for Munich
+2. Build each item's `names` from its distinct German and English labels.
+   For Linda only, manually use `Linda` instead of `Linda (Mechelroda)`.
+   This is a sample-specific choice, not a general rule for removing qualifiers
+3. Filter GeoNames column `8` to `DE` and column `6` to class `P`. Keep every
+   row whose primary name in column `1` exactly matches any projected name,
+   including distant namesakes. Also retain every target of the projected
+   P1566 links, including administrative records and deprecated links
+4. Project GeoNames ID (`0`), name (`1`), latitude (`4`), longitude (`5`)
+   and municipal code (`13`). For `class`, use `P` for populated places
+   and the feature code (`7`) for the administrative targets. Keep codes
+   as text so their leading zeros survive
+5. Manually associate names on page 7 of the two district directories with
+   the items by name and regional context. Record each directory's own date
+   and source URL. Resolve the municipality names against the corresponding
+   GV100AD release to obtain their municipal codes. The earlier directory
+   is dated 1 June 2025, later than the first GeoNames cutoff
+6. Fill `effective` and its `evidence` only where the transition sources
+   cited above document the effective date. Leave them empty for directory
+   observations alone. Munich has no directory entry in this projection
+
+Preparation is manual. The command does not query Wikidata, parse the
+directories or authenticate the original files. Preserve the source dates
+instead of assigning a directory observation to a GeoNames cutoff.
+
+### Read the JSON report
+
+Each snapshot identifies the GeoNames file by its SHA-256 digest and date.
+In each result, `item` includes the Wikidata revision, P131 parent and ranked
+links. The report lists administrative and deprecated targets separately.
+An empty `matches` array means no settlement qualified.
+
+Each match contains `place`, `reason`, `distance_m` and `code_comparison`.
+`direct` means a non-deprecated P1566 link targets a populated place.
+`candidate` means an exact projected name and an unrounded great-circle
+distance of at most 1,000 metres, using a 6,371 km Earth radius. All qualifying
+candidates remain visible. Proximity alone cannot establish identity.
+Direct links remain eligible regardless of the name and distance filter.
+The one-kilometre limit is experimental.
+
+| `code_comparison` | Meaning |
+| --- | --- |
+| `same` / `different` | A directly linked settlement's municipal code agrees / disagrees with the code derived from the named municipality |
+| `conditional_same` / `conditional_different` | The codes agree / disagree if the candidate is the same settlement |
+| `unavailable` | There is no usable directory comparison or municipal code |
+
+The `directory` observation has its own date and source. Only a documented
+transition supplies `effective` and `evidence`. Köttendorf's start date is
+unknown. For Munich, `directory` is null. A difference across observation
+dates does not prove a simultaneous dispute. P131 alone cannot establish
+municipal membership.
+
+The report is deterministic under reordering and identical retries.
+Conflicting records for the same identity prevent a successful report.
+The [place identity model](MODEL.md) explains the distinction between
+candidate matches, confirmed links and relationship evidence.
+
+### Source credits
+
+The projection selects and reshapes data from [GeoNames](https://www.geonames.org/)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to
+Parquet by do-me. The input hashes and credits for Statistisches Bundesamt
+(Destatis), on behalf of the German federal and state statistical offices,
+are maintained in [the German comparison](GERMANY.md#input-versions-and-credits).
+Wikidata structured data is available under CC0. The revision table above
+identifies each extract. The regional observations are manually transcribed
+from the Weimarer Land district directories, page 7, with transition evidence
+from the Thuringian statistical office and the Mellingen local administration
+linked above. These regional sources establish named membership, not GeoNames
+identity. See [source licensing](SOURCES.md#reuse-in-api-responses-and-exports) before
+redistributing combined data.
 
 [before]: https://weimarerland.de/datei/anzeigen/id/44406%2C31/adressverzeichnis_der_gemeinden_und_st_dten_stand_01.06.2025.pdf#page=7
 [after]: https://weimarerland.de/datei/anzeigen/id/50499%2C31/adressverzeichnis_der_gemeinden_und_st_dten_stand_01.01.2026.pdf#page=7

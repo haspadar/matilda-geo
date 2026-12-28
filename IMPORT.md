@@ -5,6 +5,11 @@ one GeoNames snapshot. It reads a prepared CSV projection from standard input
 and writes a JSON report to standard output. It does not write to a database
 or expose an API.
 
+For the separate bundled Wikidata–GeoNames settlement comparison, run
+`go run ./cmd/de-settlements` with no arguments. Its inputs, preparation
+and JSON report are described in [the settlement check](SETTLEMENTS.md#repeating-the-check).
+The `de-import` command below instead requires source counts and a CSV input.
+
 A shared code is a candidate match, not confirmed geographic identity.
 Missing codes do not establish dissolution. This trial does not match
 settlements or decide municipal membership conflicts. The broader

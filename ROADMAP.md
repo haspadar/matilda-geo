@@ -24,10 +24,16 @@ checks observation provenance and expected counts, and reports candidate
 matches, unmatched codes, ambiguity and input collisions. It does not persist
 data, establish place identity or resolve settlement membership conflicts.
 
+The separate [settlement trial](SETTLEMENTS.md#repeating-the-check) now
+compares bundled GeoNames records with the six dated Wikidata items. It
+separates direct settlement links, administrative links, deprecated links
+and name-and-distance candidates. Regional directory evidence remains dated
+independently, and candidate code differences remain conditional.
+
 ## Next steps
 
-1. Extend import work beyond municipal code candidates to evidence-backed
-   place matching and relationship claims under the [import requirements](openspec/specs/record-import/spec.md)
-2. Select display names by language and retain alternative spellings for search
+1. Select display names by language and retain alternative spellings for search
+2. Extend the small settlement trial to broader evidence-backed place matching
+   and relationship claims under the [import requirements](openspec/specs/record-import/spec.md)
 3. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
 4. Test updates and migration with applications that already store place identifiers
