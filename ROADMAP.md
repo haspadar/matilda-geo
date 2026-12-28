@@ -3,21 +3,15 @@
 The Go development environment and CI are ready. We are now
 [comparing geographic data sources](SOURCES.md) for a worldwide catalogue.
 
-## Proposed experiment in Germany
+## Germany comparison
 
-Compare two dated releases of Germany’s official municipality register with
-corresponding GeoNames snapshots. Start with Munich, then include a municipality
-with multiple settlements and a documented administrative change.
+[The German comparison](GERMANY.md) found that GeoNames can retain old
+municipal codes after a merger. We compared administrative codes nationwide
+and checked settlement links for a small sample.
 
-1. Record the input versions, dates and matching rules so others can repeat the comparison.
-2. Match municipalities to administrative units. Check separately which settlements
-   belong to each unit. Keep missing and ambiguous links visible on both sides.
-3. Repeat the comparison for the second date. Trace changed identifiers, names
-   and parent links to supporting evidence or mark them unresolved.
-
-Publish the matches, exceptions and a recommendation on which sources to test
-next. This sample can expose matching errors. Worldwide coverage needs separate
-checks in countries with different administrative systems.
+Next, we propose checking those settlements against Wikidata revisions and
+a regional register. Can either source confirm when each settlement changed
+municipalities? The choice of sources remains open.
 
 ## Later work
 

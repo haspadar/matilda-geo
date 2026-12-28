@@ -27,6 +27,12 @@ flags in `alternateNamesV2.zip`.
 This check used the web records. It did not test a bulk import, measure
 coverage or establish identifier stability across releases.
 
+## Germany across releases
+
+[The German comparison](GERMANY.md) matches official municipal codes against
+GeoNames ADM4 records nationwide. In the sample around Mellingen, settlement
+records still pointed to former municipalities after a merger.
+
 ## What each source can establish
 
 | Source | Coverage and names | Identifiers and updates |
@@ -46,7 +52,8 @@ coverage or establish identifier stability across releases.
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) uses the ODbL.
   Plan for attribution. Before combining datasets, assess share-alike and
   database access obligations for the specific API output and bulk export.
-- For GV-ISys, verify the reuse notice on the chosen release before distributing
-  any register data through either channel. That check remains open.
+- Both inspected GV100AD `Hinweise.txt` notices permit reproduction and
+  distribution with source attribution. See [the release-specific evidence](GERMANY.md).
+  Verify the notice separately for any other release.
 
-The [roadmap](ROADMAP.md) describes the proposed comparison across releases.
+The [roadmap](ROADMAP.md) records completed comparisons and proposed next steps.
