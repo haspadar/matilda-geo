@@ -21,11 +21,10 @@ it. Data providers, storage and the API remain undecided.
 
 ## Next steps
 
-Next, design the import with source references, observation dates and
-claim evidence, preserving candidate matches, inferences and conflicts.
-Later steps depend on those findings.
+The [import design](IMPORT.md) describes observation identity, matching,
+incomplete inputs and conflict reporting. No importer runs yet.
 
-1. Import records with their source references and report conflicts
+1. Run a trial import with source references and report conflicts
 2. Select display names by language and retain alternative spellings for search
 3. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
 4. Test updates and migration with applications that already store place identifiers
