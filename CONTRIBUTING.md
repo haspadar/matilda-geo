@@ -29,7 +29,12 @@ Git needs Gitleaks on its `PATH`, even when you commit from an editor.
 
 ## Check your changes
 
-Run `task check` before opening a pull request. Until the module contains Go
-packages, this checks the repository and its configuration only.
+Run `task check` before opening a pull request. It checks secrets,
+infrastructure, Go formatting and lint rules, tests with the race detector,
+the build and known vulnerabilities.
 
 Run `task diagnose` for a separate report on code size and complexity.
+
+See [the trial import guide](IMPORT.md) to run the German municipal sample
+or prepare the nationwide comparisons. DuckDB is needed only to project the
+original source files, not to run the Go command on prepared CSV input.
