@@ -77,10 +77,8 @@ peers. It does not confirm a subordinate relationship between them.
   by December. ID 3220837 was deprecated at both cutoffs. The addition
   dates a catalogue link, not a change to Munich's municipal status.
 
-For the next design exercise, keep a place's identity separate from its
-dated municipal membership. Test whether a proposed match preserves the
-object type, the source and the evidence for the effective date. If only
-a later observation is available, leave the start date unknown.
+The [place identity model](MODEL.md) applies these findings to external
+matches, dated municipal membership and unknown effective dates.
 
 ## Repeating the check
 
