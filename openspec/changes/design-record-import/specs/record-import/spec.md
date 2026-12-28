@@ -19,8 +19,8 @@ SHALL NOT duplicate claims, matches or conflicts.
 
 ### Requirement: Reassess claims after an observation collision
 
-Differing content under
-the same observation identity SHALL trigger a collision report. The importer
+Differing content under the same observation identity SHALL trigger a
+collision report. The importer
 SHALL retain both variants and reassess dependent conclusions without
 treating either disputed variant alone as established evidence.
 
@@ -45,6 +45,11 @@ load SHALL NOT retract prior evidence or end an object's history.
 
 - **WHEN** a previously observed record has not arrived before an interruption
 - **THEN** the report marks the load incomplete and the prior record remains in history
+
+#### Scenario: A complete snapshot omits a previous record
+
+- **WHEN** a complete snapshot omits a record from an earlier release without evidence of dissolution
+- **THEN** the earlier observation remains in history and the omission does not end the object’s existence
 
 ### Requirement: Match records by geographic role and evidence
 
