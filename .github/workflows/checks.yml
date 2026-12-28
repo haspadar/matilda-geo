@@ -21,7 +21,20 @@ jobs:
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
         with:
           version: '2026.12.21'
+      - name: Check tool cache destination
+        run: test ! -e .tools && test ! -L .tools
+      - name: Restore Go check tools
+        id: go-tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/*/golangci-lint
+            .tools/*/govulncheck
+            .tools/*/actionlint
+          key: go-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.mod', 'Taskfile.code.yml') }}
       - run: task tools
+        env:
+          GO_TOOLS_CACHE_HIT: ${{ steps.go-tools.outputs.cache-hit }}
       - run: task check
       - name: Diagnostics
         shell: bash

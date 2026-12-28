@@ -41,8 +41,7 @@ case "$operation" in
         go tool cover -func=.reports/coverage.out
         ;;
     build)
-        mkdir -p .tools/build
-        go build -mod=readonly -o .tools/build/ ./...
+        go build -mod=readonly -o /dev/null ./...
         ;;
     vulnerabilities) "$vuln" ./... ;;
 esac
