@@ -133,7 +133,9 @@ func TestCodeEvidence(t *testing.T) {
 }
 
 func TestRetries(t *testing.T) {
-	a := s.Place{ID: "1", Class: "P"}
+	a := s.Place{ID: "1", Class: "P", Code: "16071055"}
+	later := a
+	later.Code = "16071056"
 	b := s.Place{ID: "2", Class: "ADM4"}
 	link := s.Link{ID: "1", Rank: "normal"}
 	admin := s.Link{ID: "2", Rank: "preferred"}
@@ -141,7 +143,7 @@ func TestRetries(t *testing.T) {
 	other := s.Item{ID: "Q2"}
 	entry := s.Entry{Item: "Q1"}
 	first := s.Snapshot{Date: "2025-03-23", Places: []s.Place{a, b}, Items: []s.Item{item, other}, Directory: []s.Entry{entry}}
-	second := s.Snapshot{Date: "2026-12-03", Items: []s.Item{other}}
+	second := s.Snapshot{Date: "2026-12-03", Places: []s.Place{later, b}, Items: []s.Item{item}}
 	want := compare(t, first, second)
 	retry := item
 	retry.Names = []string{"B", "B", "A"}
@@ -151,6 +153,19 @@ func TestRetries(t *testing.T) {
 		Items: []s.Item{other, retry, item}, Directory: []s.Entry{entry, entry},
 	}
 	got := compare(t, second, repeated, first)
+	for _, reports := range [][]s.Report{want, got} {
+		if len(reports) != 2 {
+			t.Fatalf("expected two cutoffs, got %d", len(reports))
+		}
+		for i, expected := range []s.Place{a, later} {
+			report := reports[i]
+			date := []string{first.Date, second.Date}[i]
+			if report.Date != date || len(report.Results) == 0 || len(report.Results[0].Matches) != 1 ||
+				report.Results[0].Matches[0].Place != expected {
+				t.Errorf("expected %+v on %s, got %+v", expected, date, report)
+			}
+		}
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("retries changed results: %+v", got)
 	}
