@@ -5,9 +5,7 @@
 The importer SHALL identify each observation by source, exact revision or
 snapshot, record locator within that version and observation date. Processing
 time SHALL NOT replace the observation date. Replaying the same observation
-SHALL NOT duplicate claims, matches or conflicts. Differing content under
-the same observation identity SHALL be reported without silently replacing
-evidence or accepting the disputed content as established.
+SHALL NOT duplicate claims, matches or conflicts.
 
 #### Scenario: A retry runs the next day
 
@@ -19,10 +17,17 @@ evidence or accepting the disputed content as established.
 - **WHEN** a new snapshot at the same URL repeats a record identifier
 - **THEN** both versions remain traceable even if the record value did not change
 
+### Requirement: Reassess claims after an observation collision
+
+Differing content under
+the same observation identity SHALL trigger a collision report. The importer
+SHALL retain both variants and reassess dependent conclusions without
+treating either disputed variant alone as established evidence.
+
 #### Scenario: The same observation carries contradictory values
 
 - **WHEN** different payloads claim the same observation identity
-- **THEN** the report flags the collision and neither payload wins by arrival order
+- **THEN** the report flags the collision and neither payload wins by arrival order, even if the first was previously accepted
 
 ### Requirement: Expose gaps in the input
 
