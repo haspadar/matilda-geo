@@ -1,0 +1,48 @@
+## 1. Inventory
+
+- [x] 1.1 Measure current coverage by country, place type and language in one read-only snapshot.
+- [x] 1.2 Count source links, coordinates, parent gaps, naming collisions and dependent records.
+- [x] 1.3 Identify consumer-owned identifiers, addresses, paging behavior and fields that must survive migration.
+
+## 2. Geographic model
+
+- [ ] 2.1 Map regions, settlements, municipalities and districts to distinct roles with dated relationships.
+- [ ] 2.2 Define provenance, precision and missing values for coordinates, localized names and external IDs.
+- [ ] 2.3 Define compatibility tests for existing reads and any new API fields.
+
+## 3. Storage and releases
+
+- [ ] 3.1 Select storage using measured access patterns and release sizes.
+- [ ] 3.2 Persist observations, stable identities, corrections and immutable release manifests.
+- [ ] 3.3 Update the catalogue-http sample requirement for both API versions before enabling a maintained release.
+- [ ] 3.4 Load a validated release into the service and test atomic activation, restart and rollback.
+
+## 4. Import and reconciliation
+
+- [ ] 4.1 Assess source coverage, update cadence and reuse rights for API responses and exports.
+- [ ] 4.2 Connect import, matching and validation to release construction. Report ambiguous and missing evidence separately.
+- [ ] 4.3 Replay a snapshot and simulate partial, corrupt and conflicting inputs without damaging the active release.
+
+## 5. Country pilot
+
+- [ ] 5.1 Select a country and reference sources against the inventory and define its acceptance sample.
+- [ ] 5.2 Publish two dated imports through the HTTP API and compare IDs, names, geography and page boundaries.
+- [ ] 5.3 Switch releases between pinned pages on v1 and v2. Continue the pinned release or return 410 version_unavailable.
+- [ ] 5.4 Exercise rollback and restore before consumer adoption.
+
+## 6. Consumer mapping
+
+- [ ] 6.1 Build a private mapping from existing references to catalogue IDs with evidence and review states.
+- [ ] 6.2 Resolve namesakes, duplicate nodes, changed parents and distinct geographic roles without automatic name-only matches.
+- [ ] 6.3 Verify existing public IDs, slugs, localized names and dependent records against the mapping.
+
+## 7. Cutover
+
+- [ ] 7.1 Compare complete consumer reads in parallel, including empty places, missing IDs and pagination.
+- [ ] 7.2 Switch one country with fallback to the previous projection and verify a subsequent update.
+- [ ] 7.3 Repeat per country. Retire a legacy import only after dependent readers and recovery have been verified.
+
+## 8. Routine operation
+
+- [ ] 8.1 Schedule source refreshes and monitor freshness, coverage changes, conflicts and failed publications.
+- [ ] 8.2 Define retention and recovery targets. Rehearse restoring a known release from backup.
