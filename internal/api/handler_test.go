@@ -275,26 +275,36 @@ func TestContinuation(t *testing.T) {
 }
 
 func TestMaximumQueryCanContinue(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := &reader{result: catalogue.Result{Items: make([]catalogue.Place, 21)}}
-		h := newHandler(t, r)
-		path := "/v1/search?q=" + strings.Repeat("x", 4094)
-		first := getPage(t, h, path)
-		if len(first.Items) != 20 || first.Cursor == "" {
-			t.Fatalf("first: %+v", first)
-		}
-		next := path + "&cursor=" + first.Cursor
-		time.Sleep(15*time.Minute - time.Second)
-		if last := getPage(t, h, next); !last.Complete || len(last.Items) != 1 {
-			t.Fatalf("final: %+v", last)
-		}
-		time.Sleep(time.Second)
-		checkError(t, request(t, h, "GET", next, bearer), 410, "expired_cursor")
-		restarted := getPage(t, h, path)
-		if restarted.Complete || len(restarted.Items) != 20 || restarted.Cursor == "" {
-			t.Fatalf("restart after expiration: %+v", restarted)
-		}
-	})
+	for _, tc := range []struct {
+		version string
+		check   func(*testing.T, *httptest.ResponseRecorder, int, string)
+	}{
+		{"v1", checkError},
+		{"v2", checkProblem},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := &reader{result: catalogue.Result{Items: make([]catalogue.Place, 21)}}
+				h := newHandler(t, r)
+				path := "/" + tc.version + "/search?q=" + strings.Repeat("x", 4094)
+				first := getPage(t, h, path)
+				if first.Complete || len(first.Items) != 20 || first.Cursor == "" {
+					t.Fatalf("first: %+v", first)
+				}
+				next := path + "&cursor=" + first.Cursor
+				time.Sleep(15*time.Minute - time.Second)
+				if last := getPage(t, h, next); !last.Complete || len(last.Items) != 1 {
+					t.Fatalf("final: %+v", last)
+				}
+				time.Sleep(time.Second)
+				tc.check(t, request(t, h, "GET", next, bearer), 410, "expired_cursor")
+				restarted := getPage(t, h, path)
+				if restarted.Complete || len(restarted.Items) != 20 || restarted.Cursor == "" {
+					t.Fatalf("restart after expiration: %+v", restarted)
+				}
+			})
+		})
+	}
 }
 
 type failingDetail struct{ catalogue.Card }

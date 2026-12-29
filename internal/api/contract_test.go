@@ -45,6 +45,7 @@ type contract struct {
 		Parameters map[string]struct {
 			Name, In string
 			Required bool
+			Schema   struct{ Minimum, Maximum, Default int }
 		}
 		SecuritySchemes map[string]struct{ Type, Scheme string } `yaml:"securitySchemes"`
 	}
@@ -119,6 +120,9 @@ func checkContractParameters(t *testing.T, doc *contract, op contractOperation, 
 			(param.Name == "date" && route.operation != "search")
 		if param.Required != required {
 			t.Fatalf("%s: expected required=%t for %s", route.path, required, param.Name)
+		}
+		if param.Name == "limit" && (param.Schema.Default != 20 || param.Schema.Minimum != 1 || param.Schema.Maximum != 100) {
+			t.Fatalf("%s: unexpected limit bounds or default: %+v", route.path, param.Schema)
 		}
 		got = append(got, param.Name)
 	}
