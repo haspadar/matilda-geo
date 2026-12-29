@@ -30,6 +30,32 @@ release SHALL be recoverable without renumbering places.
 - **AND** restoring the pre-rollback selector and manifests into an empty store reproduces the later release without reimport
 - **AND** the restored store still supports rollback to the earlier release
 
+### Requirement: Keep a private, versioned reference map
+
+For every saved reference in the pilot country, the consumer SHALL record
+one decision per catalogue release against a consistent source snapshot.
+Each decision SHALL retain the original reference, navigation role and
+parent, candidate IDs and roles, evidence and a review state. Only a
+verified match may select a target. Reviewed exceptions and unresolved
+references SHALL keep the existing reference without selecting a target.
+A pilot assignment SHALL NOT authorize production reads.
+
+#### Scenario: An existing place has no candidate in a release
+
+- **WHEN** a saved reference has no corresponding place in the pilot selection
+- **THEN** the map records an unresolved decision with the reason for the gap
+- **AND** a later candidate cannot change the earlier decision
+
+#### Scenario: A label matches multiple geographic roles
+
+- **WHEN** a navigation label identifies both a settlement and a municipality
+- **THEN** both roles remain visible for review until independent evidence establishes the intended role
+
+#### Scenario: A decision points outside its release
+
+- **WHEN** a candidate ID or role is absent from the specified release
+- **THEN** validation rejects the map before it replaces an earlier snapshot
+
 ### Requirement: Preserve consumer references during adoption
 
 A country SHALL switch only after comparison of existing and proposed
