@@ -82,9 +82,9 @@ type page struct {
 }
 
 type detail struct {
-	Version       string `json:"version"`
-	ReferenceDate string `json:"reference_date"`
-	Data          any    `json:"data"`
+	Version       string           `json:"version"`
+	ReferenceDate string           `json:"reference_date"`
+	Data          catalogue.Detail `json:"data"`
 }
 
 func (h *handler) read(req request) (any, error) {
@@ -101,6 +101,9 @@ func (h *handler) read(req request) (any, error) {
 		return nil, err
 	}
 	if req.query.Operation == "place" || req.query.Operation == "membership" {
+		if result.Detail == nil {
+			return nil, errors.New("missing catalogue detail")
+		}
 		return detail{Version: catalogue.Version, ReferenceDate: catalogue.ReferenceDate, Data: result.Detail}, nil
 	}
 	if offset < 0 || (offset != 0 && offset >= len(result.Items)) {

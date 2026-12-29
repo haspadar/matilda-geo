@@ -113,17 +113,22 @@ func TestReadRoutes(t *testing.T) {
 				Role: "settlement", Ancestor: "p002", Date: "2026-01-01"}, false},
 	} {
 		t.Run(tc.query.Operation, func(t *testing.T) {
-			r := &reader{result: catalogue.Result{Detail: "record"}}
+			r := &reader{}
+			if tc.query.Operation == "membership" {
+				r.result.Detail = catalogue.Membership{ID: tc.query.ID}
+			} else if tc.detail {
+				r.result.Detail = catalogue.Card{Place: catalogue.Place{ID: tc.query.ID}}
+			}
 			w := request(t, newHandler(t, r), "GET", "/v1"+tc.path, "bearer "+token)
 			if len(r.queries) != 1 || r.queries[0] != tc.query {
 				t.Fatalf("requests: %+v", r.queries)
 			}
-			checkEnvelope(t, w, tc.detail)
+			checkEnvelope(t, w, tc.detail, tc.query.ID)
 		})
 	}
 }
 
-func checkEnvelope(t *testing.T, w *httptest.ResponseRecorder, detail bool) {
+func checkEnvelope(t *testing.T, w *httptest.ResponseRecorder, detail bool, id string) {
 	t.Helper()
 	var body map[string]json.RawMessage
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil ||
@@ -131,7 +136,10 @@ func checkEnvelope(t *testing.T, w *httptest.ResponseRecorder, detail bool) {
 		t.Fatalf("response: %d %s", w.Code, w.Body)
 	}
 	if detail {
-		if len(body) != 3 || string(body["data"]) != `"record"` {
+		var data struct {
+			ID string `json:"id"`
+		}
+		if len(body) != 3 || json.Unmarshal(body["data"], &data) != nil || data.ID != id {
 			t.Fatalf("detail: %s", w.Body)
 		}
 		return
@@ -177,7 +185,7 @@ func TestFailedReads(t *testing.T) {
 		{errors.New(token), 503, "temporary_failure"},
 		{nil, 503, "temporary_failure"},
 	} {
-		r := &reader{result: catalogue.Result{Detail: make(chan int)}, err: tc.err}
+		r := &reader{err: tc.err}
 		checkError(t, request(t, newHandler(t, r), "GET", "/v1/places/p001", bearer), tc.status, tc.code)
 	}
 }

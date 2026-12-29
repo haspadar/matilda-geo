@@ -61,10 +61,16 @@ type Query struct {
 	Depth                                                        int
 }
 
+// Detail limits single-record responses to the two catalogue read models.
+type Detail interface{ catalogueDetail() }
+
+func (Card) catalogueDetail()       {}
+func (Membership) catalogueDetail() {}
+
 type Result struct {
 	Items      []Place
 	Incomplete bool
-	Detail     any
+	Detail     Detail
 }
 
 type Place struct {
