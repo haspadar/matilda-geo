@@ -144,3 +144,48 @@ header budget with additional parsing space. It may reject oversized or
 malformed requests before routing, for example with HTTP 431 and plain text.
 API responses use JSON and `Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
 define behavior independently of this transport.
+
+## Migrating saved references
+
+Keep the stored place ID separate from its display name, status and dated
+membership observations. When switching catalogue versions, re-read each
+saved ID in the selected version and refresh those observations. A retired
+municipality remains a readable identity: inspect its successors before
+deciding how the application should use them. Do not replace a settlement
+with a namesake municipality or treat `unknown_place` as retirement.
+
+Keep partial list results, their version and their cursor together. If a
+continuation returns `410 version_unavailable`, discard that partial list,
+version and cursor. Make a preliminary request without `version`, then use
+its returned version explicitly on the first page of a fresh list and all
+continuations. If that version becomes unavailable, restart this procedure.
+Do not add `version` to a continuation of a list started without it: cursors
+require unchanged parameters. Do not combine pages from different versions
+or remove saved IDs because a list read failed.
+
+The migration trial runs one consumer against a test-only HTTP fixture dated
+`2025-06-01`, then against the real handler serving `de-demo-1`
+(`2026-12-03`). It reuses the originally saved IDs:
+
+| ID | Earlier fixture | Later catalogue |
+| --- | --- | --- |
+| `p009` | Linda settlement in `p005` | Same settlement in `p004` |
+| `p005` | Active Mechelroda municipality | Retired municipality with successor `p004` |
+| `p006` | Mechelroda settlement | Same distinct settlement |
+| `p004` | Active Mellingen municipality | Same active municipality |
+
+The later catalogue confirms Linda's parent as `p005` on `2025-12-31`
+and `p004` on `2026-01-01`. The trial also checks an unknown ID and compares
+the restarted paginated list with a clean read. A separate fictional rename
+checks that changing a label does not change the stored identity; it is not
+a claim that these sample places were renamed.
+
+Reproduce the trial from the repository root:
+
+```sh
+go test ./internal/api -run '^TestCatalogueMigration$' -count=1
+```
+
+The earlier fixture is not a published release. This test does not add
+version retention, a production migration tool or live imports. The running
+service still serves only its embedded version.
