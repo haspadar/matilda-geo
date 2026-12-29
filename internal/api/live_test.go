@@ -22,6 +22,9 @@ func TestSnapshotSelection(t *testing.T) {
 	if _, err := api.NewLive(nil, token); err == nil {
 		t.Fatal("missing snapshot source accepted")
 	}
+	if _, err := api.NewLive(func() *catalogue.Catalogue { return nil }, ""); err == nil {
+		t.Fatal("missing bearer token accepted")
+	}
 	calls := 0
 	h := liveHandler(t, func() *catalogue.Catalogue {
 		calls++
@@ -100,4 +103,30 @@ func TestExportReleaseSwitch(t *testing.T) {
 		len(before.Items) != 1 || len(after.Items) != 1 || before.Items[0].Display.Text != "Oak" || after.Items[0].Display.Text != "Pine" {
 		t.Fatalf("unexpected releases: %v, %v", before, after)
 	}
+}
+
+func TestAnonymousDemoReads(t *testing.T) {
+	h, err := api.NewDemo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path, id string
+	}{
+		{"/v1/countries", "p001"},
+		{"/v2/search?q=munich&role=settlement", "p003"},
+		{"/v2/places/p002/export", "p002"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			var got struct {
+				release
+				page
+			}
+			readMigrationResponse(t, request(t, h, "GET", tc.path), &got)
+			if got.release != (release{catalogue.Version, catalogue.ReferenceDate}) || len(got.Items) != 1 || got.Items[0].ID != tc.id {
+				t.Fatalf("unexpected sample: %+v", got)
+			}
+		})
+	}
+	checkProblem(t, request(t, h, "POST", "/v2/countries"), 405, "method_not_allowed")
 }

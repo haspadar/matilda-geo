@@ -10,7 +10,9 @@ info:
     The version query parameter pins the release independently of the URL
     prefix. Unknown, repeated or blank parameters are invalid.
     The encoded query is limited to 4096 bytes, or 4608 with a cursor.
-    Authentication precedes routing. Unsupported methods return 405 with
+    By default, Bearer authentication precedes routing. Only explicit
+    demo mode allows anonymous requests, limited to the embedded German sample.
+    Unsupported methods return 405 with
     Allow: GET (Error405V1 or Error405V2). Application responses use Cache-Control: no-store.
 security:
   - bearer: []

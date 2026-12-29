@@ -24,21 +24,31 @@ func (o options) checkSelected(ctx context.Context, token string) error {
 		}
 		version = selected
 	}
-	return checkCatalogue(ctx, o.port, token, version)
+	return o.checkCatalogue(ctx, token, version)
 }
 
-func checkCatalogue(ctx context.Context, port int, token, version string) error {
-	if token == "" {
-		return errors.New("missing bearer token")
+func (o options) checkRequest(ctx context.Context, token string) (*http.Request, error) {
+	if !o.demo && token == "" {
+		return nil, errors.New("missing bearer token")
 	}
+	endpoint := url.URL{Scheme: "http", Host: loopbackAddress(o.port), Path: "/v1/countries"}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	if !o.demo {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	return req, nil
+}
+
+func (o options) checkCatalogue(ctx context.Context, token, version string) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	endpoint := url.URL{Scheme: "http", Host: loopbackAddress(port), Path: "/v1/countries"}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	req, err := o.checkRequest(ctx, token)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
 	// A single direct round trip keeps the credential on loopback even on redirects.
 	transport := &http.Transport{DisableKeepAlives: true}
 	resp, err := transport.RoundTrip(req)
