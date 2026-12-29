@@ -68,9 +68,9 @@ from page completion. A cycle SHALL fail traversal.
 
 All operations returning names SHALL accept an optional display language.
 They SHALL use the requested label or the place's canonical label if absent,
-reporting the actual language and whether fallback occurred. Omitting the
-language SHALL select the canonical label without fallback. A display
-language SHALL NOT change identity, search eligibility or ordering.
+reporting the requested language when supplied, the actual language and
+whether fallback occurred. Omitting the language SHALL select the
+canonical label without fallback. A display language SHALL NOT change identity, search eligibility or ordering.
 
 #### Scenario: An alias is available but a translation is missing
 
@@ -79,17 +79,32 @@ language SHALL NOT change identity, search eligibility or ordering.
 
 ### Requirement: Match recorded spellings
 
-Search SHALL compare a nonblank query against the start of every recorded
-label and alias of active places in the selected version. For comparison
-only, trim outer Unicode whitespace, normalize to NFC, apply Unicode default
-full case folding and normalize to NFC again. Preserve original spellings
-in results. Search SHALL NOT generate transliterations, strip diacritics
-or qualifiers, correct spelling or import names from unconfirmed links.
+Search SHALL match a nonblank prefix of active places’ labels and aliases
+with attribution from the selected version only. For comparison, trim outer
+Unicode whitespace on both sides, apply NFC, Unicode default full case
+folding and NFC again. Preserve original text in results. Search SHALL NOT
+generate transliterations, strip accents or qualifiers, correct spelling
+or use names from unconfirmed links.
 
 #### Scenario: A recorded alias supplies the match
 
 - **WHEN** a place has the English alias Muenchen and Russian label Мюнхен and the client searches for " muen " with Russian display
 - **THEN** the result shows Мюнхен and identifies the matched alias Muenchen with its language and role
+
+#### Scenario: A spelling changes language attribution
+
+- **WHEN** a catalogue version includes Minga only as a multilingual alias
+- **THEN** its search hit does not inherit the English association from a previous version
+
+#### Scenario: Equivalent Unicode spellings
+
+- **WHEN** a query uses a decomposed o with diaeresis for the recorded label Köln
+- **THEN** it matches the complete label and the original spelling is returned
+
+#### Scenario: Case folding expands a character
+
+- **WHEN** a query contains STRASSE and the complete recorded label is Straße
+- **THEN** the result is an exact label match
 
 #### Scenario: No recorded spelling qualifies
 
@@ -100,8 +115,8 @@ or qualifiers, correct spelling or import names from unconfirmed links.
 ### Requirement: Return distinct and ordered search candidates
 
 Search SHALL return one summary per matching catalogue ID with all matched
-spellings and their language and role associations. Rank by the best match
-in this order: exact label, exact alias, label prefix, alias prefix. Break
+spellings and their language and role associations. Rank by the best match.
+Exact labels precede exact aliases, then label prefixes and alias prefixes. Break
 ties by stable catalogue ID in ascending byte order. Return known
 administrative context for disambiguation. A search result SHALL NOT
 confirm a link to an external record.
@@ -115,6 +130,11 @@ confirm a link to an external record.
 
 - **WHEN** one place has an exact alias and another has only a matching label prefix
 - **THEN** the exact alias ranks first even if the other ID sorts earlier
+
+#### Scenario: Two spellings qualify on the same place
+
+- **WHEN** a query matches one place by exact alias and label prefix
+- **THEN** one hit retains both matching spellings and ranks as an exact alias
 
 ### Requirement: Restrict search by geographic context
 
@@ -141,8 +161,14 @@ An unavailable version SHALL require an explicit restart.
 
 #### Scenario: A new version appears between pages
 
-- **WHEN** a client repeats a continuation after a new catalogue release
+- **WHEN** a client repeats an unexpired continuation after a new catalogue release
 - **THEN** the same page remains available from the pinned version or the client receives a version-unavailable outcome
+
+#### Scenario: A continuation expires while the version remains available
+
+- **WHEN** a client tries to use an expired continuation
+- **THEN** the service reports expiration without silently starting over
+- **AND** the client can restart from the first page of the same version
 
 #### Scenario: A cursor is used for another query
 
