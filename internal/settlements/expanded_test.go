@@ -1,0 +1,56 @@
+package settlements_test
+
+import (
+	"testing"
+
+	s "github.com/haspadar/matilda-geo/internal/settlements"
+)
+
+func TestExpandedPairs(t *testing.T) {
+	first := s.Snapshot{Date: "2025-03-23", Digest: "a"}
+	last := s.Snapshot{Date: "2026-12-03", Digest: "b"}
+	for _, tt := range []struct {
+		name        string
+		base, extra []s.Snapshot
+	}{
+		{"empty", nil, nil},
+		{"missing", []s.Snapshot{first, last}, []s.Snapshot{first}},
+		{"extra", []s.Snapshot{first}, []s.Snapshot{first, last}},
+		{"unknown date", []s.Snapshot{first}, []s.Snapshot{{Date: last.Date, Digest: first.Digest}}},
+		{"different digest", []s.Snapshot{first}, []s.Snapshot{{Date: first.Date, Digest: last.Digest}}},
+		{"duplicate supplement", []s.Snapshot{first, last}, []s.Snapshot{first, first}},
+		{"duplicate base", []s.Snapshot{first, first}, []s.Snapshot{first, last}},
+		{"missing digest", []s.Snapshot{{Date: first.Date}}, []s.Snapshot{{Date: first.Date}}},
+		{"missing date", []s.Snapshot{{Digest: "a"}}, []s.Snapshot{{Digest: "a"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.CompareExpanded(tt.base, tt.extra); err == nil || got != nil {
+				t.Fatalf("got %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestExpandedReordered(t *testing.T) {
+	base := []s.Snapshot{
+		{Date: "2025-03-23", Digest: "a", Items: []s.Item{{ID: "Q1"}}},
+		{Date: "2026-12-03", Digest: "b", Items: []s.Item{{ID: "Q1"}}},
+	}
+	extra := []s.Snapshot{
+		{Date: base[1].Date, Digest: "b", Directory: []s.Entry{{Item: "Q1", Code: "B"}}},
+		{Date: base[0].Date, Digest: "a", Directory: []s.Entry{{Item: "Q1", Code: "A"}}},
+	}
+	got, err := s.CompareExpanded(base, extra)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("reports: %+v, %v", got, err)
+	}
+	for i, code := range []string{"A", "B"} {
+		r := got[i]
+		if r.Date != base[i].Date || len(r.Results) != 1 || r.Results[0].Directory == nil || r.Results[0].Directory.Code != code {
+			t.Errorf("expected %s on %s, got %+v", code, base[i].Date, r)
+		}
+		if base[i].Directory != nil || extra[i].Items != nil {
+			t.Error("comparison modified its input")
+		}
+	}
+}

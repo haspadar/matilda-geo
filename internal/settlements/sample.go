@@ -48,6 +48,8 @@ type Entry struct {
 	Code         string `json:"code"`
 	Effective    string `json:"effective"`
 	Evidence     string `json:"evidence"`
+	Scope        string `json:"scope,omitempty"`
+	Revision     string `json:"revision,omitempty"`
 }
 
 func normalize(s Snapshot) (Snapshot, error) {
