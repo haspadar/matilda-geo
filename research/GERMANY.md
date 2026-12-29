@@ -115,6 +115,62 @@ The reason for the spelling edits is unverified. No continuing ADM4 ID
 changed its admin3 code. Absence from the ADM4 subset alone does not prove
 that a GeoNames ID was deleted.
 
+## Isolated nationwide release pilot
+
+The nationwide pilot extends the [isolated HTTP trial](IMPORT.md#compare-two-isolated-http-releases)
+with all municipalities in the November 2026 register and selected December
+GeoNames populated places. It validates a temporary catalogue through the
+authenticated in-process HTTP handler. The embedded demo, product import
+command and deployed catalogue remain unchanged.
+
+Prepare the pinned inputs with [project.sql](municipalities/project.sql) as
+described in [the projection instructions](IMPORT.md#prepare-the-nationwide-comparisons).
+Set `NATIONAL_INPUT_DIR` to the absolute directory containing `earlier.csv`,
+`later.csv` and `populated.csv`. From the repository root with the
+[project Go toolchain](../CONTRIBUTING.md#set-up-your-environment), run
+
+```sh
+env NATIONAL_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -v -run '^TestNationalPilot$' ./research/municipalities
+```
+
+The test checks all three CSV digests. Without `NATIONAL_INPUT_DIR` it skips.
+A successful run requires all three inputs. To retain the candidate input JSON, add
+`NATIONAL_OUTPUT=/absolute/path/to/new-candidate.json` to the `env` command.
+Its parent directory must exist. The output path must be absolute and new.
+the test refuses to overwrite an existing file and creates it with mode `0600`
+only after the HTTP checks succeed. The temporary published store is separate
+from this optional output and from any deployed store.
+
+The 29 December 2026 run at code revision `a145572` passed with 88,159 places,
+88,180 observations and a 38,052,834-byte candidate input. Its release version was
+`r1-5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44`.
+The active selection contained 10,743 municipalities, 77,400 settlements,
+twelve Berlin districts and Germany. Three retired municipalities were retained.
+These measurements describe the pinned trial run.
+
+The [test implementation](municipalities/national_test.go) selects GeoNames
+feature codes `PPL`, `PPLA`, `PPLA2`, `PPLA3`, `PPLA4`, `PPLA5`, `PPLC`, `PPLF`
+and `PPLL` from all 82,555 German populated-place rows. It reuses the reviewed
+Munich settlement. Four possible overlaps with reviewed settlements remain
+unresolved: Köttendorf `2885175`, Linda `2877607`, Mechelroda `2872617` and
+Kiliansroda `2890919`. Their GeoNames rows are withheld rather than assigned
+another identity. Other added IDs identify records within the pinned snapshots.
+Cross-release continuity and identity between sources require separate evidence.
+
+The test publishes, activates and loads the candidate in a temporary store,
+checks the input against the release size limit and checks both HTTP versions
+for reviewed cards and successors. It verifies Burgkirchen's country membership
+on the register date and the later evidence gap, a separate Berlin settlement
+without confirmed parents, and an empty Berlin descendant list. V2 additionally checks the
+Berlin subtree and its twelve districts. Register inclusion supports country
+membership on 30 November only. `CountryID` and GeoNames administrative codes
+do not establish additional membership links.
+
+Full settlement membership, district coverage and public adoption remain
+unqualified. The test starts no network listener.
+The [reuse and attribution requirements](SOURCES.md#reuse-in-api-responses-and-exports)
+still apply before serving these combined inputs beyond the trial.
+
 ## Reproduce the comparison
 
 1. Read the UTF-8 GV100AD text from each ZIP. Use one-based character

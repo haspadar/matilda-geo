@@ -14,8 +14,20 @@ const lateCutoff = "2026-12-03"
 
 func TestPilotHTTP(t *testing.T) {
 	store := newPilotStore(t)
-	var earlier projection.Input
 	var first pilotRelease
+	withPilotSeed(t, func(t *testing.T, in projection.Input, _ []german.Group) {
+		published := store.checkHTTP(t, in)
+		if in.Date == lateCutoff {
+			store.checkRecovery(t, first, published)
+		} else {
+			first = published
+		}
+	})
+}
+
+func withPilotSeed(t *testing.T, check func(*testing.T, projection.Input, []german.Group)) {
+	t.Helper()
+	var earlier projection.Input
 	qualifyPilot(t, func(t *testing.T, pair pilotPair, data []byte, groups []german.Group) {
 		in := pair.importSelection(t, data, groups)
 		checkPilotCodes(t, in)
@@ -37,12 +49,7 @@ func TestPilotHTTP(t *testing.T) {
 		} else {
 			earlier = in
 		}
-		published := store.checkHTTP(t, in)
-		if in.Date == lateCutoff {
-			store.checkRecovery(t, first, published)
-		} else {
-			first = published
-		}
+		check(t, in, groups)
 	})
 }
 

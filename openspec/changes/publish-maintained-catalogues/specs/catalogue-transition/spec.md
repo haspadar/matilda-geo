@@ -206,3 +206,16 @@ serve each release from an isolated store without modifying the live service.
 
 - **WHEN** the later v2 subtree export is filtered to districts
 - **THEN** it contains the Berlin municipality and the twelve individually verified districts exactly once
+
+### Requirement: Rehearse nationwide coverage before resolving references
+
+The isolated candidate SHALL account for each current register municipality
+and each selected populated place once, preserving reviewed pilot identities
+and history without inferring administrative links from proximity or codes.
+
+#### Scenario: Expand the later pilot
+
+- **WHEN** the pinned inputs are expanded and loaded from a fresh release store
+- **THEN** both API versions distinguish settlements from municipalities
+- **AND** no unreviewed district is added to the Berlin export
+- **AND** private candidate decisions refer to this release and leave ambiguous targets unassigned

@@ -11,6 +11,8 @@ import (
 	"github.com/haspadar/matilda-geo/internal/settlements"
 )
 
+const lateGeoNamesRevision = "105818394c11d299b30affbb115e20c9cc6981ee4d10d832a5cdb2e1f07cde70"
+
 func settlementID(item string) string {
 	switch item {
 	case "Q1726":
@@ -73,7 +75,7 @@ func addBerlin(in *projection.Input) {
 	for _, d := range districts {
 		in.Places = append(in.Places, projection.Place{ID: d.id, Role: geography.District, CountryID: "de"})
 		in.Observations = append(in.Observations, geography.Observation{Subject: d.id,
-			Evidence: geography.Evidence{Source: "geonames", Revision: "105818394c11d299b30affbb115e20c9cc6981ee4d10d832a5cdb2e1f07cde70",
+			Evidence: geography.Evidence{Source: "geonames", Revision: lateGeoNamesRevision,
 				Record: d.record, Observed: lateCutoff, Basis: "direct", Support: "snapshot"},
 			Names:         []geography.Name{{Text: d.name, Language: "de", Role: "label"}},
 			Relationships: membershipIn("berlin"),
