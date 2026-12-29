@@ -16,7 +16,7 @@ port. Only after both platforms pass does it promote the multi-platform tags
 `ghcr.io/haspadar/matilda-geo:sha-<commit>` and `latest`. To retry publication,
 run Publish demo on the checked main revision.
 
-The [quick start](README.md#quick-start) uses this image. It accepts only the
+The [quick start](README.md#quick-start) uses this image. In demo mode the server accepts only the
 embedded sample and rejects both `MATILDA_GEO_STORE` and `MATILDA_GEO_TOKEN`,
 even when empty. The deployment tasks below build the authenticated
 [server image](deploy/Dockerfile) separately.
