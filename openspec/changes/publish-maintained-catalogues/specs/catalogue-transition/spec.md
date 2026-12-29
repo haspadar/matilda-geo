@@ -39,3 +39,21 @@ and pagination. Unresolved references SHALL remain visible for review.
 
 - **WHEN** a known place has no associated content
 - **THEN** it remains distinguishable from an unknown place after migration
+
+### Requirement: Retain immutable release inputs
+
+A release SHALL preserve stable identities, dated observations and the
+inputs needed to reproduce its public projection. Corrections SHALL create
+a distinct release without modifying earlier evidence. Selection SHALL be
+atomic and survive restart. A failed validation SHALL leave the previous
+selection intact.
+
+#### Scenario: An operator rolls back a correction
+
+- **WHEN** the operator selects an earlier release and restarts the reader
+- **THEN** the original facts, identifiers and reference date are available again
+
+#### Scenario: Stored content no longer matches its manifest
+
+- **WHEN** a stored release is truncated or its content changes
+- **THEN** activation fails and a running reader keeps its last valid release
