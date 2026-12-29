@@ -123,3 +123,13 @@ func TestUnicodePrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestOmittedLanguageKeepsCanonicalLabel(t *testing.T) {
+	place := record("x", "settlement", "Eiche")
+	place.Names = append(place.Names, catalogue.Name{Role: "label", Text: "Oak"})
+	data := catalogue.New([]catalogue.Record{place}, nil)
+	card, ok := read(t, data, catalogue.Query{Operation: "place", ID: "x"}).Detail.(catalogue.Card)
+	if !ok || card.Display != (catalogue.Display{Text: "Eiche", Lang: "de"}) {
+		t.Fatalf("default display: %+v", card.Display)
+	}
+}
