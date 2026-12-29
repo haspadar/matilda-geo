@@ -4,8 +4,10 @@ This model helps developers keep references to a place when its name,
 municipal code or administrative membership changes. It applies the
 [place identity requirements](openspec/specs/place-identity/spec.md)
 to the evidence in [Germany](GERMANY.md) and [the settlement check](SETTLEMENTS.md).
-The [API design](INTEGRATION.md) applies these rules to catalogue reads.
-Providers, storage and identifier formats remain open.
+The [local HTTP API](INTEGRATION.md) applies these rules to the embedded
+German sample `de-demo-1`. Its opaque catalogue IDs distinguish object roles;
+they are not Wikidata IDs or municipal codes. Production providers, storage
+and catalogue update procedures remain open.
 
 ## Objects and source records
 
@@ -80,3 +82,20 @@ municipal-membership claim need not describe the same relationship. If
 all four dimensions agree but the claims give incompatible answers,
 keep both claims and their evidence. Leave the answer unresolved until
 further evidence settles it. A later observation alone cannot do that.
+
+## Reading the demonstration catalogue
+
+The HTTP sample uses the `2026-12-03` reference date and December name
+projection. It is a bounded demonstration of the model, not a complete
+German administrative hierarchy. `country_id` identifies German sample
+context; confirmed `parents`, country filters and descendant traversal
+require dated supporting claims. An absent path does not prove that a place
+is outside Germany.
+
+A membership read returns applicable direct evidence in `claims`, preserving
+other observations, source-parent statements and inferences in `other_claims`.
+Snapshot claims support only their observation dates. Effective intervals
+include their start and exclude their end; an unknown start does not prove
+earlier dates, and open-ended intervals do not extend beyond the catalogue
+reference date. The [integration guide](INTEGRATION.md#names-and-sample-evidence)
+shows separate municipality and settlement IDs and concrete dated queries.

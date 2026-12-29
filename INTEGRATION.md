@@ -1,69 +1,135 @@
 # Integrating with matilda-geo
 
-The matilda-geo API is intended for applications that select places, save
-their identities and read administrative hierarchies. It is not implemented.
-The [proposed contract](openspec/specs/catalogue-api/spec.md)
-defines behavior only; transport, addresses, authentication and request and
-response formats remain undecided. There is no service to connect to yet.
+The HTTP API lets applications select places, store catalogue IDs and read
+dated administrative relationships. It serves the embedded German sample
+`de-demo-1`, with reference date `2026-12-03`. This is not a complete German
+or worldwide catalogue. Live imports, persistent storage, catalogue updates
+and migration testing remain [planned](ROADMAP.md#next-steps).
 
-## Saving a place reference
+## Start locally
 
-The design provides country listing and place lookup by stable catalogue ID.
-Save that ID rather than a name or municipal code. A settlement and its
-namesake municipality have separate IDs, and a settlement keeps its ID after
-a rename or membership change. Lookup distinguishes a retired record from an
-unknown ID and exposes supported history, sources and documented successors.
-Retired IDs are never reassigned or silently redirected.
+Set up Go as described in [Contributing](CONTRIBUTING.md). From the repository
+root, build and start the service, then make an authenticated GET request.
+The following commands use a POSIX shell and keep the token in one session.
 
-To resolve membership, supply a place, administrative level and effective
-date. Expect either confirmed membership, insufficient evidence or a conflict
-with alternatives. Source observation dates and effective bounds have separate
-meanings; two observations do not prove continuous membership between them.
+```sh
+mkdir -p .reports
+go build -o .reports/matilda-geo ./cmd/matilda-geo
+export MATILDA_GEO_TOKEN="$(openssl rand -hex 32)"
+.reports/matilda-geo &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+curl --retry 5 --retry-connrefused --retry-delay 1 \
+  --fail-with-body --silent --show-error \
+  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  'http://127.0.0.1:8080/v1/countries'
+```
 
-Descendant listing follows confirmed administrative relationships on a date.
-A depth of one means immediate children; omitting the limit traverses all
-confirmed descendants. Results preserve parent links and exclude the root.
-Gaps or disputes can leave coverage incomplete even when all pages have been
-read. A cycle fails the traversal.
+The response contains `version: "de-demo-1"`, `reference_date: "2026-12-03"`
+and Germany (`id: "p001"`, `iso: "DE"`) in `items`. Retries allow startup time. Keep the process running for the examples below, then stop it
+with `kill "$pid"` and clear the trap with `trap - EXIT`.
 
-## Finding a place by name
+Use `-port 8081` to choose another port. The service binds only to IPv4
+loopback and provides plain HTTP for local use. All endpoints require a
+single `Authorization: Bearer <token>` header. Missing or invalid tokens
+prevent startup. Tokens must contain 32–128 ASCII letters or digits.
+Keep the generated token private.
 
-Search matches prefixes of recorded labels and aliases of active places,
-ignoring case and outer whitespace with Unicode normalization. It does not
-generate transliterations, remove accents or correct spelling. For example,
-if a place records the English alias `Muenchen` and Russian label `Мюнхен`,
-searching for ` muen ` with Russian display returns `Мюнхен` and identifies
-the matched alias `Muenchen`, its language and its role. Without a recorded
-matching spelling, `Koln` does not find `Köln`.
+## Read operations
 
-Each place appears once, with its matched spellings and geographic context.
-Exact labels rank before exact aliases, followed by label prefixes and alias
-prefixes; catalogue ID breaks ties. Optional role, country and administrative
-ancestor filters narrow candidates using confirmed ancestry at the requested
-date, or the version's reference date by default. This date scopes
-relationships, not historical names. A search result does not confirm a match
-to an external record.
+All paths accept GET at `http://127.0.0.1:8080`, with optional `version=de-demo-1` and `lang`, a case-insensitive two-letter ASCII
+language code. Omitting `version` selects the available version. No other
+version is retained.
 
-Display language changes the label, not matching or ranking. If the requested
-label is missing, the canonical label is returned with its actual language
-and a fallback indication; an alias alone is not a translated display label.
+| Path | Parameters | Result |
+| --- | --- | --- |
+| `/v1/countries` | `limit`, `cursor` | Active countries |
+| `/v1/places/{id}` | Only common parameters | Card including status, history, sources and successors |
+| `/v1/search` | Required `q`; optional `role`, `country`, `ancestor`, `date`, `limit`, `cursor` | Active places matching a recorded name prefix |
+| `/v1/places/{id}/membership` | Required `level`, `date` | Membership evidence at that level and date |
+| `/v1/places/{id}/descendants` | Required `date`; optional `depth`, `limit`, `cursor` | Confirmed descendants, excluding the root |
 
-## Reading updates safely
+Dates use `YYYY-MM-DD`. Search defaults to the reference date. Membership
+and descendants require an explicit date. Roles are `country`,
+`municipality` and `settlement`. Membership levels are `country` and
+`municipality`. `country` takes a country catalogue ID, not an ISO code.
+`ancestor` takes a country or municipality ID. Both filters follow confirmed
+paths on the date, rather than the contextual `country_id` field.
+`depth=1` means immediate children. Omit depth for all confirmed descendants.
+A supplied depth must be positive.
+Place and membership responses contain `version`, `reference_date` and
+`data`. Lists contain `version`, `reference_date`, `items`, `complete`,
+`coverage_incomplete` and `next_cursor`. Summaries expose `id`, `role` and
+`display`, with optional `iso`, `country_id`, confirmed `parents` and search
+`matches`. Save opaque catalogue IDs rather than names or external codes.
+Retired IDs remain readable and are not redirected to successors.
 
-Every read identifies its catalogue version and reference date. A client may
-pin a version or start with the latest published one. Keep opaque
-continuations with their original operation and parameters, including display
-language. They retain the same version across pages; an unavailable version
-requires an explicit restart rather than continuing against a newer release.
-If only the continuation has expired, restart from the first page of the
-same version while it remains available.
+## Names and sample evidence
 
-Handle malformed input, unknown referenced IDs, invalid or expired
-continuations, unavailable versions and temporary failures separately from a
-successful empty result. A blank search, invalid date, unsupported filter or
-nonpositive depth is invalid input. A failed page is not completion and must
-not trigger deletion of locally stored records.
+```sh
+curl --fail-with-body --silent --show-error \
+  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  'http://127.0.0.1:8080/v1/search?q=muen&lang=ru&limit=1'
+curl --fail-with-body --silent --show-error \
+  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  'http://127.0.0.1:8080/v1/places/p009/membership?level=municipality&date=2026-01-01'
+```
 
-Incremental synchronization and migration procedures remain undesigned.
-Update and migration testing with applications that already store place IDs
-is still planned in the [roadmap](ROADMAP.md#next-steps).
+Search returns Munich municipality `p002` displayed as `Мюнхен`, matching
+English alias `Muenchen`. The next page contains separate settlement `p003`.
+Search trims outer whitespace, normalizes Unicode and ignores case. It does
+not generate transliterations, remove accents or correct spelling. Exact
+labels rank before exact aliases, then label prefixes and alias prefixes.
+ID breaks ties. Each active place appears once with its matching spellings.
+`lang` changes display, not matching or ranking. `display.lang` is the actual
+language, `requested_lang` records a supplied request, and `fallback` signals
+use of the canonical German label. Aliases do not replace missing labels.
+Search uses December 2026 names even when `date` scopes older relationships.
+See [the offline name trial](NAMES.md) for historical name observations.
+The membership example confirms Linda in Mellingen (`parent_id: "p004"`)
+using direct regional evidence. Status is `confirmed`, `insufficient_evidence`
+or `conflict`. Only confirmed results have `parent_id`. Applicable evidence
+is in `claims`, while `other_claims` preserves other observations,
+source-parent statements and inferences without treating them as proof.
+Intervals include `from` and exclude `until`. Without a known start, they do
+not prove dates before `observed`. Open-ended intervals stop supporting dates
+at the reference date. Snapshots support only their observation date.
+Köttendorf (`p010`) is confirmed on `2025-06-01` and `2026-01-01`, but returns
+`insufficient_evidence` on `2025-11-01`. Observations do not prove continuity.
+
+`country_id: "p001"` records German sample context, not a confirmed path.
+Munich's shared Wikidata item supplies names for both roles but does not
+prove municipal membership for settlement `p003`. Country-filtered search
+can omit places found without that filter. `/v1/places/p005` returns retired
+Mechelroda municipality and successor `p004`. Descendants follow confirmed
+links and preserve their parent links. See [the identity model](MODEL.md)
+for the distinction between identity, observations and effective dates.
+
+## Pagination and failures
+
+`limit` defaults to 20 and accepts 1–100. Copy `next_cursor` into `cursor`
+on the same path with all other query parameters unchanged, including
+`version`, `lang` and `limit`. Keep omitted parameters omitted. Each opaque
+cursor expires after 15 minutes and is invalidated by a service restart.
+Restart from the first page with the same version if it remains available.
+`complete: true` ends pagination. `coverage_incomplete: true` separately
+warns of gaps or disputes. Even complete results cover only this sample.
+Never treat a failed page as completion or delete references because of it.
+
+Errors are JSON objects such as `{"error":"invalid_request"}`.
+| HTTP status | Error codes | Client action |
+| --- | --- | --- |
+| 400 | `invalid_request`, `invalid_cursor` | Correct input or restart pagination |
+| 401 | `unauthorized` | Supply the configured Bearer token |
+| 404 | `not_found`, `unknown_place` | Check the path or referenced ID |
+| 405 | `method_not_allowed` | Use GET |
+| 409 | `hierarchy_cycle` | Treat traversal as failed |
+| 410 | `expired_cursor`, `version_unavailable` | Restart pagination or explicitly choose an available version |
+| 503 | `temporary_failure` | Retry without treating failure as an empty result |
+
+A restart makes old cursors `invalid_cursor`. Unknown, duplicate or blank
+parameters are rejected. Raw queries are limited to 4096 bytes without a
+cursor and 4608 with one. Cursors are limited to 512 bytes and headers to
+16 KiB. No request-rate quota is configured. Responses use JSON and
+`Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
+define behavior independently of this transport.
