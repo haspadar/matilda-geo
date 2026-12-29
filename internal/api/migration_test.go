@@ -60,7 +60,12 @@ func TestCatalogueMigration(t *testing.T) {
 			current.ServeHTTP(w, r)
 		})
 		failed := client.listRequest(t)
-		client.endpoint = current
+		client.endpoint = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/v1/search" && r.URL.Query().Get("version") != "de-demo-1" {
+				t.Fatalf("restarted search must pin de-demo-1: %s", r.URL)
+			}
+			current.ServeHTTP(w, r)
+		})
 		checkError(t, failed, http.StatusGone, "version_unavailable")
 		client.list = pendingList{}
 		if !slices.Equal(client.saved, []string{"p009"}) {
