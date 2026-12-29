@@ -75,6 +75,7 @@ Each release starts as a [JSON file](internal/release/testdata/first.json) and i
 At startup the Go server validates the selected release and builds indexes for IDs and administrative links in memory. Requests read that snapshot without reopening the file.
 
 Updates are operator-controlled. After activating a release, send `SIGHUP` to reload it. If loading fails, the server keeps serving the previous catalogue.
+The [German candidate example](DEPLOYMENT.md#prepare-a-german-catalogue-candidate) prepares reviewed municipal observations offline without activating them.
 
 ## Development
 

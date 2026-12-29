@@ -163,6 +163,57 @@ credential and release history separately from application images; rollback
 restores the application image, not lost host state. Restarting invalidates
 pagination cursors as described in [Integration](INTEGRATION.md#pagination-and-failures).
 
+## Prepare a German catalogue candidate
+
+With [Go](mise.toml) installed, run this POSIX shell example from the repository
+root. It combines the credited [municipal sample](cmd/de-import/testdata/CREDITS.md)
+with [fictional review decisions and country reference](cmd/de-release/testdata/review.json).
+The candidate is a reconciliation example, not a maintained catalogue for serving.
+
+```sh
+candidate_dir=$(mktemp -d)
+go run ./cmd/de-release -register 3 -geonames 4 \
+  -review cmd/de-release/testdata/review.json \
+  -out "$candidate_dir/candidate.json" < cmd/de-import/testdata/sample.csv
+```
+
+Stdout is a JSON report with `confirmed`, `candidate`, `ambiguous`, `missing`,
+`collisions` and `ambiguous_codes` for codes with multiple records on one
+source side. The sample has two confirmed observations for `p002`, one
+candidate, one ambiguous decision, three missing decisions and no collisions.
+Only confirmed observations enter the candidate. Counts describe observations,
+not distinct municipalities or geographic coverage.
+
+For another snapshot, follow the [CSV import procedure](research/IMPORT.md).
+Supply independently obtained counts of distinct source locators through
+`-register` and `-geonames`. Truncated or malformed input, mixed revisions,
+conflicting locators and invalid decisions fail the build. The output parent
+must exist and the path must be unused. Existing files are never replaced.
+Check the exit status even when a report is printed, as validation or writing
+can still fail.
+
+The review has `date` (cutoff), `system`, `country` and `decisions`.
+Country evidence supplies `id`, `iso` (`DE`), `name`, `language`, `source`,
+`revision`, `observed` and `locator`. It must independently support the country
+label, rather than reuse a municipal record's evidence key. Each decision's
+`record` matches all six CSV values exactly: `source`, `revision`, `observed`,
+`locator`, `code` and `name`. It supplies `status` and `candidates`, each with
+an `id` and nonblank `reason`. `confirmed` and `candidate` require one match,
+while `ambiguous` requires at least two distinct IDs. Unreviewed observations
+are `missing`. Name or code agreement alone does not establish identity.
+Changed record evidence needs a new review decision.
+
+The candidate contains Germany and confirmed municipalities with names and
+AGS identifiers. Municipal name language remains unknown. It adds no
+settlements, districts, coordinates, administrative memberships or retirement
+history. Country context does not establish membership. Preserve the
+[source credits](cmd/de-import/testdata/CREDITS.md) with derived material.
+
+The command leaves the active store untouched. Identical CSV and review
+inputs produce identical candidate bytes at another unused output path.
+Publication, activation and reload are separate actions described below.
+Resolve outstanding cases before replacing an existing catalogue.
+
 ## Operate a local catalogue store
 
 This mode runs the binary directly on a trusted local filesystem. The Docker
