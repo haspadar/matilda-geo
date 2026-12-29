@@ -113,6 +113,9 @@ access can expose container credentials and must remain restricted.
 
 The container uses an unprivileged user, a read-only filesystem, dropped
 capabilities, no-new-privileges, a 256 MiB memory limit and a 64-process limit.
+The Docker release sets `GOMEMLIMIT=180MiB`, a soft Go runtime memory limit
+within the container's hard limit. This setting does not apply when running
+the binary directly.
 Docker restarts it unless explicitly stopped. Release history retains up to
 five distinct successful images using content-addressed tags. Promotion drops
 obsolete release tags, not unrelated images. Do not remove retained images or
@@ -160,7 +163,7 @@ same user works. Keep the directory, its parents and source inputs protected
 from untrusted writers. The filesystem must support hard links, atomic rename
 and file and directory sync. Network and object stores are not supported.
 
-The input is one regular JSON file, at most 16 MiB before compression. Start
+The input is one regular JSON file, at most 48 MiB before compression. Start
 with the fictional [release fixture](internal/release/testdata/first.json).
 Its structure follows [projection.Input and Correction](internal/projection/input.go),
 [Observation and its value types](internal/geography/model.go),
@@ -170,6 +173,13 @@ fields exactly. Unknown members are rejected. Each input is a complete release
 with stable IDs, observations and any corrections. The publisher must compare
 IDs across releases, preserve retired places and prevent ID reuse. The loader
 validates each release independently.
+
+Record counts, names and relationships determine how much RAM a release
+needs within the byte limit. Before using a
+large release, measure peak memory under the intended process or container
+limit while reloading with the previous catalogue still serving requests and
+concurrent `-check` calls. A successful cold start alone does not qualify a
+reload. See [Storage experiments](research/STORAGE.md) for measurement methods.
 
 The HTTP projection accepts country, municipality, settlement and district
 roles and membership levels country and municipality for one selected system.
@@ -230,9 +240,12 @@ The server loads the selected release at startup and on SIGHUP. Each request
 uses one release throughout. Failed reloads log `Keeping the current catalogue`
 and preserve the current in-memory release. Startup with an empty, missing or
 invalid configured store fails without falling back to the sample.
-`-check` validates the selected on-disk release, then checks that the running
-loopback service returns that version and a nonempty country page. Use the
-same store, token and port as the server. An activation alone can leave this
+`-check` streams the complete selected artifact to verify its size limits,
+gzip checksum, absence of trailing compressed data and SHA-256 release ID.
+It then checks that the running loopback service returns the same version
+from its already validated catalogue and a nonempty country page, without
+building another catalogue. Use the same store, token and port as the server.
+An activation alone can leave this
 check failing until reload completes. Inspect the server log and rerun it.
 `-publish`, `-activate` and `-check` are separate modes and cannot be combined.
 

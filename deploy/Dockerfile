@@ -1,4 +1,5 @@
 FROM scratch
+ENV GOMEMLIMIT=180MiB
 COPY --chmod=0555 matilda-geo /matilda-geo
 USER 65532:65532
 ENTRYPOINT ["/matilda-geo"]

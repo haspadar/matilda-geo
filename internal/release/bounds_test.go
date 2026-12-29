@@ -67,4 +67,7 @@ func TestOversizedExpansion(t *testing.T) {
 	if _, err := release.Load(dir); err == nil {
 		t.Fatal("loaded oversized manifest")
 	}
+	if _, err := release.VerifySelected(dir); err == nil {
+		t.Fatal("verified oversized manifest")
+	}
 }
