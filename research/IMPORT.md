@@ -96,9 +96,9 @@ Run from the repository root with the two CSV files prepared above.
 env PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotHTTP$' -v ./research/municipalities
 ```
 
-The test qualifies each CSV, builds its
-candidate with the German importer, publishes and activates immutable releases
-in a temporary store, loads them and calls the authenticated HTTP handler
+The test qualifies each CSV and builds a candidate with the German importer.
+It publishes and activates both releases in turn in one temporary store.
+After each `release.Load`, it calls the same authenticated HTTP handler
 through `httptest`. It uses no network listener, live upstream queries or
 deployed store. Without `PILOT_INPUT_DIR` it skips. A relative or invalid
 directory or altered CSV fails. A skipped test does not qualify a release.
@@ -169,8 +169,18 @@ The v2 Berlin subtree export contains only its root in the earlier release,
 and the root plus twelve distinct districts in the later release. Absence
 from this selection does not establish historical absence from Berlin.
 
-This trial qualifies two isolated sample projections. It does not exercise
-SIGHUP reload, rollback, consumer adoption or complete geographic coverage.
+On both HTTP versions, the test searches for Kiliansroda at `limit=1`
+with an explicit release version and with no version parameter. The earlier
+release returns the municipality first and the separate settlement next.
+After activation on disk, the saved cursors still return the settlement
+from the earlier release. Once the test loads the new catalogue, they
+return `410 version_unavailable`, with each HTTP version's error format.
+A fresh unpinned search returns only the settlement from the later release.
+See [pagination recovery](../INTEGRATION.md#pagination-and-failures) for client handling.
+
+This trial qualifies two isolated sample projections and their in-process
+transition. It does not send `SIGHUP` to a running server or exercise rollback,
+consumer adoption or complete geographic coverage.
 Resolve [reuse and attribution](SOURCES.md#reuse-in-api-responses-and-exports)
 before serving these combined inputs beyond the isolated trial.
 
