@@ -61,5 +61,3 @@ municipality was two links away. Local records date Linda's transfer to
 - Both inspected GV100AD `Hinweise.txt` notices permit reproduction and
   distribution with source attribution. See [the release-specific evidence](GERMANY.md).
   Verify the notice separately for any other release.
-
-The [roadmap](ROADMAP.md) records completed comparisons and proposed next steps.

@@ -37,6 +37,14 @@ Run `task diagnose` for a separate report on code size and complexity.
 
 See [Deployment](DEPLOYMENT.md) to release, verify or recover the Docker service.
 
-See [the trial import guide](IMPORT.md) to run the German municipal sample
-or prepare the nationwide comparisons. DuckDB is needed only to project the
-original source files, not to run the Go command on prepared CSV input.
+## Research and specifications
+
+Start with the [source comparison](research/SOURCES.md) and
+[examples of place identity](research/MODEL.md). The offline trials cover
+[municipal codes](research/IMPORT.md), [settlement membership](research/SETTLEMENTS.md#repeating-the-check)
+and [display names](research/NAMES.md). Only the nationwide municipal data
+projection requires DuckDB.
+
+[OpenSpec specifications](openspec/specs/) describe the agreed behavior.
+[Open changes](openspec/changes/) contain proposals and their tasks.
+Run `openspec validate --all --strict` after editing them.

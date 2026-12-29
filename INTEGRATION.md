@@ -3,8 +3,8 @@
 The HTTP API lets applications select places, store catalogue IDs and read
 dated administrative relationships. It serves the embedded German sample
 `de-demo-1`, with reference date `2026-12-03`. This is not a complete German
-or worldwide catalogue. Live imports, persistent storage, catalogue updates
-and migration testing remain [planned](ROADMAP.md#next-steps).
+or worldwide catalogue. The service does not import live data or persist changes.
+Only the embedded catalogue version is available.
 
 ## Start locally
 
@@ -95,7 +95,7 @@ ID breaks ties. Each active place appears once with its matching spellings.
 language, `requested_lang` records a supplied request, and `fallback` signals
 use of the canonical German label. Aliases do not replace missing labels.
 Search uses December 2026 names even when `date` scopes older relationships.
-See [the offline name trial](NAMES.md) for historical name observations.
+See [the offline name trial](research/NAMES.md) for historical name observations.
 The membership example confirms Linda in Mellingen (`parent_id: "p004"`)
 using direct regional evidence. Status is `confirmed`, `insufficient_evidence`
 or `conflict`. Only confirmed results have `parent_id`. Applicable evidence
@@ -112,7 +112,7 @@ Munich's shared Wikidata item supplies names for both roles but does not
 prove municipal membership for settlement `p003`. Country-filtered search
 can omit places found without that filter. `/v1/places/p005` returns retired
 Mechelroda municipality and successor `p004`. Descendants follow confirmed
-links and preserve their parent links. See [the identity model](MODEL.md)
+links and preserve their parent links. See [the identity model](research/MODEL.md)
 for the distinction between identity, observations and effective dates.
 
 ## Pagination and failures

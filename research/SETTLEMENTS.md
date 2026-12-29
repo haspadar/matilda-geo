@@ -82,7 +82,7 @@ matches, dated municipal membership and unknown effective dates.
 
 ## Repeating the check
 
-Set up Go as described in [Contributing](CONTRIBUTING.md), then run from the
+Set up Go as described in [Contributing](../CONTRIBUTING.md), then run from the
 repository root.
 
 ```sh
@@ -90,7 +90,7 @@ go run ./cmd/de-settlements
 ```
 
 Without arguments, the command compares the original six-item
-[source projection](cmd/de-settlements/sample.json). Both modes run offline
+[source projection](../cmd/de-settlements/sample.json). Both modes run offline
 and write JSON to standard output without writing to a database. This settlement trial is separate from the
 [municipal code comparison](IMPORT.md), which reads CSV from standard input.
 
@@ -111,7 +111,7 @@ go run ./cmd/de-settlements -expanded
 ```
 
 This mode combines the original projection with
-[19 additional items per cutoff](cmd/de-settlements/expanded.json).
+[19 additional items per cutoff](../cmd/de-settlements/expanded.json).
 The 25 places on each date include all 16 state capitals and the nine
 populated places under GeoNames municipal codes `16071025`, `16071042`,
 `16071038`, `16071055` and `16071056`. Selection uses country `DE`, feature
