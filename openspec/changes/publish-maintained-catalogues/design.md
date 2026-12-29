@@ -21,6 +21,15 @@ where required, across the old and proposed implementations. Compare
 localized and default reads separately and check that names never change
 public addresses.
 
+## HTTP release selection
+
+The current HTTP specification requires the embedded German sample.
+Before activation, revise that requirement for both HTTP versions together.
+Each request reads one immutable release. After a switch, a continuation
+pinned to a previous release must either finish against that release or
+return `410 version_unavailable`. The client discards the partial list
+before restarting. A cursor cannot move between HTTP versions.
+
 ## Release gate
 
 For each existing reference, record a verified match, a reviewed exception

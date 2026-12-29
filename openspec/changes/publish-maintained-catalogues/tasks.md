@@ -14,7 +14,8 @@
 
 - [ ] 3.1 Select storage using measured access patterns and release sizes.
 - [ ] 3.2 Persist observations, stable identities, corrections and immutable release manifests.
-- [ ] 3.3 Load a validated release into the service and test atomic activation, restart and rollback.
+- [ ] 3.3 Update the catalogue-http sample requirement for both API versions before enabling a maintained release.
+- [ ] 3.4 Load a validated release into the service and test atomic activation, restart and rollback.
 
 ## 4. Import and reconciliation
 
@@ -26,7 +27,8 @@
 
 - [ ] 5.1 Select a country and reference sources against the inventory and define its acceptance sample.
 - [ ] 5.2 Publish two dated imports through the HTTP API and compare IDs, names, geography and page boundaries.
-- [ ] 5.3 Exercise rollback, restore and interrupted reads before consumer adoption.
+- [ ] 5.3 Switch releases between pinned pages on v1 and v2. Continue the pinned release or return 410 version_unavailable.
+- [ ] 5.4 Exercise rollback and restore before consumer adoption.
 
 ## 6. Consumer mapping
 
