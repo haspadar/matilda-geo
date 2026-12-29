@@ -103,8 +103,9 @@ or use names from unconfirmed links.
 
 #### Scenario: Case folding expands a character
 
-- **WHEN** a query contains STRASSE and the complete recorded label is Straße
+- **WHEN** the query is STRASSE and the complete recorded label is Straße
 - **THEN** the result is an exact label match
+- **AND** the query ALTSTRASSE does not match that label
 
 #### Scenario: No recorded spelling qualifies
 
@@ -123,12 +124,12 @@ confirm a link to an external record.
 
 #### Scenario: A settlement shares its name with a municipality
 
-- **WHEN** both have the same matching label and one also has a matching alias
+- **WHEN** both labels match the query exactly and one place also has a matching alias
 - **THEN** both IDs appear once in ID order with their distinct roles
 
 #### Scenario: Exact matches precede prefixes
 
-- **WHEN** one place has an exact alias and another has only a matching label prefix
+- **WHEN** two places share the label Yorkshire and only the one with the larger ID has the alias York for the query York
 - **THEN** the exact alias ranks first even if the other ID sorts earlier
 
 #### Scenario: Two spellings qualify on the same place
