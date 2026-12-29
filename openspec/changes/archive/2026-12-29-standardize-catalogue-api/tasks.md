@@ -9,4 +9,4 @@
 - [x] 2.1 Verify access, version boundaries, failures and paginated reads.
 - [x] 2.2 Validate OpenAPI, compare operations both ways and check actual responses.
 - [x] 2.3 Check compatibility against the event base and exercise negative controls.
-- [ ] 2.4 Run project checks and review the implementation.
+- [x] 2.4 Run project checks and review the implementation.
