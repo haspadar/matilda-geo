@@ -41,3 +41,47 @@ coverage against an independent geographic register.
 A pilot must exercise a complete import, a second dated update and a
 rollback. Recovery must preserve the previous consumer projection even
 when a new catalogue release is unavailable.
+
+## Geographic facts
+
+The in-memory domain model in `internal/geography` separates a place from
+observations about it. One ID identifies one role. A country or territory
+can anchor an administrative system. A region can represent a province
+or another subdivision at a named level. A settlement represents a populated
+place, a municipality a governing unit, and a district a subdivision whose
+administrative status needs evidence. These roles impose no fixed hierarchy.
+
+An administrative lookup takes a place ID, system, level, effective date
+and release cutoff. A source parent describes the source's hierarchy.
+Succession records which object follows a retired one. Neither implies a
+transfer of its settlements. Inferred and candidate claims remain distinct
+from direct support. A documented interval with no known start cannot
+support dates before observation. Its unknown start stays unset. An open
+end supports reads only through the cutoff. Two snapshots leave a gap
+even if their parents agree.
+
+Names preserve the supplied spelling, language when known, and label or
+alias role. An identifier is a string in its publisher's namespace, so
+leading zeros survive. A changed code can refer to the same place. A point
+is a latitude and longitude pair in WGS84 degrees with a purpose such as a
+centroid or administrative seat. Latitude runs from -90 to 90 and longitude
+from -180 to 180. Horizontal accuracy in metres is optional. Missing facts
+make no assertion and cannot retract earlier evidence.
+
+## Compatibility checks before publication
+
+The sample reader stays independent of the new model until release loading
+is available. A new role or level outside the published OpenAPI enums
+requires a versioning decision before exposure. Reclassifying a district
+as a settlement to fit an existing response would lose its meaning.
+
+| Change | Required check |
+| --- | --- |
+| New projection of an existing release | Compare all five reads on v1 and v2 for the same IDs, language, filters and date. Preserve role, membership status, ordered IDs, coverage and terminal cursor representation. |
+| New catalogue release | Repeat the saved-reference trial across a transfer and a retirement. Check the last old day, first new day and a gap between snapshots. |
+| New field | Test known, missing and conflicting evidence against response schemas. Preserve older clients' decoding and distinguish absence from zero. |
+| Changed errors or pagination | Check status, media type and machine code, expired and cross-version cursors, and interruption between pinned pages on both HTTP versions. |
+
+The HTTP date parameter continues to select relationships. Display names
+come from the selected release. A historical label lookup would need a
+separate contract.
