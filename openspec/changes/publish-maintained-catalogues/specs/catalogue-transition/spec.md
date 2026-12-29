@@ -154,3 +154,22 @@ references.
 
 - **WHEN** both nationwide comparisons reproduce their expected results
 - **THEN** adoption still requires reviewed identities, dated relationships, compatible reads and recovery checks
+
+### Requirement: Compare two isolated pilot releases over HTTP
+
+The pilot SHALL build each release from its qualified nationwide input
+and explicitly reviewed sample. Every remaining observation SHALL stay
+accounted for outside the published selection. Both API versions SHALL
+serve each release from an isolated store without modifying the live service.
+
+#### Scenario: Compare two cutoffs
+
+- **WHEN** each published release is selected and loaded
+- **THEN** both HTTP versions return its own version, reviewed IDs, names and dated relationships
+- **AND** the same ordered results are obtained at page sizes one and one hundred, including empty results
+- **AND** a later observation cannot supply a missing fact to the earlier release
+
+#### Scenario: Compare the Berlin selection
+
+- **WHEN** the later v2 subtree export is filtered to districts
+- **THEN** it contains the Berlin municipality and the twelve individually verified districts exactly once
