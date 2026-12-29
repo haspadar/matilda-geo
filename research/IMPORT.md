@@ -69,7 +69,7 @@ Qualify both projected inputs from the repository root with the same input
 directory containing `earlier.csv` and `later.csv` from `project.sql`:
 
 ```sh
-PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotInputs$' -v ./research/municipalities
+env PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotInputs$' -v ./research/municipalities
 ```
 
 The test checks CSV SHA-256 digests, observation counts, report summaries and
@@ -87,6 +87,92 @@ Neither pair contained ambiguous codes or observation collisions. For example,
 the later GeoNames snapshot still lists Mechelroda under `16071055`. The
 register no longer lists that code. Establishing what happened requires
 separate evidence from the change register.
+
+## Compare two isolated HTTP releases
+
+Run from the repository root with the two CSV files prepared above.
+
+```sh
+env PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotHTTP$' -v ./research/municipalities
+```
+
+The test qualifies each CSV, builds its
+candidate with the German importer, publishes and activates immutable releases
+in a temporary store, loads them and calls the authenticated HTTP handler
+through `httptest`. It uses no network listener, live upstream queries or
+deployed store. Without `PILOT_INPUT_DIR` it skips. A relative or invalid
+directory or altered CSV fails. A skipped test does not qualify a release.
+
+Only the reviewed acceptance sample enters the releases. All other nationwide
+observations remain `missing` in reconciliation. The assignments and their reasons are in
+[reviewedRows and importSelection](municipalities/release_test.go).
+Register rows identify Berlin, Munich, Mellingen, the four Bergen namesakes,
+Hanau, Jahnatal, Obergeckler and the former municipalities. Burgkirchen uses
+GeoNames ADM4 `6559172` to exercise its changed spelling. The
+[Destatis events](GERMANY.md#what-happened-to-the-exceptions) support code
+changes, retirements and successors. The later release retains earlier municipal observations.
+The IDs are local to the trial.
+
+The trial supplements the municipal CSV with [dated evidence](municipalities/evidence_test.go).
+
+- Germany is GeoNames PCLI `2921044`, named `Federal Republic of Germany`,
+  in both pinned Parquet files. Its evidence retains each file's digest and
+  snapshot date
+- Settlement labels come from the [pinned Wikidata name projection](NAMES.md#source-coverage-and-limits).
+  Munich's settlement and municipality keep separate IDs. Linda and
+  Köttendorf's membership uses the [regional directories and dated transfer evidence](SETTLEMENTS.md#regional-evidence),
+  available only in the later release. This does not confirm their candidate
+  GeoNames settlement links
+- The later Berlin selection contains the twelve German ADM5 records with
+  admin4 `11000000` in the December Parquet file. Each record was manually
+  compared with the [official district directory](https://service.berlin.de/bezirksaemter/)
+  on 29 December 2026, removing `Bezirk`/`Bezirksamt` and normalizing spaces
+  around hyphens for comparison only. The stored labels remain unchanged.
+  That directory confirms interpretation of the records, not a historical
+  effective date. Dated observations retain the GeoNames digest and
+  3 December 2026 snapshot date
+
+For reviewed GV100AD rows in each release, inclusion in the national register
+supports country membership on that register's territorial date. The later
+release also retains the thirteen reviewed register observations from
+31 December 2024. `CountryID` alone supplies no such relationship. The test
+does not infer continuous intervals from these dated register observations.
+
+After verifying the Parquet hashes in
+[Input versions and credits](GERMANY.md#input-versions-and-credits), this DuckDB
+query from the input directory reproduces the country and district selection.
+
+```sql
+SELECT filename, "0" AS id, "1" AS name, "7" AS feature, "13" AS admin4
+FROM read_parquet(['23_03_2025.parquet', '03_12_2026.parquet'], filename = true)
+WHERE "8" = 'DE' AND (
+    ("7" = 'PCLI' AND CAST("0" AS VARCHAR) = '2921044') OR
+    (filename = '03_12_2026.parquet' AND "7" = 'ADM5' AND "13" = '11000000')
+)
+ORDER BY filename, id;
+```
+
+Expect one country record per file and twelve December district records.
+The test embeds these manually checked records. It does not read Parquet or
+fetch the district directory at runtime. Preserve the
+[GeoNames and Destatis credits](GERMANY.md#input-versions-and-credits),
+[Wikidata attribution](NAMES.md#source-coverage-and-limits) and
+[regional source credits](SETTLEMENTS.md#source-credits) with derived inputs.
+
+Both HTTP versions check IDs, roles, display languages and fallback,
+retired IDs and successors, and dated membership including the Köttendorf
+evidence gap. At limits 1 and 100 they compare complete ordered Bergen
+searches, an empty search and confirmed descendant lists, including country
+membership on the register date. They check coverage flags and the different
+[terminal cursor representations](../INTEGRATION.md#pagination-and-failures).
+The v2 Berlin subtree export contains only its root in the earlier release,
+and the root plus twelve distinct districts in the later release. Absence
+from this selection does not establish historical absence from Berlin.
+
+This trial qualifies two isolated sample projections. It does not exercise
+SIGHUP reload, rollback, consumer adoption or complete geographic coverage.
+Resolve [reuse and attribution](SOURCES.md#reuse-in-api-responses-and-exports)
+before serving these combined inputs beyond the isolated trial.
 
 ## Input and validation
 

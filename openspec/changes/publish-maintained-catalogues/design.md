@@ -97,7 +97,9 @@ or an administrative code alone cannot establish that link.
 
 Before the HTTP trial, obtain a sourced country record and reviewed assignments
 for both dates. Preserve the decision evidence alongside each input. The
-bundled example uses fictional decisions. The current municipal importer
+[isolated HTTP trial](../../../research/IMPORT.md#compare-two-isolated-http-releases)
+uses reviewed selections and supplemental dated evidence. The bundled CLI
+example uses fictional decisions. The current municipal importer
 does not supply settlements, translated labels, districts or dated membership.
 Track missing evidence as a blocker for the corresponding checks.
 
