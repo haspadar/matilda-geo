@@ -17,7 +17,8 @@ grep -Fq "$dir/missing" "$dir/error"
 export IMPORT_OUT="$dir/different"
 out="$dir/candidate with spaces.json"
 task catalogue:import COUNTRY=DE CONFIG=cmd/catalogue-import/testdata/DE.json OUT="$out" >"$dir/report"
-test -s "$out" && test ! -e "$IMPORT_OUT"
+test -s "$out"
+test ! -e "$IMPORT_OUT"
 
 # Exercise the compiled snapshot path even on machines without source downloads.
 mkdir "$dir/input files"
@@ -27,7 +28,8 @@ if task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$dir/input files" OUT="$dir/re
     exit 1
 fi
 grep -Fq 'earlier.csv' "$dir/error"
-test ! -e "$dir/rejected" && test ! -s "$dir/report"
+test ! -e "$dir/rejected"
+test ! -s "$dir/report"
 
 # The server must never pull in the offline import adapters.
 deps=$(go list -deps ./cmd/matilda-geo)
