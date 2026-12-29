@@ -46,17 +46,7 @@ func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) pilotRelease {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(s.dir, "candidate.json")
-	if err := os.WriteFile(path, raw, 0600); err != nil {
-		t.Fatal(err)
-	}
-	version, err := release.Publish(s.dir, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := release.Activate(s.dir, version); err != nil {
-		t.Fatal(err)
-	}
+	version := s.publish(t, raw)
 	s.reloadBetweenPages(t, in.Date)
 	for _, prefix := range []string{"/v1", "/v2"} {
 		client := pilotClient{s.handler, version, in.Date, prefix}
@@ -284,4 +274,20 @@ func (c pilotClient) checkBerlin(t *testing.T) {
 			t.Errorf("expected Berlin district %s, got %+v", id, district)
 		}
 	}
+}
+
+func (s *pilotStore) publish(t *testing.T, raw []byte) string {
+	t.Helper()
+	path := filepath.Join(s.dir, "candidate.json")
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	version, err := release.Publish(s.dir, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := release.Activate(s.dir, version); err != nil {
+		t.Fatal(err)
+	}
+	return version
 }
