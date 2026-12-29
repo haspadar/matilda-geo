@@ -12,7 +12,9 @@ set -euo pipefail
 case "$*" in
     'rev-parse HEAD') printf '%s\n' "$HEAD_SHA" ;;
     'branch --show-current') printf '%s\n' "$BRANCH" ;;
-    'status --porcelain') printf '%s' "$DIRTY" ;;
+    'status --porcelain')
+        if [[ $DIRTY == unavailable ]]; then printf 'Index unreadable\n' >&2; exit 1; fi
+        printf '%s' "$DIRTY" ;;
     clone*) printf 'build\n' >>"$BOUNDARY"; exit 86 ;;
     *) printf 'Unexpected git arguments: %s\n' "$*" >&2; exit 99 ;;
 esac
@@ -57,6 +59,7 @@ while IFS='|' read -r scenario message; do
         wrong-check-sha) CHECK_SHA=$other ;;
         wrong-upstream-sha) REMOTE_SHA=$other ;;
         dirty) DIRTY='?? local-data' ;;
+        status-error) DIRTY=unavailable ;;
         branch) BRANCH=topic ;;
         invalid-alias) DEPLOY_HOST='catalogue extra' ;;
         valid) ;;
@@ -87,6 +90,7 @@ unavailable|API unavailable
 wrong-check-sha|Expected successful push checks for the current upstream main revision
 wrong-upstream-sha|Expected successful push checks for the current upstream main revision
 dirty|Clean the checkout before deployment
+status-error|Index unreadable
 branch|Deploy from main only
 invalid-alias|Set DEPLOY_HOST to a single SSH alias
 valid|
