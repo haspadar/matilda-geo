@@ -184,18 +184,24 @@ func (c pilotClient) checkLists(t *testing.T) {
 		villages = []string{"kiliansroda-village", "koettendorf", "linda", "mechelroda-village"}
 	}
 	for _, limit := range []int{1, 100} {
-		c.pages(t, "/places/de/descendants?date=2024-12-31&depth=1", limit, []string{
+		c.pages(t, "/places/de/descendants?date=2024-12-31&depth=1", limit, false, []string{
 			"b1", "b2", "b3", "b4", "berlin", "hanau", "jahnatal", "kiliansroda",
 			"mechelroda", "mellingen", "munich", "niedergeckler", "obergeckler",
 		})
-		c.pages(t, "/search?q=bergen", limit, []string{"b1", "b2", "b3", "b4"})
-		c.pages(t, "/search?q=absent", limit, nil)
-		c.pages(t, "/places/mellingen/descendants?date="+date, limit, villages)
-		c.pages(t, "/places/berlin/descendants?date="+c.date, limit, nil)
+		if c.date == lateCutoff {
+			// Earlier observations still leave gaps for the three retired municipalities.
+			c.pages(t, "/places/de/descendants?date=2026-11-30&depth=1", limit, true, []string{
+				"b1", "b2", "b3", "b4", "berlin", "hanau", "jahnatal", "mellingen", "munich", "obergeckler",
+			})
+		}
+		c.pages(t, "/search?q=bergen", limit, false, []string{"b1", "b2", "b3", "b4"})
+		c.pages(t, "/search?q=absent", limit, false, nil)
+		c.pages(t, "/places/mellingen/descendants?date="+date, limit, false, villages)
+		c.pages(t, "/places/berlin/descendants?date="+c.date, limit, false, nil)
 	}
 }
 
-func (c pilotClient) pages(t *testing.T, path string, limit int, want []string) {
+func (c pilotClient) pages(t *testing.T, path string, limit int, incomplete bool, want []string) {
 	t.Helper()
 	base := fmt.Sprintf("%s&limit=%d&version=%s", path, limit, c.version)
 	next := base
@@ -204,7 +210,7 @@ func (c pilotClient) pages(t *testing.T, path string, limit int, want []string) 
 		n := min(limit, len(want))
 		last := n == len(want)
 		if page.Items == nil || len(page.Items) != n || page.Complete == nil || *page.Complete != last ||
-			page.Incomplete == nil || *page.Incomplete {
+			page.Incomplete == nil || *page.Incomplete != incomplete {
 			t.Fatalf("%s: unexpected page %+v, want %v, last=%t", next, page, want[:n], last)
 		}
 		for i, item := range page.Items {

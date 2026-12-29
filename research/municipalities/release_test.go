@@ -30,6 +30,7 @@ func TestPilotHTTP(t *testing.T) {
 		addLocalNames(t, &in)
 		if in.Date == lateCutoff {
 			carryHistory(&in, earlier)
+			checkSpellings(t, in)
 			addBerlin(&in)
 			addMemberships(t, &in)
 		} else {
@@ -179,5 +180,24 @@ func checkPilotCodes(t *testing.T, in projection.Input) {
 	}
 	if len(want) != 0 {
 		t.Fatalf("missing assignments: %v", want)
+	}
+}
+
+func checkSpellings(t *testing.T, in projection.Input) {
+	t.Helper()
+	want := map[string]string{"2025-03-23": "Burgkirchen a.d.Alz", lateCutoff: "Burgkirchen an der Alz"}
+	for _, o := range in.Observations {
+		if o.Subject != "burgkirchen" {
+			continue
+		}
+		e := o.Evidence
+		name, ok := want[e.Observed]
+		if !ok || e.Source != "geonames" || e.Record != "6559172" || len(o.Names) != 1 || o.Names[0].Text != name {
+			t.Fatalf("unexpected Burgkirchen observation: %+v", o)
+		}
+		delete(want, e.Observed)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing Burgkirchen observations: %v", want)
 	}
 }
