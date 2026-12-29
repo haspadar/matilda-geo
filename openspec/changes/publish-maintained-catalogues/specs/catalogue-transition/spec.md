@@ -109,3 +109,23 @@ enter a validated candidate. Selection SHALL remain separate.
 
 - **WHEN** a review no longer matches its input or a locator has conflicting values
 - **THEN** the build fails without producing a candidate or changing the active release
+
+### Requirement: Select import sources by country
+
+One catalogue import command SHALL select a supported country profile before
+reading observations. Source adapters SHALL define source-specific parsing
+and identifier rules. Shared processing SHALL validate and reconcile the
+observations and build a candidate independently of country. The bundled
+example SHALL be identified as sample data. Custom inputs SHALL NOT silently
+fall back to the sample. Imports SHALL NOT publish or activate releases.
+
+#### Scenario: An operator chooses an unsupported country
+
+- **WHEN** a country is missing, unsupported or differs from the review country
+- **THEN** the command fails without installing a candidate
+
+#### Scenario: Reproduce the German example
+
+- **WHEN** the operator runs the shared import with the bundled DE inputs
+- **THEN** the candidate and reconciliation report match the previous offline example byte for byte
+- **AND** the original source comparisons remain reproducible independently of the import
