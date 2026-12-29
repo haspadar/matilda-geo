@@ -2,10 +2,15 @@
 package german
 
 import (
-	"cmp"
-	"maps"
-	"slices"
+	"io"
+
+	"github.com/haspadar/matilda-geo/internal/importer"
 )
+
+type Expected struct {
+	Register int
+	GeoNames int
+}
 
 const (
 	register = "gv100ad"
@@ -33,86 +38,38 @@ type Group struct {
 	GeoNames []Record `json:"geonames"`
 }
 
-type Record struct {
-	Revision string `json:"revision"`
-	Observed string `json:"observed"`
-	Locator  string `json:"locator"`
-	Name     string `json:"name"`
-}
+type Record = importer.Record
+type Collision = importer.Collision
+type Variant = importer.Variant
 
-type Collision struct {
-	Source   string    `json:"source"`
-	Revision string    `json:"revision"`
-	Observed string    `json:"observed"`
-	Locator  string    `json:"locator"`
-	Variants []Variant `json:"variants"`
-}
-
-type Variant struct {
-	Code string `json:"code"`
-	Name string `json:"name"`
-}
-
-type snapshot struct {
-	revision, observed string
-	records            map[string]map[Variant]struct{}
-}
-
-func compare(pair map[string]*snapshot) Report {
-	report := Report{Groups: []Group{}, Collisions: []Collision{}}
-	groups := make(codeGroups)
-	for _, source := range []string{register, geonames} {
-		s := pair[source]
-		for _, locator := range slices.Sorted(maps.Keys(s.records)) {
-			values := s.records[locator]
-			if len(values) > 1 {
-				variants := slices.SortedFunc(maps.Keys(values), func(a, b Variant) int {
-					return cmp.Or(cmp.Compare(a.Code, b.Code), cmp.Compare(a.Name, b.Name))
-				})
-				report.Collisions = append(report.Collisions, Collision{source, s.revision, s.observed, locator, variants})
-				continue
-			}
-			for value := range values {
-				groups.add(source, value.Code, Record{s.revision, s.observed, locator, value.Name})
-			}
-		}
+func Compare(input io.Reader, expected Expected) (Report, error) {
+	comparison, err := importer.Compare(Profile(), input, map[string]int{register: expected.Register, geonames: expected.GeoNames})
+	if err != nil {
+		return Report{}, err
 	}
+	report := Report{Groups: []Group{}, Collisions: comparison.Collisions}
 	report.Summary.Collisions = len(report.Collisions)
-	for _, code := range slices.Sorted(maps.Keys(groups)) {
-		group := groups[code]
-		group.Status = report.Summary.classify(*group)
-		report.Groups = append(report.Groups, *group)
+	for _, g := range comparison.Groups {
+		group := Group{Code: g.Code, Register: g.Records[register], GeoNames: g.Records[geonames]}
+		group.Status = report.Summary.classify(g)
+		report.Groups = append(report.Groups, group)
 	}
-	return report
+	return report, nil
 }
 
-func (s *Summary) classify(group Group) string {
+func (s *Summary) classify(group importer.Group) string {
 	switch {
-	case len(group.Register) > 1 || len(group.GeoNames) > 1:
+	case group.Ambiguous():
 		s.Ambiguous++
 		return "ambiguous"
-	case len(group.Register) == 0:
+	case len(group.Records[register]) == 0:
 		s.GeoNamesOnly++
 		return "geonames_only"
-	case len(group.GeoNames) == 0:
+	case len(group.Records[geonames]) == 0:
 		s.RegisterOnly++
 		return "register_only"
 	default:
 		s.Shared++
 		return "shared"
-	}
-}
-
-type codeGroups map[string]*Group
-
-func (groups codeGroups) add(source, code string, record Record) {
-	if groups[code] == nil {
-		groups[code] = &Group{Code: code, Register: []Record{}, GeoNames: []Record{}}
-	}
-	group := groups[code]
-	if source == register {
-		group.Register = append(group.Register, record)
-	} else {
-		group.GeoNames = append(group.GeoNames, record)
 	}
 }

@@ -2,6 +2,22 @@ version: '3'
 includes:
   code: ./Taskfile.code.yml
 tasks:
+  catalogue:import:
+    desc: Build an offline candidate from a country sample or a reviewed snapshot
+    silent: true
+    requires:
+      vars: [COUNTRY]
+    env:
+      IMPORT_COUNTRY: '{{.COUNTRY}}'
+      IMPORT_CONFIG: '{{.CONFIG | default ""}}'
+      IMPORT_OUT: '{{.OUT | default ""}}'
+    cmds:
+      - |
+        if [ -z "$IMPORT_CONFIG" ] && [ -z "$IMPORT_OUT" ]; then
+          go run ./cmd/catalogue-import -country "$IMPORT_COUNTRY" -sample
+        else
+          go run ./cmd/catalogue-import -country "$IMPORT_COUNTRY" -config "$IMPORT_CONFIG" -out "$IMPORT_OUT"
+        fi
   tools:
     cmds:
       - |
