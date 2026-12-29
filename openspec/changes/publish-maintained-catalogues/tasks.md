@@ -1,8 +1,8 @@
 ## 1. Inventory
 
-- [ ] 1.1 Measure current coverage by country, place type and language in one read-only snapshot.
-- [ ] 1.2 Count source links, coordinates, parent gaps, naming collisions and dependent records.
-- [ ] 1.3 Identify consumer-owned identifiers, addresses, paging behavior and fields that must survive migration.
+- [x] 1.1 Measure current coverage by country, place type and language in one read-only snapshot.
+- [x] 1.2 Count source links, coordinates, parent gaps, naming collisions and dependent records.
+- [x] 1.3 Identify consumer-owned identifiers, addresses, paging behavior and fields that must survive migration.
 
 ## 2. Geographic model
 
