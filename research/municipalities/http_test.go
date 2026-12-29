@@ -65,16 +65,19 @@ func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) pilotRelease {
 		} else {
 			s.pending = append(s.pending, client.startSearches(t)...)
 		}
-		t.Run(in.Date+prefix, func(t *testing.T) {
-			client.checkCards(t)
-			client.checkMembership(t)
-			client.checkLists(t)
-			if prefix == "/v2" {
-				client.checkBerlin(t)
-			}
-		})
+		t.Run(in.Date+prefix, client.checkSnapshot)
 	}
 	return pilotRelease{version, in.Date}
+}
+
+func (c pilotClient) checkSnapshot(t *testing.T) {
+	t.Helper()
+	c.checkCards(t)
+	c.checkMembership(t)
+	c.checkLists(t)
+	if c.prefix == "/v2" {
+		c.checkBerlin(t)
+	}
 }
 
 func (c pilotClient) request(t *testing.T, path string) *httptest.ResponseRecorder {
@@ -130,6 +133,12 @@ func (c pilotClient) checkCards(t *testing.T) {
 	for _, tc := range []struct{ id, role, text, lang, requested string }{
 		{"de", "country", "Federal Republic of Germany", "en", "en"},
 		{"berlin", "municipality", "Berlin, Stadt", "", ""},
+		{"b1", "municipality", "Bergen", "", ""},
+		{"b2", "municipality", "Bergen", "", ""},
+		{"b3", "municipality", "Bergen", "", ""},
+		{"b4", "municipality", "Bergen", "", ""},
+		{"kiliansroda-village", "settlement", "Kiliansroda", "de", "de"},
+		{"mechelroda-village", "settlement", "Mechelroda", "de", "de"},
 		{"munich", "municipality", "München, Landeshauptstadt", "", ""},
 		{"city", "settlement", "Мюнхен", "ru", "ru"},
 		{"linda", "settlement", "Linda (Mechelroda)", "de", "en"},
