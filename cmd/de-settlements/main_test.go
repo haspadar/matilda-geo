@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/settlements"
@@ -17,6 +16,9 @@ func TestSample(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(nil, &out); err != nil {
 		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte(`"scope":`)) || bytes.Count(out.Bytes(), []byte(`"revision":`)) != 12 {
+		t.Fatal("the original report must only include item revisions and no register scope")
 	}
 	var reports []settlements.Report
 	if err := json.Unmarshal(out.Bytes(), &reports); err != nil {
@@ -117,7 +119,10 @@ func checkTransfer(t *testing.T, entry settlements.Entry, m settlements.Match) {
 }
 
 func TestUnexpectedArguments(t *testing.T) {
-	if err := run([]string{"file"}, io.Discard); err == nil {
-		t.Fatal("unexpected argument accepted")
+	for _, args := range [][]string{{"file"}, {"-expanded", "file"}, {"-expanded", "-expanded"}} {
+		var out bytes.Buffer
+		if err := run(args, &out); err == nil || out.Len() != 0 {
+			t.Errorf("unexpected arguments %q: %v, %d output bytes", args, err, out.Len())
+		}
 	}
 }
