@@ -35,7 +35,10 @@ and Germany (`id: "p001"`, `iso: "DE"`) in `items`.
 Keep the process running for the examples below, then stop it
 with `kill "$pid"` and clear the trap with `trap - EXIT`.
 
-Use `-port 8081` to choose another port. The service binds only to IPv4
+Without a port setting, the service uses 8080. Set `MATILDA_GEO_PORT` to
+change the default, or use `-port 8081` to override it explicitly. Update the
+request URLs to match the selected port. For remote deployment settings,
+see [Deploying](DEPLOYMENT.md). The service binds only to IPv4
 loopback and provides plain HTTP for local use. All endpoints require a
 single `Authorization: Bearer <token>` header. Missing or invalid tokens
 prevent startup. Tokens must contain 32–128 ASCII letters or digits.

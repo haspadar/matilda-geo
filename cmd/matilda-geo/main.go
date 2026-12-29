@@ -20,20 +20,47 @@ import (
 )
 
 func main() {
-	port := flag.Int("port", 8080, "IPv4 loopback port")
-	check := flag.Bool("check", false, "check the local catalogue and exit")
-	flag.Parse()
+	port, check, err := parseOptions(os.Args[1:], os.LookupEnv)
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+	if err != nil {
+		log.Print(err)
+		os.Exit(2)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	action := run
-	if *check {
+	if check {
 		action = checkCatalogue
 	}
-	err := action(ctx, *port, os.Getenv("MATILDA_GEO_TOKEN"))
+	err = action(ctx, port, os.Getenv("MATILDA_GEO_TOKEN"))
 	stop()
 	if err != nil {
 		log.Print(err)
 		os.Exit(1)
 	}
+}
+
+func parseOptions(args []string, lookupEnv func(string) (string, bool)) (int, bool, error) {
+	defaultPort, ok := lookupEnv("MATILDA_GEO_PORT")
+	if !ok {
+		defaultPort = "8080"
+	}
+	flags := flag.NewFlagSet("matilda-geo", flag.ContinueOnError)
+	rawPort := flags.String("port", defaultPort, "IPv4 loopback port")
+	check := flags.Bool("check", false, "check the local catalogue and exit")
+	if err := flags.Parse(args); err != nil {
+		return 0, false, err
+	}
+	port, err := strconv.ParseUint(*rawPort, 10, 16)
+	if err != nil || port == 0 {
+		return 0, false, errors.New("MATILDA_GEO_PORT or -port must be a decimal port from 1 to 65535")
+	}
+	return int(port), *check, nil
+}
+
+func loopbackAddress(port int) string {
+	return net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 }
 
 func run(ctx context.Context, port int, token string) error {
@@ -45,7 +72,7 @@ func run(ctx context.Context, port int, token string) error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	listener, err := net.Listen("tcp4", loopbackAddress(port))
 	if err != nil {
 		return err
 	}

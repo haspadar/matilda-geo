@@ -1,7 +1,7 @@
 # Deploying matilda-geo
 
 This guide is for the operator running the embedded demonstration catalogue on
-a Linux amd64 Docker host. The service listens only on `127.0.0.1:18782` and
+a Linux amd64 Docker host. The service listens only on `127.0.0.1` at the configured port and
 requires a Bearer token. See [Integration](INTEGRATION.md) for the catalogue's
 coverage and API behavior; use the deployment port for deployed requests.
 
@@ -17,14 +17,39 @@ when its own architecture differs.
 Prepare the target separately: Linux amd64, Docker, Bash with `mapfile`, `jq`,
 `curl`, `flock`, OpenSSL, `ss` and `sudo`. The SSH user needs access to Docker
 and noninteractive permission to run `sudo -n ss` with process information.
-Keep port 18782 free and reserve the container name `matilda-geo` for this
+Keep the selected port free and reserve the container name `matilda-geo` for this
 service. Host provisioning is not performed by the release tasks.
 
 Configure and verify a single SSH alias, for example `catalogue-host`, with
 noninteractive key authentication and a verified host key. Authenticate `gh`
-for read access to this repository's Actions runs and main branch. Select the
-target with `DEPLOY_HOST` or put only the SSH alias in the ignored
-`.deploy-host` file. Never commit target configuration or credentials.
+for read access to this repository's Actions runs and main branch.
+
+Copy the settings template in the repository root:
+
+```sh
+cp .env.deploy.example .env.deploy
+```
+
+Edit the ignored `.env.deploy` before running release tasks:
+
+| Setting | Value |
+| --- | --- |
+| `DEPLOY_HOST` | Required SSH alias |
+| `DEPLOY_PORT` | Required integer from 1024 through 65535 |
+| `DEPLOY_DOMAIN` | Optional DNS name for the HTTPS URL displayed by `task status` |
+
+Use only unquoted `KEY=value` entries, blank lines and separate comment lines
+starting with `#`. Do not repeat keys, add inline comments or use shell syntax;
+the file is parsed as data. Explicit environment values take precedence over
+file values. `deploy`, `status`, `history` and `rollback` all require the host
+and port; invalid or missing settings stop the task before SSH. Never commit
+target configuration or credentials.
+
+For an existing deployment, copy the SSH alias from `.deploy-host` into
+`DEPLOY_HOST` and set `DEPLOY_PORT` to its existing listener port before the
+next release. `.deploy-host` is no longer read. Changing the port while the
+container exists is rejected; keep the existing port for normal releases
+and rollbacks.
 
 ## Release a checked revision
 
@@ -32,7 +57,7 @@ Run these commands from a clean checkout of the current upstream `main` on the
 workstation, after its push workflow has succeeded:
 
 ```sh
-env DEPLOY_HOST=catalogue-host task deploy
+task deploy
 ```
 
 The [Checks workflow](.github/workflows/checks.yml) runs `task tools`,
@@ -64,8 +89,8 @@ replace the deployment gates.
 ## Verify and retain releases
 
 ```sh
-env DEPLOY_HOST=catalogue-host task status
-env DEPLOY_HOST=catalogue-host task history
+task status
+task history
 ```
 
 Status checks Docker health, the running image against release history, security settings
@@ -73,6 +98,9 @@ and the process owning the loopback listener. It verifies anonymous HTTP 401
 and an authenticated country response containing Germany. Success reports the
 Git SHA and image ID without displaying the token. History lists retained Git
 SHAs and image IDs, newest first; it does not perform live health checks.
+When `DEPLOY_DOMAIN` is set, status also displays `https://<domain>` without
+contacting that address. This setting does not configure DNS, TLS or a reverse
+proxy; status still checks the service over loopback on `DEPLOY_PORT`.
 
 On the target, state is stored in `$HOME/.local/share/matilda-geo/` for the
 SSH user. The first deployment generates `token.env` with mode 0600 inside a
@@ -91,8 +119,8 @@ the credential file during Docker cleanup.
 ## Recover a failed release
 
 ```sh
-env DEPLOY_HOST=catalogue-host task rollback
-env DEPLOY_HOST=catalogue-host task status
+task rollback
+task status
 ```
 
 Rollback requires a preceding retained release. It restores that image without
