@@ -147,27 +147,21 @@ define behavior independently of this transport.
 
 ## Migrating saved references
 
-Stored IDs survive catalogue changes; labels, status and dated memberships
-come from re-reading those IDs. Retirement preserves the original card and
-records successors; `unknown_place` is a separate outcome.
+A client keeps place IDs across releases and refreshes labels, status and
+dated memberships by ID. A retired place remains readable with any known
+successors. An unknown ID returns `unknown_place`.
 
-A paginated read holds partial results, version and cursor together.
-`410 version_unavailable` requires discarding all three, preserving saved
-references. A preliminary request without `version` obtains the new version;
-the fresh list specifies it from its first page through every continuation.
-Another version failure repeats this procedure. Cursors require unchanged
-parameters, including whether `version` was supplied.
+On `410 version_unavailable`, the client discards the partial list, version
+and cursor while retaining saved IDs. A request without `version` returns
+the available version. The client pins it on the first page of the new list
+and every continuation. Adding `version` midway invalidates the cursor.
 
-The trial switches one consumer from a test-only HTTP fixture dated
-`2025-06-01` to the real `de-demo-1` handler (`2026-12-03`). Linda retains
-ID `p009`: its municipality is `p005` on `2025-12-31` and `p004` on
-`2026-01-01`. Municipality `p005` remains readable as retired with successor
-`p004`. The restarted list matches a clean read. A separate fictional rename
-preserves identity across labels; it does not establish a sample-place rename.
+The migration test starts with simulated HTTP responses dated `2025-06-01`
+and switches to the embedded `de-demo-1` handler (`2026-12-03`). Linda keeps
+ID `p009` when its municipality changes from `p005` on `2025-12-31` to
+`p004` on `2026-01-01`. The retired municipality `p005` lists `p004` as its
+successor. A separate fictional example covers a name change.
 
 ```sh
 go test ./internal/api -run '^TestCatalogueMigration$' -count=1
 ```
-
-The earlier fixture is not a published release. The service retains only
-its embedded version; the trial adds no production migration tool or live imports.
