@@ -46,16 +46,99 @@ Run `task diagnose` for a separate report on code size and complexity.
 
 See [Deployment](DEPLOYMENT.md) to release, verify or recover the Docker service.
 
-## Research and specifications
+## Compare source observations
 
-Start with the [source comparison](research/SOURCES.md) and
-[examples of place identity](research/MODEL.md). The offline trials cover
-[municipal codes](research/IMPORT.md), [settlement membership](research/SETTLEMENTS.md#repeating-the-check)
-and [display names](research/NAMES.md).
-[Storage measurements](research/STORAGE.md) cover JSON and gzip decoding,
-catalogue reads and reload memory use. DuckDB is required only for the
-offline nationwide municipal data projection.
+The shared comparison CLI runs offline and prints JSON to stdout. From the repository root:
 
-[OpenSpec specifications](openspec/specs/) describe the agreed behavior.
-[Open changes](openspec/changes/) contain proposals and their tasks.
+```sh
+go run ./cmd/catalogue-compare municipalities -register 3 -geonames 4 < cmd/catalogue-import/testdata/sample.csv
+go run ./cmd/catalogue-compare settlements
+go run ./cmd/catalogue-compare settlements -expanded
+go run ./cmd/catalogue-compare names -lang ru
+```
+
+The municipal sample has two shared codes, one register-only code and two
+GeoNames-only codes. Both counts are required positive counts of distinct
+observations obtained independently from the projection. See the
+[CSV and report format](openspec/specs/german-import/evidence.md#german-municipal-projection) and
+[fixture credits](cmd/catalogue-import/testdata/CREDITS.md).
+
+Settlement mode compares six places at two cutoffs. `-expanded` compares 25
+places per cutoff, including all sixteen state capitals. The
+[evidence and projection procedure](openspec/specs/settlement-comparison/evidence.md)
+record selection rules, pinned revisions and report interpretation. Name mode
+accepts exactly two ASCII letters, case-insensitively. Regional tags such as
+`de-DE` fail. It retains source spellings and uses the German label if the
+requested label is missing. See [name evidence](openspec/specs/localized-names/spec.md#pinned-name-evidence).
+
+## Prepare pinned German inputs
+
+DuckDB is required for this projection only (checked with version 2.0.1).
+Obtain the two GV100AD archives and two GeoNames Parquet files in
+[input versions and credits](openspec/specs/source-evaluation/evidence.md#input-versions-and-credits).
+In a separate input directory, preserve the unmodified UTF-8 archive text
+members as `2024.txt` and `2026.txt`, and the Parquet files as
+`23_03_2025.parquet` and `03_12_2026.parquet`. Verify the archive and Parquet
+hashes against the credited inputs.
+
+From that input directory, replace `/path/to/checkout` with the checkout path:
+
+```sh
+duckdb -bail < /path/to/checkout/internal/german/snapshot/project.sql
+```
+
+[project.sql](internal/german/snapshot/project.sql) checks the source text and
+Parquet digests before writing the three snapshot inputs: `earlier.csv`, `later.csv`
+and `populated.csv`. Text digests differ from their archive digests. The first
+two inputs contain GV100AD municipalities and German GeoNames ADM4 records,
+with codes kept as text. The third retains German populated-place IDs,
+feature codes, names and coordinates. The script also writes a selected
+`sample.csv`. Run the comparisons from the repository root:
+
+```sh
+go run ./cmd/catalogue-compare municipalities -register 10752 -geonames 10784 < /path/to/inputs/earlier.csv
+go run ./cmd/catalogue-compare municipalities -register 10743 -geonames 10751 < /path/to/inputs/later.csv
+```
+
+The [dated results](openspec/specs/source-evaluation/evidence.md#nationwide-code-comparison)
+retain unmatched codes and administrative event evidence. The comparison
+validates the prepared CSV and counts. Source authenticity depends on the
+checks above.
+
+## Verify German imports
+
+Use an absolute input directory. `TestPilotInputs` checks both municipal CSV
+hashes, counts, summaries and selected source records. `TestPilotHTTP` builds
+both reviewed release selections and checks HTTP versions, pagination,
+catalogue replacement and recovery in temporary stores. `TestNationalPilot`
+checks all three CSV hashes and the nationwide selection. Their
+[qualification evidence](openspec/specs/german-import/evidence.md) records the
+reviewed records and remaining limits.
+
+```sh
+env PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotInputs$' -v ./internal/german/snapshot
+env PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotHTTP$' -v ./internal/german/snapshot
+env NATIONAL_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestNationalPilot$' -v ./internal/german/snapshot
+```
+
+Unset input variables skip their corresponding tests. Invalid or relative paths,
+missing inputs and altered CSV files fail. A skipped test does not qualify
+an import. To run the three tests and verify the snapshot through the Task
+command as part of the full project check, set both variables:
+
+```sh
+env PILOT_INPUT_DIR=/absolute/path/to/inputs NATIONAL_INPUT_DIR=/absolute/path/to/inputs task check
+```
+
+The CLI check uses `NATIONAL_INPUT_DIR` to build through `task catalogue:import`
+and compare the output digest. Server startup and reload tests use their own
+fixtures and run without these variables. To retain a candidate, use the [snapshot import command](DEPLOYMENT.md#import-a-pinned-german-snapshot).
+
+## Specifications and evidence
+
+[OpenSpec specifications](openspec/specs/) define agreed behavior.
+[Open changes](openspec/changes/) contain proposals and tasks.
 Run `openspec validate --all --strict` after editing them.
+The [source assessment](openspec/specs/source-evaluation/evidence.md) records
+reuse conditions and gaps. [Storage measurements](openspec/specs/catalogue-deployment/measurements.md)
+retain benchmark procedures and dated capacity observations.

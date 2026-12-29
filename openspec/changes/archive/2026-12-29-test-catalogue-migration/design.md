@@ -2,7 +2,7 @@
 
 Use a test-only HTTP fixture dated 2025-06-01 for the earlier release.
 It models the district directory and the March name observations described
-in research/SETTLEMENTS.md and research/NAMES.md. It is not a published
+in the settlement-comparison and localized-names evidence under openspec/specs/. It is not a published
 release. Switch the same consumer to the demonstration handler serving
 de-demo-1 (2026-12-03). Each endpoint serves one version at a time.
 

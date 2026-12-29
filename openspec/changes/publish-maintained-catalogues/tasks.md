@@ -19,15 +19,15 @@
 
 ## 4. Import and reconciliation
 
-- [x] 4.1 Assess [source coverage, update cadence and reuse rights](../../../research/SOURCES.md) for API responses and exports.
+- [x] 4.1 Assess [source coverage, update cadence and reuse rights](../../specs/source-evaluation/evidence.md) for API responses and exports.
 - [x] 4.2 Connect import, matching and validation to release construction. Report ambiguous and missing evidence separately.
 - [x] 4.3 Replay a snapshot and simulate partial, corrupt and conflicting inputs without damaging the active release.
-- [x] 4.4 Select sources by country in a shared import command and keep research tools separate.
+- [x] 4.4 Select sources by country in a shared import command and retain independent source comparisons.
 
 ## 5. Country pilot
 
 - [x] 5.1 Select a country and reference sources against the inventory and define its [acceptance sample](design.md#german-pilot).
-- [x] 5.2 Publish two [dated pilot imports](../../../research/IMPORT.md#compare-two-isolated-http-releases) through the HTTP API and compare IDs, names, geography and page boundaries.
+- [x] 5.2 Publish two [dated pilot imports](../../specs/german-import/evidence.md) through the HTTP API and compare IDs, names, geography and page boundaries.
 - [x] 5.3 Switch releases between pinned pages on v1 and v2. Continue the pinned release or return 410 version_unavailable.
 - [x] 5.4 Exercise rollback and restore before consumer adoption.
 

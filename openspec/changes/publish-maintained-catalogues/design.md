@@ -52,9 +52,9 @@ Keep consumer IDs, addresses, counts and mapping decisions private.
 
 ### Reference inputs
 
-Use the [pinned projections](../../../research/IMPORT.md#prepare-the-nationwide-comparisons)
+Use the [pinned projections](../../../CONTRIBUTING.md#prepare-pinned-german-inputs)
 with these evidence cutoffs. The register describes territorial status
-on its own date. Use [Destatis events](../../../research/GERMANY.md#what-happened-to-the-exceptions)
+on its own date. Use [Destatis events](../../specs/source-evaluation/evidence.md#what-happened-to-the-exceptions)
 for effective dates and GeoNames ADM4 for candidate matches.
 
 | Cutoff | GV100AD | GeoNames | Expected comparison |
@@ -71,25 +71,25 @@ catalogue coverage nor a right to distribute the results.
 
 | Case | Expected result |
 | --- | --- |
-| Berlin and Munich | Preserve Berlin municipality `11000000` and Munich `09162000` across both snapshots. Keep [Munich's two roles](../../../research/MODEL.md#munich-one-source-item-two-geographic-roles) on separate IDs. |
+| Berlin and Munich | Preserve Berlin municipality `11000000` and Munich `09162000` across both snapshots. Keep [Munich's two roles](../../specs/settlement-comparison/evidence.md#linking-the-catalogues) on separate IDs. |
 | Bergen | Keep four GV100AD records with the same label distinct (`07134006`, `09189113`, `09577115`, `14523050`). No name-only match may merge them. |
 | Hanau and Jahnatal | Report the later register code `06415000` separately from the older GeoNames code `06435014`. Jahnatal `14522275` goes from register only to shared. |
-| Obergeckler and Niedergeckler | Check [the 2025-01-01 change](../../../research/MODEL.md#obergeckler-a-continuing-identifier-and-a-changed-code) even though both early snapshots show the old Obergeckler code. Retain the prior evidence and review continuity separately from succession. |
+| Obergeckler and Niedergeckler | Check [the 2025-01-01 change](../../specs/source-evaluation/evidence.md#places-and-administrative-units) even though both early snapshots show the old Obergeckler code. Retain the prior evidence and review continuity separately from succession. |
 | Burgkirchen | Preserve both GeoNames spellings for `6559172` and their observation dates. The spelling change alone must not allocate a new ID. |
 | Mellingen | The later register omits the former Kiliansroda and Mechelroda codes still present in GeoNames. Keep retired municipal IDs readable and separate from settlements. |
 
-Run the [25-place comparison](../../../research/SETTLEMENTS.md#expanded-comparison)
+Run the [25-place comparison](../../specs/settlement-comparison/evidence.md#expanded-comparison)
 at both cutoffs. Reproduce its direct, candidate, unmatched and conditional
-difference counts. In the later release, check [Linda and Köttendorf](../../../research/SETTLEMENTS.md#regional-evidence)
+difference counts. In the later release, check [Linda and Köttendorf](../../specs/settlement-comparison/evidence.md#regional-evidence)
 on 2025-06-01 and 2026-01-01. Linda moves from Mechelroda to Mellingen.
 Köttendorf belongs to Mellingen on both dates and has insufficient evidence
 on 2025-12-31. Neither directory was available at the earlier cutoff.
 Keep source parents and unconfirmed external links separate from membership.
 
-Use the [pinned labels](../../../research/NAMES.md#display-labels-and-fallback)
+Use the [pinned labels](../../specs/localized-names/spec.md#pinned-name-evidence)
 for Russian Munich and English fallback for Linda. For the later Berlin
 municipality, compare a v2 subtree export filtered to districts with the
-official district list linked from the [load trial](../../../research/STORAGE.md#german-load-trial).
+official district list linked from the [load trial](../../specs/catalogue-deployment/measurements.md#german-load-trial).
 Require the root and twelve distinct verified districts. A load-test edge
 or an administrative code alone cannot establish that link.
 
@@ -97,10 +97,11 @@ or an administrative code alone cannot establish that link.
 
 Before the HTTP trial, obtain a sourced country record and reviewed assignments
 for both dates. Preserve the decision evidence alongside each input. The
-[isolated HTTP trial](../../../research/IMPORT.md#compare-two-isolated-http-releases)
+[isolated HTTP trial](../../specs/german-import/evidence.md)
 uses reviewed selections and supplemental dated evidence. The bundled CLI
-example uses fictional decisions. The current municipal importer
-does not supply settlements, translated labels, districts or dated membership.
+example uses fictional decisions. Custom configuration mode supplies reviewed
+municipal observations. The pinned snapshot mode supplies the nationwide
+selection and its supplemental names, districts and dated membership.
 Track missing evidence as a blocker for the corresponding checks.
 
 For each release and API version, compare the complete ordered IDs against
@@ -108,7 +109,7 @@ the reviewed expectations at `limit=1` and `limit=100`. Include a Bergen
 search, an empty result and a confirmed descendants list. Check for omitted
 and repeated IDs across pages, [terminal cursors and coverage](../../../INTEGRATION.md#pagination-and-failures).
 Verify the same IDs and roles after reload and rollback, accounting for
-reviewed changes. Keep trials isolated until [reuse and attribution](../../../research/SOURCES.md#reuse-in-api-responses-and-exports)
+reviewed changes. Keep trials isolated until [reuse and attribution](../../specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
 are resolved for both HTTP responses and exports. Consumer adoption requires
 a separate comparison of every saved reference, including places without
 source links.
@@ -159,7 +160,7 @@ separate contract.
 ## Release storage
 
 Use one gzip-compressed JSON manifest per release and build the read
-projection in memory. [Synthetic measurements](../../../research/STORAGE.md)
+projection in memory. [Synthetic measurements](../../specs/catalogue-deployment/measurements.md)
 show that compression reduces retained history substantially with a small
 decode cost. Reads operate on a complete snapshot. A single publisher
 can prepare that snapshot offline without coordinating database writes
@@ -183,7 +184,7 @@ served. Older files remain available for explicit rollback.
 ## Refresh cadence
 
 Start with one monthly check across sources. The
-[source assessment](../../../research/SOURCES.md#what-each-source-can-establish)
+[source assessment](../../specs/source-evaluation/evidence.md#what-each-source-can-establish)
 shows that frequent upstream releases can still contain stale municipal
 links. Track actual changes and their effective dates to evaluate the
 interval after the pilot.

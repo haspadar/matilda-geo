@@ -1,6 +1,6 @@
 # Which municipality does a settlement belong to?
 
-Linda became part of Mellingen on **1 January 2026**. Its direct Wikidata
+Linda became part of Mellingen on 1 January 2026. Its direct Wikidata
 parent stayed the same. What changed was the administrative status of that
 parent, Mechelroda. Taking the first parent as the municipality would have
 returned a former municipality.
@@ -61,8 +61,8 @@ peers. It does not confirm a subordinate relationship between them.
 ## Linking the catalogues
 
 - In both observations, Mellingen, Kiliansroda and Mechelroda carried
-  GeoNames IDs (P1566) for the **administrative units** in the
-  [German comparison](GERMANY.md#places-and-administrative-units).
+  GeoNames IDs (P1566) for the administrative units in the
+  [German comparison](../source-evaluation/evidence.md#places-and-administrative-units).
   The latter two also retained their former municipal codes (P439).
   A code on its own does not establish current status.
 - Linda and Köttendorf had no P1566 in either revision. Their names,
@@ -77,22 +77,12 @@ peers. It does not confirm a subordinate relationship between them.
   by December. ID 3220837 was deprecated at both cutoffs. The addition
   dates a catalogue link, not a change to Munich's municipal status.
 
-The [place identity model](MODEL.md) applies these findings to external
-matches, dated municipal membership and unknown effective dates.
+The [place identity requirements](../place-identity/spec.md) define how these
+observations support external matches and dated relationships.
 
-## Repeating the check
+## Base comparison
 
-Set up Go as described in [Contributing](../CONTRIBUTING.md), then run from the
-repository root.
-
-```sh
-go run ./research/settlements
-```
-
-Without arguments, the command compares the original six-item
-[source projection](settlements/sample.json). Both modes run offline
-and write JSON to standard output without writing to a database. This settlement trial is separate from the
-[municipal code comparison](IMPORT.md), which reads CSV from standard input.
+The [comparison commands](../../../CONTRIBUTING.md#compare-source-observations) run the bundled inputs offline. The base input is [sample.json](../../../internal/settlements/data/sample.json).
 
 | Cutoff | Direct settlement links | Candidates | Conditional code differences |
 | --- | ---: | ---: | ---: |
@@ -106,12 +96,8 @@ those places to GeoNames remains conditional.
 
 ### Expanded comparison
 
-```sh
-go run ./research/settlements -expanded
-```
-
 This mode combines the original projection with
-[19 additional items per cutoff](settlements/expanded.json).
+[19 additional items per cutoff](../../../cmd/catalogue-compare/expanded.json).
 The 25 places on each date include all 16 state capitals and the nine
 populated places under GeoNames municipal codes `16071025`, `16071042`,
 `16071038`, `16071055` and `16071056`. Selection uses country `DE`, feature
@@ -144,7 +130,7 @@ This selection cannot establish nationwide match rates or source accuracy.
 ### Prepare the projection again
 
 Use the two GeoNames Parquet files and the corresponding GV100AD releases
-in [Input versions and credits](GERMANY.md#input-versions-and-credits).
+in [Input versions and credits](../source-evaluation/evidence.md#input-versions-and-credits).
 Verify their SHA-256 digests before projecting data. The bundled snapshot
 `digest` identifies its GeoNames Parquet input, not the projection itself.
 
@@ -227,13 +213,9 @@ In each result, `item` includes the Wikidata revision, P131 parent and ranked
 links. The report lists administrative and deprecated targets separately.
 An empty `matches` array means no settlement qualified.
 
-Each match contains `place`, `reason`, `distance_m` and `code_comparison`.
-`direct` means a non-deprecated P1566 link targets a populated place.
-`candidate` means an exact projected name and an unrounded great-circle
-distance of at most 1,000 metres, using a 6,371 km Earth radius. All qualifying
-candidates remain visible. Proximity alone cannot establish identity.
-Direct links remain eligible regardless of the name and distance filter.
-The one-kilometre limit is experimental.
+The matching rules and validation failures are defined in the
+[settlement comparison requirements](spec.md). Report matches retain `place`,
+`reason`, `distance_m` and `code_comparison`:
 
 | `code_comparison` | Meaning |
 | --- | --- |
@@ -250,25 +232,20 @@ A difference across observation
 dates does not prove a simultaneous dispute. P131 alone cannot establish
 municipal membership.
 
-The report is deterministic under reordering and identical retries.
-Conflicting records for the same identity prevent a successful report.
-The [place identity model](MODEL.md) explains the distinction between
-candidate matches, confirmed links and relationship evidence.
-
 ### Source credits
 
 The projection selects and reshapes data from [GeoNames](https://www.geonames.org/)
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to
 Parquet by do-me. The input hashes and credits for Statistisches Bundesamt
 (Destatis), on behalf of the German federal and state statistical offices,
-are maintained in [the German comparison](GERMANY.md#input-versions-and-credits).
+are maintained in [the German comparison](../source-evaluation/evidence.md#input-versions-and-credits).
 Wikidata structured data is available under CC0. The revision table above
 and the revision IDs in both projections identify the extracts.
 The regional observations are manually transcribed
 from the Weimarer Land district directories, page 7, with transition evidence
 from the Thuringian statistical office and the Mellingen local administration
 linked above. These regional sources establish named membership, not GeoNames
-identity. See [source licensing](SOURCES.md#reuse-in-api-responses-and-exports) before
+identity. See [source licensing](../source-evaluation/evidence.md#reuse-in-api-responses-and-exports) before
 redistributing combined data.
 
 [before]: https://weimarerland.de/datei/anzeigen/id/44406%2C31/adressverzeichnis_der_gemeinden_und_st_dten_stand_01.06.2025.pdf#page=7
