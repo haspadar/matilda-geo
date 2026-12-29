@@ -1,4 +1,4 @@
-package german
+package importer
 
 import (
 	"cmp"
@@ -46,12 +46,19 @@ type Match struct {
 }
 
 type ReviewReport struct {
-	AmbiguousCodes []Group       `json:"ambiguous_codes"`
-	Confirmed      []Decision    `json:"confirmed"`
-	Candidate      []Decision    `json:"candidate"`
-	Ambiguous      []Decision    `json:"ambiguous"`
-	Missing        []Observation `json:"missing"`
-	Collisions     []Collision   `json:"collisions"`
+	AmbiguousCodes []AmbiguousCode `json:"ambiguous_codes"`
+	Confirmed      []Decision      `json:"confirmed"`
+	Candidate      []Decision      `json:"candidate"`
+	Ambiguous      []Decision      `json:"ambiguous"`
+	Missing        []Observation   `json:"missing"`
+	Collisions     []Collision     `json:"collisions"`
+}
+
+// Available reports whether the source comparison completed. A zero-value
+// report is unavailable. A completed comparison always has a collision list,
+// even if that list is empty or a subsequent review check fails.
+func (r ReviewReport) Available() bool {
+	return r.Collisions != nil
 }
 
 // Unconfirmed candidates also need valid catalogue IDs, even though

@@ -1,0 +1,139 @@
+// Command catalogue-import builds an offline candidate from reviewed observations.
+package main
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/haspadar/matilda-geo/internal/german"
+	"github.com/haspadar/matilda-geo/internal/importer"
+)
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil && !errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func selectProfile(country string) (importer.Profile, error) {
+	for _, profile := range []importer.Profile{german.Profile()} {
+		if country == profile.ISO {
+			return profile, nil
+		}
+	}
+	return importer.Profile{}, fmt.Errorf("unsupported country %q", country)
+}
+
+func run(args []string, output, status io.Writer) error {
+	flags := flag.NewFlagSet("catalogue-import", flag.ContinueOnError)
+	flags.SetOutput(status)
+	country := flags.String("country", "", "ISO country code")
+	config := flags.String("config", "", "snapshot configuration file")
+	out := flags.String("out", "", "new candidate file")
+	sample := flags.Bool("sample", false, "use the bundled example from the repository root")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *country == "" {
+		return errors.New("expected -country CODE and either -sample or both -config FILE and -out FILE")
+	}
+	profile, err := selectProfile(*country)
+	if err != nil {
+		return err
+	}
+	if *sample {
+		if *config != "" || *out != "" {
+			return errors.New("cannot combine -sample with -config or -out")
+		}
+		*config = filepath.Join("cmd", "catalogue-import", "testdata", *country+".json")
+		if _, err := fmt.Fprintf(status, "Using bundled %s sample with fictional review decisions\n", *country); err != nil {
+			return err
+		}
+	} else if *config == "" || *out == "" {
+		return errors.New("both -config and -out are required for a custom import")
+	}
+	manifest, err := build(profile, *config, output)
+	if err != nil {
+		return err
+	}
+	return writeCandidate(*out, *country, manifest, status)
+}
+
+func writeCandidate(out, country string, manifest []byte, status io.Writer) error {
+	if out == "" {
+		if err := os.MkdirAll(".reports", 0700); err != nil {
+			return err
+		}
+		dir, err := os.MkdirTemp(".reports", "catalogue-"+country+"-")
+		if err != nil {
+			return err
+		}
+		out = filepath.Join(dir, "candidate.json")
+	}
+	if err := save(out, manifest); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(status, "Candidate: %s\n", out)
+	return err
+}
+
+type configFile struct {
+	Country string         `json:"country"`
+	Input   string         `json:"input"`
+	Review  string         `json:"review"`
+	Counts  map[string]int `json:"counts"`
+}
+
+func build(profile importer.Profile, path string, output io.Writer) ([]byte, error) {
+	var cfg configFile
+	if err := decode(path, "config", &cfg); err != nil {
+		return nil, err
+	}
+	if cfg.Country != profile.ISO || cfg.Input == "" || cfg.Review == "" {
+		return nil, fmt.Errorf("config requires country %s and input and review paths", profile.ISO)
+	}
+	var review importer.Review
+	if err := decode(resolve(path, cfg.Review), "review", &review); err != nil {
+		return nil, err
+	}
+	if review.Country.ISO != profile.ISO {
+		return nil, fmt.Errorf("review country must be %s", profile.ISO)
+	}
+	input, err := os.Open(filepath.Clean(resolve(path, cfg.Input)))
+	if err != nil {
+		return nil, err
+	}
+	candidate, report, err := importer.Build(profile, input, cfg.Counts, review)
+	err = errors.Join(err, input.Close())
+	if report.Available() {
+		err = errors.Join(err, json.MarshalWrite(output, report))
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(candidate)
+}
+
+func resolve(config, path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(filepath.Dir(config), path)
+}
+
+func decode(path, kind string, dst any) error {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, dst, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("decode %s: %w", kind, err)
+	}
+	return nil
+}

@@ -5,7 +5,7 @@ inspect the source spellings retained for future search. Set up Go as
 described in [Contributing](../CONTRIBUTING.md), then run from the repository root.
 
 ```sh
-go run ./cmd/de-names -lang ru
+go run ./research/names -lang ru
 ```
 
 `-lang` accepts exactly two ASCII letters, without regard to case. Regional

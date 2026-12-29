@@ -2,6 +2,19 @@ version: '3'
 includes:
   code: ./Taskfile.code.yml
 tasks:
+  catalogue:import:
+    desc: Build an offline candidate from a country sample or a reviewed snapshot
+    silent: true
+    requires:
+      vars: [COUNTRY]
+    cmds:
+      - >-
+        go run ./cmd/catalogue-import -country {{.COUNTRY | shellQuote}}
+        {{if or .CONFIG .OUT}}
+        -config {{.CONFIG | default "" | shellQuote}} -out {{.OUT | default "" | shellQuote}}
+        {{else}}
+        -sample
+        {{end}}
   tools:
     cmds:
       - |
@@ -57,6 +70,8 @@ tasks:
       - bash -n scripts/demo-ci.sh
       - shellcheck scripts/demo-image.sh scripts/demo-ci.sh
       - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/openapi-check.sh scripts/openapi-check-test.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh scripts/scan-image.sh
+      - shellcheck scripts/catalogue-import-test.sh
+      - bash scripts/catalogue-import-test.sh
       - bash scripts/release-test.sh
       - task: code:actionlint
   hooks-install:
