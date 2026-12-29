@@ -83,7 +83,7 @@ id=$(docker image inspect --format '{{.Id}}' "$(cat "$tmp/id")")
 [[ $id =~ ^sha256:[a-f0-9]{64}$ ]] || fail 'Missing image ID'
 docker image save -o "$tmp/release.tar" "$id"
 docker run --rm -v matilda-geo-trivy:/root/.cache/trivy -v "$tmp/release.tar:/release.tar:ro" \
-    aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+    aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
     image --scanners vuln,secret --image-config-scanners secret --format json \
     --severity HIGH,CRITICAL --input /release.tar >"$tmp/scan.json"
 jq -e 'any(.Results[]; .Type == "gobinary") and
