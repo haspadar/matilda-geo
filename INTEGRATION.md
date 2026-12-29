@@ -123,7 +123,7 @@ Restart from the first page with the same version if it remains available.
 warns of gaps or disputes. Even complete results cover only this sample.
 Never treat a failed page as completion or delete references because of it.
 
-Errors are JSON objects such as `{"error":"invalid_request"}`.
+Handler errors are JSON objects such as `{"error":"invalid_request"}`.
 | HTTP status | Error codes | Client action |
 | --- | --- | --- |
 | 400 | `invalid_request`, `invalid_cursor` | Correct input or restart pagination |
@@ -136,7 +136,8 @@ Errors are JSON objects such as `{"error":"invalid_request"}`.
 
 A restart makes old cursors `invalid_cursor`. Unknown, duplicate or blank
 parameters are rejected. Raw queries are limited to 4096 bytes without a
-cursor and 4608 with one. Cursors are limited to 512 bytes and headers to
-16 KiB. No request-rate quota is configured. Responses use JSON and
-`Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
+cursor and 4608 with one. Cursors are limited to 512 bytes. The Go HTTP server uses a 16 KiB
+header budget with additional parsing space. It may reject oversized or
+malformed requests before routing, for example with HTTP 431 and plain text.
+API responses use JSON and `Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
 define behavior independently of this transport.
