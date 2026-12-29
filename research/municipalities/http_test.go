@@ -40,7 +40,7 @@ type pilotResponse struct {
 	Cursor     json.RawMessage `json:"next_cursor"`
 }
 
-func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) {
+func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) pilotRelease {
 	t.Helper()
 	raw, err := json.Marshal(in)
 	if err != nil {
@@ -57,7 +57,7 @@ func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) {
 	if err := release.Activate(s.dir, version); err != nil {
 		t.Fatal(err)
 	}
-	s.reload(t, in.Date)
+	s.reloadBetweenPages(t, in.Date)
 	for _, prefix := range []string{"/v1", "/v2"} {
 		client := pilotClient{s.handler, version, in.Date, prefix}
 		if in.Date == lateCutoff {
@@ -74,6 +74,7 @@ func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) {
 			}
 		})
 	}
+	return pilotRelease{version, in.Date}
 }
 
 func (c pilotClient) request(t *testing.T, path string) *httptest.ResponseRecorder {
