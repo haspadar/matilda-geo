@@ -35,6 +35,8 @@ type contractOperation struct {
 	Security   *[]map[string][]string
 }
 
+type pageBounds struct{ Minimum, Maximum, Default int }
+
 type contract struct {
 	OpenAPI    string
 	Security   []map[string][]string
@@ -45,7 +47,7 @@ type contract struct {
 		Parameters map[string]struct {
 			Name, In string
 			Required bool
-			Schema   struct{ Minimum, Maximum, Default int }
+			Schema   pageBounds
 		}
 		SecuritySchemes map[string]struct{ Type, Scheme string } `yaml:"securitySchemes"`
 	}
@@ -121,7 +123,7 @@ func checkContractParameters(t *testing.T, doc *contract, op contractOperation, 
 		if param.Required != required {
 			t.Fatalf("%s: expected required=%t for %s", route.path, required, param.Name)
 		}
-		if param.Name == "limit" && (param.Schema.Default != 20 || param.Schema.Minimum != 1 || param.Schema.Maximum != 100) {
+		if param.Name == "limit" && param.Schema != (pageBounds{Minimum: 1, Maximum: 100, Default: 20}) {
 			t.Fatalf("%s: unexpected limit bounds or default: %+v", route.path, param.Schema)
 		}
 		got = append(got, param.Name)
