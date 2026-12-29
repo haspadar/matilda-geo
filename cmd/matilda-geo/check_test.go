@@ -10,13 +10,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/haspadar/matilda-geo/internal/catalogue"
 )
 
 func TestCheckCatalogue(t *testing.T) {
+	const selected = "selected"
 	token := strings.Repeat("test", 8)
-	valid := fmt.Sprintf(`{"version":%q,"items":[{"id":"p001"}]}`, catalogue.Version)
+	valid := fmt.Sprintf(`{"version":%q,"items":[{"id":"p001"}]}`, selected)
 	for _, tc := range []struct {
 		name    string
 		status  int
@@ -27,15 +26,15 @@ func TestCheckCatalogue(t *testing.T) {
 		{"unavailable", 503, valid, false},
 		{"redirect", 302, valid, false},
 		{"unexpected version", 200, `{"version":"old","items":[{"id":"p001"}]}`, false},
-		{"empty page", 200, fmt.Sprintf(`{"version":%q,"items":[]}`, catalogue.Version), false},
+		{"empty page", 200, fmt.Sprintf(`{"version":%q,"items":[]}`, selected), false},
 		{"truncated transfer", 200, valid, false},
-		{"missing country", 200, fmt.Sprintf(`{"version":%q,"items":[null]}`, catalogue.Version), false},
+		{"missing country", 200, fmt.Sprintf(`{"version":%q,"items":[null]}`, selected), false},
 		{"invalid suffix", 200, valid + token, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			port := serveProbe(t, token, tc.name, tc.status, tc.body)
-			err := checkCatalogue(t.Context(), port, token)
+			err := checkCatalogue(t.Context(), port, token, selected)
 			if (err == nil) != tc.healthy || (err != nil && strings.Contains(err.Error(), token)) {
 				t.Fatal("incorrect health result or disclosed credentials")
 			}
@@ -46,13 +45,13 @@ func TestCheckCatalogue(t *testing.T) {
 func TestCheckCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := checkCatalogue(ctx, 0, strings.Repeat("x", 32)); !errors.Is(err, context.Canceled) {
+	if err := checkCatalogue(ctx, 0, strings.Repeat("x", 32), "selected"); !errors.Is(err, context.Canceled) {
 		t.Fatal("probe did not propagate cancellation")
 	}
 }
 
 func TestCheckRequiresToken(t *testing.T) {
-	if err := checkCatalogue(t.Context(), 0, ""); err == nil || !strings.Contains(err.Error(), "missing bearer token") {
+	if err := checkCatalogue(t.Context(), 0, "", "selected"); err == nil || !strings.Contains(err.Error(), "missing bearer token") {
 		t.Fatal("expected a configuration error before connecting")
 	}
 }
