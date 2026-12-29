@@ -23,8 +23,8 @@ role and level sets. Districts SHALL be available only in the export.
 #### Scenario: Select a role
 
 - **WHEN** a client requests country, municipality, settlement or district as a role
-- **THEN** the role restricts the result after traversal without removing parent references or skipping intermediate nodes
-- **AND** no match returns an empty array while an unknown root returns 404
+- **THEN** the role restricts matches after traversal without removing parent references or skipping intermediate nodes
+- **AND** subtree always retains its root, while node and descendants return an empty array for no match and an unknown root returns 404
 
 #### Scenario: Download a large selection
 
