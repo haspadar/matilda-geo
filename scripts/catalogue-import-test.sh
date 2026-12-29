@@ -20,6 +20,21 @@ task catalogue:import COUNTRY=DE CONFIG=cmd/catalogue-import/testdata/DE.json OU
 test -s "$out"
 test ! -e "$IMPORT_OUT"
 
+# A blank variable in automation must never select the sample or another mode.
+reject_empty_input() {
+    if task catalogue:import COUNTRY=DE "$@" >"$dir/report" 2>"$dir/error"; then
+        echo 'Task accepted an empty input mode' >&2
+        exit 1
+    fi
+    test ! -s "$dir/report"
+    test ! -e "$dir/unexpected"
+    grep -Eq 'use -snapshot DIR|both -config and -out' "$dir/error"
+}
+reject_empty_input SNAPSHOT_DIR= OUT=
+reject_empty_input SNAPSHOT_DIR= CONFIG=cmd/catalogue-import/testdata/DE.json OUT="$dir/unexpected"
+reject_empty_input CONFIG= OUT=
+reject_empty_input OUT=
+
 # Exercise the compiled snapshot path even on machines without source downloads.
 mkdir "$dir/input files"
 printf 'altered\n' >"$dir/input files/earlier.csv"

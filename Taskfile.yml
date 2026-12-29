@@ -10,9 +10,9 @@ tasks:
     cmds:
       - >-
         go run ./cmd/catalogue-import -country {{.COUNTRY | shellQuote}}
-        {{if or .CONFIG .SNAPSHOT_DIR .OUT}}
-        {{if .CONFIG}}-config {{.CONFIG | shellQuote}}{{end}}
-        {{if .SNAPSHOT_DIR}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}
+        {{if or (ne .CONFIG nil) (ne .SNAPSHOT_DIR nil) (ne .OUT nil)}}
+        {{if ne .CONFIG nil}}-config {{.CONFIG | shellQuote}}{{end}}
+        {{if ne .SNAPSHOT_DIR nil}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}
         -out {{.OUT | default "" | shellQuote}}
         {{else}}
         -sample
