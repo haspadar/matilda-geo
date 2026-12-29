@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -99,5 +100,23 @@ func assertVersion(t *testing.T, h http.Handler, token, version string) {
 	var page struct{ Version string }
 	if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil || w.Code != http.StatusOK || page.Version != version {
 		t.Fatalf("expected release %q, got HTTP %d: %s", version, w.Code, w.Body)
+	}
+}
+
+func TestCheckSelected(t *testing.T) {
+	dir := t.TempDir()
+	version := command(t, dir, "-publish", "../../internal/release/testdata/first.json")
+	command(t, dir, "-activate", version)
+	token := strings.Repeat("x", 32)
+	body := fmt.Sprintf(`{"version":%q,"items":[{"id":"c"}]}`, version)
+	opts := options{store: dir, check: true, port: serveProbe(t, token, "", http.StatusOK, body)}
+	if err := opts.execute(token, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, version+".json.gz")); err != nil {
+		t.Fatal(err)
+	}
+	if err := opts.execute(token, nil); err == nil {
+		t.Fatal("accepted a missing artifact despite a matching live version")
 	}
 }

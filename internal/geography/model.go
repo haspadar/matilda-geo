@@ -76,8 +76,12 @@ func New(places []Place, observations []Observation) (*Model, error) {
 			return nil, fmt.Errorf("unknown role %q for %q", p.Role, p.ID)
 		}
 	}
+	hasPlace := func(id string) bool {
+		_, ok := m.places[id]
+		return ok
+	}
 	for i, o := range observations {
-		if err := m.validate(o); err != nil {
+		if err := o.Validate(hasPlace); err != nil {
 			return nil, fmt.Errorf("observation %d for %q: %w", i, o.Subject, err)
 		}
 		m.observations[o.Subject] = append(m.observations[o.Subject], o.clone())
@@ -111,8 +115,9 @@ func (o Observation) clone() Observation {
 	return o
 }
 
-func (m *Model) validate(o Observation) error {
-	if _, ok := m.places[o.Subject]; !ok {
+// Validate checks the observation against known place IDs without retaining it.
+func (o Observation) Validate(hasPlace func(string) bool) error {
+	if !hasPlace(o.Subject) {
 		return errors.New("unknown subject")
 	}
 	if err := o.Evidence.validate(); err != nil {
@@ -129,7 +134,7 @@ func (m *Model) validate(o Observation) error {
 		}
 	}
 	for _, r := range o.Relationships {
-		if err := m.validateRelationship(o.Subject, r); err != nil {
+		if err := r.validate(o.Subject, hasPlace); err != nil {
 			return err
 		}
 	}

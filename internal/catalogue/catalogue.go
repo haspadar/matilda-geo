@@ -30,9 +30,9 @@ type Record struct {
 
 type Catalogue struct {
 	version, referenceDate string
-	records                map[string]Record
+	records                map[string]*Record
 	ids                    []string
-	evidence               map[relationship][]Claim
+	evidence               ClaimIndex
 	snapshot               graph
 }
 
@@ -46,23 +46,27 @@ func (c *Catalogue) ReferenceDate() string { return c.referenceDate }
 
 // NewRelease copies the records and claims of a validated release.
 func NewRelease(version, date string, records []Record, claims []Claim) *Catalogue {
-	c := &Catalogue{
-		version: version, referenceDate: date,
-		records: make(map[string]Record), evidence: make(map[relationship][]Claim),
-	}
+	owned := make(map[string]*Record, len(records))
 	for _, record := range records {
-		if record.Status == "" {
-			record.Status = "active"
-		}
 		record.Names = slices.Clone(record.Names)
 		record.Sources = slices.Clone(record.Sources)
 		record.History = slices.Clone(record.History)
 		record.Successors = slices.Clone(record.Successors)
-		c.records[record.ID] = record
+		owned[record.ID] = &record
 	}
+	index := make(ClaimIndex, len(claims))
 	for _, claim := range claims {
-		key := relationship{claim.Child, claim.Level}
-		c.evidence[key] = append(c.evidence[key], claim)
+		index.Add(claim)
+	}
+	return NewOwnedRelease(version, date, owned, index)
+}
+
+// NewOwnedRelease takes exclusive ownership of validated records and their
+// evidence, including all nested slices. Callers must stop using them.
+func NewOwnedRelease(version, date string, records map[string]*Record, evidence ClaimIndex) *Catalogue {
+	c := &Catalogue{
+		version: version, referenceDate: date, records: records, evidence: evidence,
+		ids: make([]string, 0, len(records)),
 	}
 	c.snapshot = c.on(date)
 	c.prepareSharedReads()
@@ -78,20 +82,23 @@ func (c *Catalogue) prepareSharedReads() {
 		}
 	}
 	for id, record := range c.records {
+		if record.Status == "" {
+			record.Status = "active"
+		}
 		if record.Role == "district" {
 			continue
 		}
 		c.ids = append(c.ids, id)
 		if len(record.Successors) > 0 {
 			record.Successors = slices.DeleteFunc(record.Successors, c.isDistrict)
-			c.records[id] = record
 		}
 	}
 	slices.Sort(c.ids)
 }
 
 func (c *Catalogue) isDistrict(id string) bool {
-	return c.records[id].Role == "district"
+	r := c.records[id]
+	return r != nil && r.Role == "district"
 }
 
 type Query struct {
@@ -144,7 +151,10 @@ func (c *Catalogue) Read(q Query) (Result, error) {
 		key := relationship{q.ID, q.Level}
 		return Result{Detail: key.resolve(c.evidence[key], q.Date, c.referenceDate)}, nil
 	}
-	graph := c.on(q.Date)
+	graph := c.snapshot
+	if q.Operation != "countries" || q.Date != c.referenceDate {
+		graph = c.on(q.Date)
+	}
 	switch q.Operation {
 	case "place":
 		r := c.records[q.ID]
@@ -161,7 +171,9 @@ func (c *Catalogue) Read(q Query) (Result, error) {
 		result := Result{Items: []Place{}}
 		for _, id := range c.ids {
 			if r := c.records[id]; r.Role == "country" && r.Status == "active" {
-				result.Items = append(result.Items, c.summary(id, q.Lang, graph))
+				item := c.summary(id, q.Lang, graph)
+				item.Parents = slices.Clone(item.Parents)
+				result.Items = append(result.Items, item)
 			}
 		}
 		return result, nil

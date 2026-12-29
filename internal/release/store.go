@@ -3,7 +3,7 @@
 package release
 
 import (
-	"bytes"
+	"bufio"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/json/v2"
@@ -19,44 +19,41 @@ import (
 )
 
 const (
-	maxInput = 16 << 20
-	selected = "active"
+	maxInput      = 48 << 20
+	maxCompressed = maxInput + 1<<20
+	selected      = "active"
 )
 
 var validVersion = regexp.MustCompile("^r1-[0-9a-f]{64}$")
 
-func identity(data []byte) string { return fmt.Sprintf("r1-%x", sha256.Sum256(data)) }
-
-func build(data []byte, version string) (*catalogue.Catalogue, error) {
-	var input projection.Input
-	if err := json.Unmarshal(data, &input, json.RejectUnknownMembers(true)); err != nil {
-		return nil, fmt.Errorf("decode catalogue: %w", err)
+func decode(r io.Reader, input *projection.Input) error {
+	if err := json.UnmarshalRead(r, input, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("decode catalogue: %w", err)
 	}
-	return projection.Build(version, input)
+	return nil
 }
 
 // Publish checks and stores one input without changing the active release.
 func Publish(dir, inputPath string) (string, error) {
-	data, err := readFile(filepath.Dir(inputPath), filepath.Base(inputPath), maxInput)
+	var version string
+	err := install(dir, false, func(dst io.Writer) (string, error) {
+		var input projection.Input
+		digest := sha256.New()
+		w := gzip.NewWriter(dst)
+		err := readFile(filepath.Dir(inputPath), filepath.Base(inputPath), maxInput, func(src io.Reader) error {
+			return decode(io.TeeReader(src, io.MultiWriter(digest, w)), &input)
+		})
+		if err = errors.Join(err, w.Close()); err != nil {
+			return "", err
+		}
+		version = fmt.Sprintf("r1-%x", digest.Sum(nil))
+		_, err = projection.Build(version, input)
+		return version + ".json.gz", err
+	})
 	if err != nil {
 		return "", err
 	}
-	version := identity(data)
-	if _, err = build(data, version); err != nil {
-		return "", err
-	}
-	var buf bytes.Buffer
-	writer := gzip.NewWriter(&buf)
-	if _, err = writer.Write(data); err != nil {
-		return "", err
-	}
-	if err = writer.Close(); err != nil {
-		return "", err
-	}
-	if err = install(dir, version+".json.gz", buf.Bytes(), false); err != nil {
-		return "", err
-	}
-	if _, err = loadVersion(dir, version); err != nil {
+	if err = readArtifact(dir, version, nil); err != nil {
 		return "", err
 	}
 	return version, nil
@@ -68,64 +65,115 @@ func Activate(dir, version string) error {
 	if _, err := loadVersion(dir, version); err != nil {
 		return err
 	}
-	return install(dir, selected, []byte(version), true)
+	return install(dir, true, func(w io.Writer) (string, error) {
+		_, err := io.WriteString(w, version)
+		return selected, err
+	})
 }
 
 // Load reads the selection once. It never falls back to a different release.
 func Load(dir string) (*catalogue.Catalogue, error) {
-	data, err := readFile(dir, selected, 67)
+	version, err := selection(dir)
 	if err != nil {
 		return nil, err
 	}
-	return loadVersion(dir, string(data))
+	return loadVersion(dir, version)
+}
+
+// VerifySelected verifies the stored bytes. Only a match against a previously
+// loaded version establishes that the catalogue is also semantically valid.
+func VerifySelected(dir string) (string, error) {
+	version, err := selection(dir)
+	if err != nil {
+		return "", err
+	}
+	if err = readArtifact(dir, version, nil); err != nil {
+		return "", err
+	}
+	return version, nil
+}
+
+func selection(dir string) (string, error) {
+	var data []byte
+	err := readFile(dir, selected, 67, func(src io.Reader) error {
+		var err error
+		data, err = io.ReadAll(src)
+		return err
+	})
+	return string(data), err
 }
 
 func loadVersion(dir, version string) (*catalogue.Catalogue, error) {
-	if !validVersion.MatchString(version) {
-		return nil, errors.New("invalid release ID")
-	}
-	data, err := readFile(dir, version+".json.gz", maxInput+1<<20)
-	if err != nil {
+	var input projection.Input
+	if err := readArtifact(dir, version, &input); err != nil {
 		return nil, err
 	}
-	src := bytes.NewReader(data)
-	reader, err := gzip.NewReader(src)
-	if err != nil {
-		return nil, err
-	}
-	reader.Multistream(false)
-	raw, err := io.ReadAll(io.LimitReader(reader, maxInput+1))
-	if err = errors.Join(err, reader.Close()); err != nil {
-		return nil, err
-	}
-	if len(raw) > maxInput || src.Len() != 0 || identity(raw) != version {
-		return nil, errors.New("release integrity check failed")
-	}
-	return build(raw, version)
+	return projection.Build(version, input)
 }
 
-func readFile(dir, name string, limit int64) ([]byte, error) {
+// A nil input requests an integrity check without decoding a second snapshot.
+func readArtifact(dir, version string, input *projection.Input) error {
+	if !validVersion.MatchString(version) {
+		return errors.New("invalid release ID")
+	}
+	return readFile(dir, version+".json.gz", maxCompressed, func(src io.Reader) error {
+		compressed := bufio.NewReader(src)
+		reader, err := gzip.NewReader(compressed)
+		if err != nil {
+			return err
+		}
+		reader.Multistream(false)
+		if err = errors.Join(checkPayload(reader, version, input), reader.Close()); err != nil {
+			return err
+		}
+		if _, err = compressed.ReadByte(); err == nil {
+			return errors.New("trailing release data")
+		}
+		if !errors.Is(err, io.EOF) {
+			return err
+		}
+		return nil
+	})
+}
+
+func checkPayload(src io.Reader, version string, input *projection.Input) error {
+	digest := sha256.New()
+	raw := &io.LimitedReader{R: src, N: maxInput + 1}
+	if input != nil {
+		if err := decode(io.TeeReader(raw, digest), input); err != nil {
+			return err
+		}
+	} else if _, err := io.Copy(digest, raw); err != nil {
+		return err
+	}
+	if raw.N == 0 || fmt.Sprintf("r1-%x", digest.Sum(nil)) != version {
+		return errors.New("release integrity check failed")
+	}
+	return nil
+}
+
+func readFile(dir, name string, limit int64, consume func(io.Reader) error) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	info, err := root.Lstat(name)
 	if err != nil {
-		return nil, errors.Join(err, root.Close())
+		return errors.Join(err, root.Close())
 	}
 	if !info.Mode().IsRegular() || info.Size() > limit {
-		return nil, errors.Join(errors.New("expected a bounded regular file"), root.Close())
+		return errors.Join(errors.New("expected a bounded regular file"), root.Close())
 	}
 	f, err := root.Open(name)
 	if err != nil {
-		return nil, errors.Join(err, root.Close())
+		return errors.Join(err, root.Close())
 	}
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err = errors.Join(err, f.Close(), root.Close()); err != nil {
-		return nil, err
+	src := &io.LimitedReader{R: f, N: limit + 1}
+	if err = errors.Join(consume(src), f.Close(), root.Close()); err != nil {
+		return err
 	}
-	if int64(len(data)) > limit {
-		return nil, errors.New("file exceeds release limit")
+	if src.N == 0 {
+		return errors.New("file exceeds release limit")
 	}
-	return data, nil
+	return nil
 }

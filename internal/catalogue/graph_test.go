@@ -129,3 +129,22 @@ func TestReleaseDateBoundsMembershipAndDefaultGraph(t *testing.T) {
 		}
 	}
 }
+
+func TestCountryParentsFollowDateAndRemainPrivate(t *testing.T) {
+	c := catalogue.New(records(), []catalogue.Claim{edge("de", "m", "municipality")})
+	q := catalogue.Query{Operation: "countries"}
+	for range 2 {
+		got := read(t, c, q)
+		checkIDs(t, got, "de")
+		if !slices.Equal(got.Items[0].Parents, []catalogue.Parent{{ID: "m", Level: "municipality"}}) {
+			t.Fatal(got)
+		}
+		got.Items[0].Parents[0].ID = "changed"
+	}
+	q.Date = "2025-01-01"
+	got := read(t, c, q)
+	checkIDs(t, got, "de")
+	if len(got.Items[0].Parents) != 0 {
+		t.Fatal(got)
+	}
+}

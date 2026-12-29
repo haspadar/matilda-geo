@@ -86,12 +86,35 @@ Over loopback the node, subtree with a district filter, and descendants
 with the same filter returned 1, 13 and 12 places respectively. The country
 subtree returned all 10,764 places in a single 1.85 MB JSON response.
 
-The larger input (93,544 places, 41.2 MB) exceeded the 16 MiB publication
-limit. For an isolated memory measurement, decode the JSON file into
+Before streaming, the larger input (93,544 places, 41.2 MB) exceeded the
+16 MiB publication limit. For an isolated memory measurement, decode the JSON file into
 `projection.Input`, call `projection.Build`, force garbage collection and
 build the same input again while keeping the first catalogue reachable
 with `runtime.KeepAlive`. With `GOMEMLIMIT=200MiB`, three fresh processes
 peaked at 246–263 MiB RSS using `/usr/bin/time -l`. A separate in-process
 HTTP check returned Berlin and the twelve districts even with 216 children
 in the trial graph. These measurements exclude gzip loading and concurrent
-requests. A 256 MiB container has insufficient margin for that reload.
+requests.
+
+### Streaming reloads
+
+On 2026-12-29 the same 41,198,050-byte input passed publication and
+activation. The stored gzip file occupied 2,752,408 bytes. On the same Mac,
+using `release.Load` twice with the previous catalogue kept alive and
+`GOMEMLIMIT=200MiB` took 235–236 MiB peak RSS across three processes.
+The filtered HTTP export returned Berlin and its twelve districts.
+
+For the container trial, publish a second copy with one newline appended.
+Check that each ID matches the SHA-256 digest of its original bytes.
+Mount a separate store read-only, set the container memory and swap limits
+to 256 MiB each and use the image default `GOMEMLIMIT=180MiB`. After startup,
+send SIGHUP with the same selection and run `-check` concurrently. Then
+atomically switch the selector between the two published IDs three times.
+After each switch send SIGHUP and wait for `-check` to confirm the new ID.
+Read cgroup v2 `memory.peak` and `memory.events` before stopping the container.
+
+Three fresh native Linux arm64 containers peaked at 194–204 MiB with no
+OOM events. A separate run without the Go memory limit hit the 256 MiB
+ceiling and the kernel killed the server. An emulated amd64 run also hit
+that ceiling with the soft limit enabled. These results cover reloads and
+readiness probes. They exclude concurrent broad searches and full exports.
