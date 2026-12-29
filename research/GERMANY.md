@@ -44,6 +44,47 @@ missing from GeoNames. The other destinations already existed in both sources.
 | 2026-01-01 | `16077003` | Schmölln `16077043` | 16/2026/0001-R |
 | 2026-11-01 | `03359004`, `03359018`, `03359030`, `03359035`, `03359040` | Nordkehdingen `03359041` (new code) | 03/2026/0021-R |
 
+## Municipal codes on child records
+
+On 3 December 2026, 57 German GeoNames populated-place records still
+pointed to the ten outgoing codes above. A join against GeoNames ADM4
+alone would have found a parent for all 57, including Linda. Another
+269 populated-place records and one ADM5 record had no admin4 code.
+
+| GeoNames group | Rows | Code in both inputs | GeoNames ADM4 only | GV100AD only | Blank code | Other unmatched code |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Feature class P | 82,555 | 82,229 | 57 | 0 | 269 | 0 |
+| Feature code ADM5 | 237 | 236 | 0 | 0 | 1 | 0 |
+
+The denominator includes historical features. These counts measure code
+availability in the extract, not coverage of all German settlements or
+districts. A matching code cannot establish membership on a particular
+date. Keep missing codes separate from conflicts with the register and
+check transfers against [dated local evidence](SETTLEMENTS.md#regional-evidence).
+
+Run this query in the same DuckDB session as the
+[municipal projection](IMPORT.md#prepare-the-nationwide-comparisons).
+Its temporary table `later` contains one row per source and code for
+the November register and December GeoNames extract.
+
+```sql
+WITH children AS (
+    SELECT IF("7" = 'ADM5', 'ADM5', 'P') AS kind, "13" AS code
+    FROM read_parquet('03_12_2026.parquet')
+    WHERE "8" = 'DE' AND ("6" = 'P' OR "7" = 'ADM5')
+)
+SELECT kind, count(*) AS total,
+    count(*) FILTER (WHERE g.code IS NOT NULL AND r.code IS NOT NULL) AS in_both,
+    count(*) FILTER (WHERE g.code IS NOT NULL AND r.code IS NULL) AS geonames_only,
+    count(*) FILTER (WHERE g.code IS NULL AND r.code IS NOT NULL) AS register_only,
+    count(*) FILTER (WHERE coalesce(c.code, '') = '') AS blank,
+    count(*) FILTER (WHERE c.code <> '' AND g.code IS NULL AND r.code IS NULL) AS unmatched
+FROM children c
+LEFT JOIN later g ON c.code = g.code AND g.source = 'geonames'
+LEFT JOIN later r ON c.code = r.code AND r.source = 'gv100ad'
+GROUP BY kind ORDER BY kind;
+```
+
 ## Places and administrative units
 
 These GeoNames IDs and parent codes were identical in both snapshots.
