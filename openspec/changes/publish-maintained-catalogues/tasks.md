@@ -27,7 +27,7 @@
 ## 5. Country pilot
 
 - [x] 5.1 Select a country and reference sources against the inventory and define its [acceptance sample](design.md#german-pilot).
-- [ ] 5.2 Publish two dated imports through the HTTP API and compare IDs, names, geography and page boundaries.
+- [x] 5.2 Publish two [dated pilot imports](../../../research/IMPORT.md#compare-two-isolated-http-releases) through the HTTP API and compare IDs, names, geography and page boundaries.
 - [ ] 5.3 Switch releases between pinned pages on v1 and v2. Continue the pinned release or return 410 version_unavailable.
 - [ ] 5.4 Exercise rollback and restore before consumer adoption.
 

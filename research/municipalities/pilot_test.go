@@ -29,6 +29,12 @@ type pilotPair struct {
 // projected by project.sql. See research/GERMANY.md#input-versions-and-credits
 // for sources and attribution. Shared codes are only candidate matches.
 func TestPilotInputs(t *testing.T) {
+	qualifyPilot(t, nil)
+}
+
+type pilotCheck func(*testing.T, pilotPair, []byte, []german.Group)
+
+func qualifyPilot(t *testing.T, check pilotCheck) {
 	dir, set := os.LookupEnv("PILOT_INPUT_DIR")
 	if !set {
 		t.Skip("set PILOT_INPUT_DIR to the absolute directory containing earlier.csv and later.csv")
@@ -81,24 +87,35 @@ func TestPilotInputs(t *testing.T) {
 			absent: []string{"07232096", "07232089", "14522450"},
 		},
 	} {
-		t.Run(pair.file, func(t *testing.T) {
-			data, err := fs.ReadFile(os.DirFS(dir), pair.file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != pair.digest {
-				t.Fatalf("CSV SHA-256 = %s, want %s", got, pair.digest)
-			}
-			report, err := german.Compare(bytes.NewReader(data), pair.counts)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if report.Summary != pair.summary || len(report.Collisions) != 0 {
-				t.Fatalf("summary = %+v, collisions = %d, want %+v", report.Summary, len(report.Collisions), pair.summary)
-			}
+		if !t.Run(pair.file, func(t *testing.T) {
+			data, report := pair.read(t, dir)
 			pair.checkGroups(t, report.Groups, unchanged)
-		})
+			if !t.Failed() && check != nil {
+				check(t, pair, data, report.Groups)
+			}
+		}) {
+			return
+		}
 	}
+}
+
+func (pair pilotPair) read(t *testing.T, dir string) ([]byte, german.Report) {
+	t.Helper()
+	data, err := fs.ReadFile(os.DirFS(dir), pair.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != pair.digest {
+		t.Fatalf("CSV SHA-256 = %s, want %s", got, pair.digest)
+	}
+	report, err := german.Compare(bytes.NewReader(data), pair.counts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Summary != pair.summary || len(report.Collisions) != 0 {
+		t.Fatalf("summary = %+v, collisions = %d, want %+v", report.Summary, len(report.Collisions), pair.summary)
+	}
+	return data, report
 }
 
 func (pair pilotPair) checkGroups(t *testing.T, groups []german.Group, unchanged []pilotGroup) {
