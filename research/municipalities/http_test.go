@@ -184,6 +184,10 @@ func (c pilotClient) checkLists(t *testing.T) {
 		villages = []string{"kiliansroda-village", "koettendorf", "linda", "mechelroda-village"}
 	}
 	for _, limit := range []int{1, 100} {
+		c.pages(t, "/places/de/descendants?date=2024-12-31&depth=1", limit, []string{
+			"b1", "b2", "b3", "b4", "berlin", "hanau", "jahnatal", "kiliansroda",
+			"mechelroda", "mellingen", "munich", "niedergeckler", "obergeckler",
+		})
 		c.pages(t, "/search?q=bergen", limit, []string{"b1", "b2", "b3", "b4"})
 		c.pages(t, "/search?q=absent", limit, nil)
 		c.pages(t, "/places/mellingen/descendants?date="+date, limit, villages)

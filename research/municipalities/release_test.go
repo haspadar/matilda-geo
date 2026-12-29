@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/haspadar/matilda-geo/internal/geography"
 	"github.com/haspadar/matilda-geo/internal/german"
 	"github.com/haspadar/matilda-geo/internal/importer"
 	"github.com/haspadar/matilda-geo/internal/projection"
@@ -17,6 +18,15 @@ func TestPilotHTTP(t *testing.T) {
 	qualifyPilot(t, func(t *testing.T, pair pilotPair, data []byte, groups []german.Group) {
 		in := pair.importSelection(t, data, groups)
 		checkPilotCodes(t, in)
+		// Inclusion in the national GV100AD register establishes membership
+		// on its territorial date, independently of the CountryID field.
+		for i, o := range in.Observations {
+			if o.Evidence.Source == "gv100ad" {
+				in.Observations[i].Relationships = []geography.Relationship{
+					{Kind: "membership", Target: "de", System: in.System, Level: "country"},
+				}
+			}
+		}
 		addLocalNames(t, &in)
 		if in.Date == lateCutoff {
 			carryHistory(&in, earlier)
