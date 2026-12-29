@@ -18,7 +18,7 @@ import (
 
 const (
 	reviewPath = "testdata/review.json"
-	samplePath = "../de-import/testdata/sample.csv"
+	samplePath = "../../research/municipalities/testdata/sample.csv"
 )
 
 func read(t *testing.T, path string) string {

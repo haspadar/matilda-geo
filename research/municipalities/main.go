@@ -1,4 +1,4 @@
-// Command de-import compares two projected municipal snapshots from stdin.
+// Command municipalities compares two projected municipal snapshots from stdin.
 package main
 
 import (
@@ -21,7 +21,7 @@ func main() {
 }
 
 func run(args []string, input io.Reader, output io.Writer) error {
-	flags := flag.NewFlagSet("de-import", flag.ContinueOnError)
+	flags := flag.NewFlagSet("municipalities", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	register := flags.String("register", "", "distinct GV100AD observations")
 	geonames := flags.String("geonames", "", "distinct GeoNames observations")

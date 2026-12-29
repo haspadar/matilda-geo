@@ -1,4 +1,4 @@
-// Command de-names selects localized labels for the German sample.
+// Command names selects localized labels for the German sample.
 package main
 
 import (
@@ -21,7 +21,7 @@ func main() {
 
 func run(args []string, output io.Writer) error {
 	if len(args) != 2 || args[0] != "-lang" {
-		return errors.New("usage: de-names -lang <two-letter language code>")
+		return errors.New("usage: names -lang <two-letter language code>")
 	}
 	input, err := namesdata.Load()
 	if err != nil {

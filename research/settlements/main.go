@@ -1,4 +1,4 @@
-// Command de-settlements compares the bundled German settlement observations.
+// Command settlements compares the bundled German settlement observations.
 package main
 
 import (
@@ -27,7 +27,7 @@ func main() {
 
 func run(args []string, output io.Writer) error {
 	if len(args) > 1 || (len(args) == 1 && args[0] != "-expanded") {
-		return errors.New("usage: de-settlements [-expanded]")
+		return errors.New("usage: settlements [-expanded]")
 	}
 	var input []settlements.Snapshot
 	if err := json.Unmarshal(sample, &input); err != nil {
