@@ -18,6 +18,10 @@ redirect after authentication.
 
 ## Start locally
 
+The [local demo](README.md#quick-start) accepts anonymous requests for the
+embedded sample only. For that mode, omit the Authorization header from the
+examples below. The following setup runs the standard authenticated server.
+
 [Contributing](CONTRIBUTING.md) lists the required Go version. These POSIX shell
 commands build and start the service from the repository root, with the token
 kept in one session.
@@ -48,7 +52,7 @@ process; `kill "$pid"` stops it and `trap - EXIT` clears the cleanup trap.
 Without a port setting, the service uses 8080. Set `MATILDA_GEO_PORT` to
 change the default, or use `-port 8081` to override it explicitly; request URLs
 must use the selected port. For remote deployment settings,
-see [Deploying](DEPLOYMENT.md). The service binds only to IPv4
+see [Deploying](DEPLOYMENT.md). The standard server binds only to IPv4
 loopback and provides plain HTTP for local use. Every request, including each
 continuation page, requires a single `Authorization: Bearer <token>` header.
 A missing or invalid `MATILDA_GEO_TOKEN` prevents startup. Tokens must contain
