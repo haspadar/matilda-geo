@@ -191,3 +191,17 @@ interval after the pilot.
 Use a systemd timer and an on-demand Task entry point for the same import.
 The proposed window is the first Sunday night of the month. Record check
 times outside the release manifest so a poll alone cannot change its r1 ID.
+
+## Nationwide coverage rehearsal
+
+Extend the later reviewed pilot in isolation. Keep its IDs, history and
+verified links. Use the November register for current municipalities and
+the December GeoNames snapshot for populated places. Preserve distinct
+roles even for identical names. Assign new IDs only within this frozen
+snapshot. A later import needs an explicit continuity review.
+
+Include PPL, PPLA through PPLA5, PPLC, PPLF and PPLL. Count other P rows
+separately. PPLX and ADM5 alone cannot establish administrative districts.
+Keep the reviewed Berlin selection. Check the release size and actual API
+reads before comparing the same private snapshot. Public distribution,
+automatic matching and consumer cutover remain separate decisions.

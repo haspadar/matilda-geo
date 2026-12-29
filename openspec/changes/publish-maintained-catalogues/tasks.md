@@ -34,6 +34,7 @@
 ## 6. Consumer mapping
 
 - [x] 6.1 Build a private mapping from existing references to catalogue IDs with evidence and review states.
+- [ ] 6.1a Expand the isolated German pilot to nationwide municipalities and selected populated places. Rebuild the private candidate inventory against the expanded release.
 - [ ] 6.2 Resolve namesakes, duplicate nodes, changed parents and distinct geographic roles without automatic name-only matches.
 - [ ] 6.3 Verify existing public IDs, slugs, localized names and dependent records against the mapping.
 
