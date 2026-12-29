@@ -1,8 +1,8 @@
 # Geographic data sources
 
-The first question is whether a client can identify the same place across
-languages and updates. A city and its municipality can share a name and still
-need separate records. No source has been selected.
+This assessment helps an importer distinguish place identity, administrative
+membership and source names before constructing a maintained release.
+No country or source has been selected for the pilot.
 
 ## Munich as a test case
 
@@ -12,52 +12,76 @@ The first is a populated place and administrative seat (PPLA). The second is
 a fourth-order administrative division (ADM4). A name match would lose that
 distinction.
 
-On the city's **Hierarchy** tab, follow the path to
-[Bavaria](https://www.geonames.org/2951839/bavaria.html) and
-[Germany](https://www.geonames.org/2921044/germany.html). Under **Alternate names**,
-compare München and Muenchen in German with Мюнхен in Russian. A language
-code alone does not select a single spelling.
-
 The [GeoNames file layout](https://download.geonames.org/export/dump/readme.txt)
 explains a trap for importers. The hierarchy file omits links from populated
-places to administrative units. Reconstruct those links from the country
-and administrative codes on each record. Check language and preferred-name
-flags in `alternateNamesV2.zip`.
-
-This check used the web records. It did not test a bulk import, measure
-coverage or establish identifier stability across releases.
+places to administrative units. Country and administrative codes provide
+candidate links, not proof of current membership. Alternate names carry
+language and preferred-name flags in `alternateNamesV2.zip`.
 
 ## Germany across releases
 
 [The German comparison](GERMANY.md) matches official municipal codes against
-GeoNames ADM4 records nationwide. In the sample around Mellingen, settlement
-records still pointed to former municipalities after a merger.
+GeoNames ADM4 records nationwide. In the later pair, two register codes were
+missing from GeoNames and ten GeoNames codes had left the register. The input
+dates differ by three days, and the earlier pair by 82 days. These observations
+do not measure publication lag or exact correction times.
+
+[The child-record check](GERMANY.md#municipal-codes-on-child-records) extends
+this beyond ADM4. In the December 2026 German snapshot, 269 of 82,555 populated
+place records have no municipal code and 57 retain codes removed from the
+November register. ADM5 records also include a missing municipal code.
+A link that resolves inside GeoNames can still point to a former municipality.
+These are dated observations, not current coverage totals.
 
 [The settlement history check](SETTLEMENTS.md) compares Wikidata revisions
 for six places with regional sources. Linda's direct administrative parent
 (P131) stayed Mechelroda. When Mechelroda became part of Mellingen, the
 municipality was two links away. Local records date Linda's transfer to
-1 January 2026.
+1 January 2026. A parent statement or catalogue edit alone does not establish
+the effective date. The expanded 25-place comparison found 11 direct settlement
+links and 14 candidates at the later cutoff. This selected sample cannot
+establish nationwide matching accuracy.
+
+[The name trial](NAMES.md#source-coverage-and-limits) covers six items in twelve
+Wikidata revisions with selected languages. Linda has no English label in that
+projection, while German labels retain qualifiers. This does not measure
+worldwide language coverage or justify stripping qualifiers for matching.
 
 ## What each source can establish
 
-| Source | Coverage and names | Identifiers and updates |
+| Source | Coverage, names and identifiers | Published updates and deletions |
 | --- | --- | --- |
-| [GeoNames](https://www.geonames.org/export/) | Worldwide place records, administrative codes and alternate names. A candidate for the first import experiment. | Daily extracts and separate edits and deletions for places and names. Check whether a retired ID has a known successor. |
-| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access) | Worldwide items with multilingual labels, aliases and links to other catalogues. Check administrative statements for missing or competing parents. | [Weekly snapshots](https://www.wikidata.org/wiki/Wikidata:Database_download) support comparisons. Follow [merge redirects](https://www.wikidata.org/wiki/Help:Merge) and investigate missing IDs separately. |
-| [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Elements) | Worldwide place features, local names and administrative boundaries. A point and a boundary may describe related objects. | Track element type and ID in [replication changes](https://wiki.openstreetmap.org/wiki/Planet.osm/diffs), including deletions. [Editing can replace an element](https://wiki.openstreetmap.org/wiki/Persistent_Place_Identifier), so its ID alone cannot guarantee continuity. |
-| [Germany’s municipal register (GV-ISys)](https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html) | Official municipality names, administrative units and codes. It cannot establish completeness for individual settlements or translated names. | Compare AGS and ARS codes across quarterly or annual releases. Investigate territorial changes before interpreting a missing code as a deletion. |
+| [GeoNames](https://www.geonames.org/export/) | Worldwide place IDs, administrative codes and alternate names. German code gaps are measured above. Retirement does not establish a successor. | [Daily dumps and separate changes and deletions](https://download.geonames.org/export/dump/readme.txt) for places and alternate names. |
+| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access) | Worldwide QIDs, multilingual labels, aliases and catalogue links. P131 may skip a municipal level or retain an indirect path. | [Weekly JSON snapshots](https://www.wikidata.org/wiki/Wikidata:Database_download). Follow [merge redirects](https://www.wikidata.org/wiki/Help:Merge) and distinguish deletion from a missing item in a projection. |
+| [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Elements) | Worldwide place features, local names and boundaries. A point and boundary can represent related objects. Element type and ID identify a source object, not a permanent place. | [Minute, hour and day replication diffs](https://wiki.openstreetmap.org/wiki/Planet.osm/diffs) include deletions. [Replacement elements](https://wiki.openstreetmap.org/wiki/Persistent_Place_Identifier) need reconciliation. |
+| [Germany’s municipal register (GV-ISys)](https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html) | Official municipal names and AGS/ARS codes. It does not enumerate every settlement or translated name. Codes can change without a place disappearing. | Monthly GV100AD files alongside quarterly and annual releases. [Change workbooks](GERMANY.md#what-happened-to-the-exceptions) identify outgoing codes, destinations and effective dates. |
+| [Regional directories and notices](SETTLEMENTS.md#regional-evidence) | Independent evidence for named localities and dated membership. They do not establish external IDs. | Inspected dated documents, with no confirmed refresh schedule or complete deletion feed. |
+
+These are publication frequencies, not guarantees that each record reflects
+the latest event. OSM coverage and cross-release identity have not been
+measured here. Neither global source coverage nor a maximum acceptable
+correction delay has been established.
 
 ## Reuse in API responses and exports
 
-- [GeoNames](https://download.geonames.org/export/dump/readme.txt) publishes
-  the dump under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  Retain credit, the license link and an indication of changes in both channels.
-- [Wikidata structured data](https://www.wikidata.org/wiki/Wikidata:Data_access)
-  is available under CC0. Check linked external material separately.
-- [OpenStreetMap](https://www.openstreetmap.org/copyright) uses the ODbL.
-  Plan for attribution. Before combining datasets, assess share-alike and
-  database access obligations for the specific API output and bulk export.
-- Both inspected GV100AD `Hinweise.txt` notices permit reproduction and
-  distribution with source attribution. See [the release-specific evidence](GERMANY.md).
-  Verify the notice separately for any other release.
+| Source and terms | API responses | Standalone exports |
+| --- | --- | --- |
+| [GeoNames dump](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Provide credit, a license link and an indication of changes through a suitable attribution method. | Preserve those notices with the distributed data, including conversion credit where applicable. |
+| Wikidata structured data [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) | No attribution condition under CC0. Linked external material has separate terms. | CC0 applies to structured data, not every linked document or page text. |
+| OSM [ODbL](https://www.openstreetmap.org/copyright) | Attribution and license notice apply. Obligations for a combined database and its API use remain unresolved. | Attribution, share-alike and database access obligations require assessment for the actual combined export. |
+| Inspected GV100AD releases and change workbooks | Reproduction and distribution with source attribution are permitted by the [release-specific notices](GERMANY.md#input-versions-and-credits). | Preserve that attribution and verify notices for each additional input release. |
+| Regional sources | Use as corroborating evidence. Redistribution conditions have not been confirmed. | Permission to redistribute the documents or extracted data remains unresolved. |
+
+The [current HTTP contract](../api/openapi.yaml) has `sources` strings on place
+cards and `source` strings on membership claims. They do not define a complete
+attribution, license and modification notice. The v2 place export has no such
+fields. Source URLs alone do not close this delivery gap for either API reads
+or independently distributed downloads. No attribution delivery mechanism has
+been agreed, and reuse clearance is incomplete.
+
+## Before an import is adopted
+
+Retain source IDs, input hashes, observation dates and effective dates
+separately. Reconcile code changes, redirects and deletions without automatic
+name-only matches. Report missing codes, stale links and uncertain matches
+separately from confirmed relationships.

@@ -19,7 +19,7 @@
 
 ## 4. Import and reconciliation
 
-- [ ] 4.1 Assess source coverage, update cadence and reuse rights for API responses and exports.
+- [x] 4.1 Assess [source coverage, update cadence and reuse rights](../../../research/SOURCES.md) for API responses and exports.
 - [ ] 4.2 Connect import, matching and validation to release construction. Report ambiguous and missing evidence separately.
 - [ ] 4.3 Replay a snapshot and simulate partial, corrupt and conflicting inputs without damaging the active release.
 
