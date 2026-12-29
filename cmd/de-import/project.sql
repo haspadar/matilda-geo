@@ -1,4 +1,4 @@
--- Run in a directory containing the four inputs listed in GERMANY.md.
+-- Run in a directory containing the four inputs listed in research/GERMANY.md.
 -- The two text files are the unmodified UTF-8 members of the GV100AD archives.
 CREATE MACRO checked_digest(file_path, expected) AS (
     SELECT CASE WHEN sha256(content) = expected THEN expected

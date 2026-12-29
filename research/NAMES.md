@@ -2,7 +2,7 @@
 
 Run the offline name trial to select a label in a requested language and
 inspect the source spellings retained for future search. Set up Go as
-described in [Contributing](CONTRIBUTING.md), then run from the repository root.
+described in [Contributing](../CONTRIBUTING.md), then run from the repository root.
 
 ```sh
 go run ./cmd/de-names -lang ru
@@ -10,7 +10,7 @@ go run ./cmd/de-names -lang ru
 
 `-lang` accepts exactly two ASCII letters, without regard to case. Regional
 tags such as `de-DE` are rejected. The command uses the bundled
-[name projection](internal/sample/namesdata/sample.json). It does not download data or
+[name projection](../internal/sample/namesdata/sample.json). It does not download data or
 write to a database.
 
 ## Display labels and fallback
@@ -92,7 +92,7 @@ Wikidata. Absence from the projection does not establish absence from the
 source. The command does not query Wikidata or compare intervening revisions.
 
 The offline trial does not search, transfer names to GeoNames records or
-change settlement matching decisions. The [HTTP API](INTEGRATION.md#names-and-sample-evidence)
+change settlement matching decisions. The [HTTP API](../INTEGRATION.md#names-and-sample-evidence)
 uses the December projection for prefix search and display; it does not
 expose the offline report or search historical names by date. The settlement
 trial's manually shortened `Linda` matching input remains separate from this

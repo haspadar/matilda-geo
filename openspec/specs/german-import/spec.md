@@ -46,6 +46,6 @@ NOT assert identity, dissolution or a settlement membership conflict.
 
 #### Scenario: Repeat the dated nationwide comparisons
 
-- **WHEN** the two pairs in GERMANY.md are compared separately
+- **WHEN** the two pairs in [the German comparison](../../../research/GERMANY.md#input-versions-and-credits) are compared separately
 - **THEN** the earlier pair yields 10,749 shared codes, 3 register-only and 35 GeoNames-only
 - **AND** the later pair yields 10,741 shared codes, 2 register-only and 10 GeoNames-only

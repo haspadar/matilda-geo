@@ -15,12 +15,12 @@ The `de-import` command below instead requires source counts and a CSV input.
 A shared code is a candidate match, not confirmed geographic identity.
 Missing codes do not establish dissolution. This trial does not match
 settlements or decide municipal membership conflicts. The broader
-[import requirements](openspec/specs/record-import/spec.md) and
+[import requirements](../openspec/specs/record-import/spec.md) and
 [place identity model](MODEL.md) remain the basis for future import work.
 
 ## Run the sample
 
-Set up Go as described in [Contributing](CONTRIBUTING.md), then run from the
+Set up Go as described in [Contributing](../CONTRIBUTING.md), then run from the
 repository root:
 
 ```sh
@@ -28,7 +28,7 @@ go run ./cmd/de-import -register 3 -geonames 4 < cmd/de-import/testdata/sample.c
 ```
 
 The sample contains selected real municipal observations with
-[source credits](cmd/de-import/testdata/CREDITS.md). Both flags are required
+[source credits](../cmd/de-import/testdata/CREDITS.md). Both flags are required
 positive counts of distinct observations expected from each source.
 Use independent counts so the command can detect a file cut short at a row
 boundary. The sample yields two shared codes, one register-only code and
@@ -42,7 +42,7 @@ directory, place the unmodified UTF-8 text members from the archives as
 `2024.txt` and `2026.txt`, and the Parquet files as `23_03_2025.parquet` and
 `03_12_2026.parquet`.
 
-Run the [projection script](cmd/de-import/project.sql) from that directory
+Run the [projection script](../cmd/de-import/project.sql) from that directory
 with DuckDB (checked with version 2.0.1). Replace the example path with your
 checkout path:
 
@@ -52,8 +52,9 @@ duckdb -bail < /path/to/cmd/de-import/project.sql
 
 The script checks SHA-256 digests of the original text and Parquet files
 before projecting them. The text digests differ from the archive digests
-listed in GERMANY.md. It filters GV100AD municipality records and German
-GeoNames ADM4 records, preserving codes as text. It writes `earlier.csv`,
+listed in [the input credits](GERMANY.md#input-versions-and-credits).
+It filters GV100AD municipality records and German GeoNames ADM4 records,
+preserving codes as text. It writes `earlier.csv`,
 `later.csv` and a selected `sample.csv` in the input directory.
 
 From the repository root, compare the two pairs separately, replacing
