@@ -14,11 +14,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           version: '2026.12.21'
       - name: Check tool cache destination
@@ -50,3 +50,18 @@ jobs:
             exit 0
           fi
           exit "$status"
+      - name: Test release scanner changes against the catalogue image
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE_SHA" HEAD -- scripts/scan-image.sh deploy/Dockerfile; then
+            exit 0
+          else
+            test "$?" -eq 1
+          fi
+          context=$(mktemp -d)
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$context/matilda-geo" ./cmd/matilda-geo
+          docker build --quiet --iidfile "$RUNNER_TEMP/image.id" -f deploy/Dockerfile "$context"
+          docker image save -o "$RUNNER_TEMP/image.tar" "$(cat "$RUNNER_TEMP/image.id")"
+          bash scripts/scan-image.sh "$RUNNER_TEMP/image.tar"

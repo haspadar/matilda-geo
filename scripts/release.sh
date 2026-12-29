@@ -82,17 +82,7 @@ mkdir "$tmp/context"
 id=$(docker image inspect --format '{{.Id}}' "$(cat "$tmp/id")")
 [[ $id =~ ^sha256:[a-f0-9]{64}$ ]] || fail 'Missing image ID'
 docker image save -o "$tmp/release.tar" "$id"
-docker run --rm -v matilda-geo-trivy:/root/.cache/trivy -v "$tmp/release.tar:/release.tar:ro" \
-    aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-    image --scanners vuln,secret --image-config-scanners secret --format json \
-    --severity HIGH,CRITICAL --input /release.tar >"$tmp/scan.json"
-jq -e 'any(.Results[]; .Type == "gobinary") and
-    all(.Results[]; (.Vulnerabilities | length) == 0 and (.Secrets | length) == 0)' \
-    "$tmp/scan.json" >/dev/null || {
-    jq -r '.Results[] | .Vulnerabilities[]?.VulnerabilityID, .Secrets[]?.RuleID' "$tmp/scan.json" >&2
-    fail 'Image scan failed or did not cover the Go binary'
-}
-echo 'Trivy checked the Go binary and found no high or critical issues'
+bash "$tmp/src/scripts/scan-image.sh" "$tmp/release.tar"
 # Test the scanned image on its private loopback before sending it to the host.
 (
     MATILDA_GEO_TOKEN=$(openssl rand -hex 32)

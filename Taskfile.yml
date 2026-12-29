@@ -4,15 +4,28 @@ includes:
 tasks:
   tools:
     cmds:
-      - test "$(go env GOVERSION)" = go1.27.5
       - |
-        case "$(task --version)" in
-          '3.55.0'|'Task version: v3.55.0') ;;
-          *) printf 'Требуется Task 3.55.0\n' >&2; exit 1 ;;
+        set -eu
+        version() {
+          awk -F '"' -v tool="$1" '$1 ~ "^" tool "[[:space:]]*=" {print $2}' mise.toml
+        }
+        go_version=$(version go)
+        task_version=$(version task)
+        gitleaks_version=$(version gitleaks)
+        shellcheck_version=$(version shellcheck)
+        test -n "$go_version"
+        test -n "$task_version"
+        test -n "$gitleaks_version"
+        test -n "$shellcheck_version"
+        test "$(awk '$1 == "go" {print $2}' go.mod)" = "$go_version"
+        test "$(go env GOVERSION)" = "go$go_version"
+        actual_task=$(task --version)
+        case "$actual_task" in
+          "$task_version"|"Task version: v$task_version") ;;
+          *) printf 'Required Task %s\n' "$task_version" >&2; exit 1 ;;
         esac
-      - test "$(gitleaks version)" = 8.30.1
-      - |
-        shellcheck --version | grep -Fx 'version: 0.12.0'
+        test "$(gitleaks version)" = "$gitleaks_version"
+        shellcheck --version | grep -Fx "version: $shellcheck_version"
       - task: code:tools
   lint:
     cmds:
@@ -35,9 +48,9 @@ tasks:
       - sh -n scripts/go-check.sh
       - bash -n scripts/release.sh
       - bash -n scripts/release-host.sh
-      - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh
+      - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh scripts/scan-image.sh
       - bash scripts/release-test.sh
-      - .tools/actionlint-v1.7.12/actionlint
+      - task: code:actionlint
   hooks-install:
     cmds:
       - |
