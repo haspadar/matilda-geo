@@ -1,13 +1,17 @@
 #!/bin/sh
 set -eu
 
-lint=.tools/golangci-v2.16.0/golangci-lint
-vuln=.tools/govulncheck-v1.11.0/govulncheck
 operation=${1:?Нужно имя проверки}
 
 case "$operation" in
-    lint) "$lint" config verify -c .golangci.yml ;;
-    diagnose) "$lint" config verify -c .golangci-diagnostics.yml ;;
+    lint)
+        lint=${2:?Missing golangci-lint path}
+        "$lint" config verify -c .golangci.yml
+        ;;
+    diagnose)
+        lint=${2:?Missing golangci-lint path}
+        "$lint" config verify -c .golangci-diagnostics.yml
+        ;;
     test|build|vulnerabilities) ;;
     *) printf 'Неизвестная проверка: %s\n' "$operation" >&2; exit 1 ;;
 esac
@@ -43,5 +47,8 @@ case "$operation" in
     build)
         go build -mod=readonly -o /dev/null ./...
         ;;
-    vulnerabilities) "$vuln" ./... ;;
+    vulnerabilities)
+        vuln=${2:?Missing govulncheck path}
+        "$vuln" ./...
+        ;;
 esac

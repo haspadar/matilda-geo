@@ -26,13 +26,16 @@ tasks:
       - GOBIN='{{.TOOLS}}/actionlint-{{.ACTIONLINT}}' go install github.com/rhysd/actionlint/cmd/actionlint@{{.ACTIONLINT}}
   lint:
     cmds:
-      - sh scripts/go-check.sh lint
+      - sh scripts/go-check.sh lint '{{.TOOLS}}/golangci-{{.LINT}}/golangci-lint'
+  actionlint:
+    cmds:
+      - "'{{.TOOLS}}/actionlint-{{.ACTIONLINT}}/actionlint'"
   test:
     cmds:
       - sh scripts/go-check.sh test
   diagnose:
     cmds:
-      - sh scripts/go-check.sh diagnose
+      - sh scripts/go-check.sh diagnose '{{.TOOLS}}/golangci-{{.LINT}}/golangci-lint'
   build:
     cmds:
       - sh scripts/go-check.sh build
@@ -43,4 +46,4 @@ tasks:
       - task: lint
       - task: test
       - task: build
-      - sh scripts/go-check.sh vulnerabilities
+      - sh scripts/go-check.sh vulnerabilities '{{.TOOLS}}/govulncheck-{{.VULN}}/govulncheck'
