@@ -249,7 +249,7 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
-          description: The full selection, including an empty array if no place matches
+          description: The full selection. Only node and descendants can return an empty array.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlaceExport' }
@@ -316,7 +316,10 @@ components:
     ExportRole:
       name: role
       in: query
-      description: Restrict the selection after traversal. Confirmed parent links are retained even for parents outside the selection.
+      description: |
+        Filter places by role after traversal. With subtree, the filter applies
+        only to descendants. Confirmed parent links remain available even for
+        parents outside the selection.
       schema: { $ref: '#/components/schemas/ExportRole' }
     Country:
       name: country
@@ -512,6 +515,9 @@ components:
               description: Traversal encountered unresolved child links.
             items:
               type: array
+              description: |
+                Places in ID order. With subtree, the root appears exactly once
+                even when its role differs from the requested role.
               items: { $ref: '#/components/schemas/ExportPlace' }
     Card:
       allOf:

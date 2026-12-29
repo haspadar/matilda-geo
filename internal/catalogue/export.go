@@ -37,7 +37,8 @@ func (c *Catalogue) export(q Query) (Result, error) {
 		ids = slices.Sorted(maps.Keys(branch.parents))
 	}
 	for _, id := range ids {
-		if q.Role != "" && q.Role != c.records[id].Role {
+		subtreeRoot := q.Scope == "subtree" && id == q.ID
+		if !subtreeRoot && q.Role != "" && q.Role != c.records[id].Role {
 			continue
 		}
 		item := c.summary(id, q.Lang, c.snapshot)

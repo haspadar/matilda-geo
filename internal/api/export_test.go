@@ -69,7 +69,7 @@ func TestExportSelection(t *testing.T) {
 		{"", 1, false},
 		{"?scope=node&role=district", 0, false},
 		{"?scope=descendants&role=district&lang=EN&version=city", 101, true},
-		{"?scope=subtree", 102, true},
+		{"?scope=subtree&role=district&lang=EN", 102, true},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			req := contractCase{exportPath, tc.query, 200}
@@ -79,7 +79,7 @@ func TestExportSelection(t *testing.T) {
 				body["version"] != "city" || body["reference_date"] != date || body["coverage_incomplete"] != tc.incomplete {
 				t.Fatalf("unexpected export for %s: %v", tc.query, body)
 			}
-			if tc.count == 101 {
+			if tc.count > 100 {
 				checkDistricts(t, items)
 			}
 		})
@@ -88,6 +88,13 @@ func TestExportSelection(t *testing.T) {
 
 func checkDistricts(t *testing.T, items []any) {
 	t.Helper()
+	if len(items) == 102 {
+		root, ok := items[101].(map[string]any)
+		if !ok || root["id"] != "p009" || root["role"] != "municipality" {
+			t.Fatalf("expected the municipality after its districts in ID order: %v", root)
+		}
+		items = items[:101]
+	}
 	for i, item := range items {
 		district, ok := item.(map[string]any)
 		if !ok || district["id"] != fmt.Sprintf("d%03d", i) || district["role"] != "district" {

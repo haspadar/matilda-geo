@@ -21,6 +21,7 @@ func TestExportSelection(t *testing.T) {
 	}{
 		{"m", "", "", []string{"m"}, false},
 		{"a", "node", "municipality", nil, false},
+		{"m", "subtree", "district", []string{"a", "m"}, true},
 		{"de", "subtree", "", []string{"a", "de", "m", "x"}, true},
 		{"de", "descendants", "district", []string{"a"}, true},
 		{"n", "descendants", "", nil, true},
