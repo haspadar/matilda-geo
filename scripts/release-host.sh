@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the Linux Docker host via bash -s -- <command>.
+# Run on the Linux Docker host via bash -s -- PORT <command>.
 set -euo pipefail
 set +x
 umask 077
@@ -7,8 +7,12 @@ umask 077
 name=matilda-geo
 state="$HOME/.local/share/$name"
 owner=io.matilda-geo.release
-url=http://127.0.0.1:18782/v1/countries
 fail() { printf '%s\n' "$*" >&2; exit 1; }
+port=${1:-}
+[[ $port =~ ^[1-9][0-9]{3,4}$ ]] || fail 'Expected PORT from 1024 to 65535 without leading zeros'
+(( port >= 1024 && port <= 65535 )) || fail 'PORT must be from 1024 to 65535'
+shift
+url="http://127.0.0.1:$port/v1/countries"
 case "${1:-}" in
     deploy) [[ $# == 3 && $2 =~ ^sha256:[a-f0-9]{64}$ && $3 =~ ^[a-f0-9]{40}$ ]] || fail 'Expected deploy IMAGE_ID GIT_SHA' ;;
     status|rollback|history) [[ $# == 1 ]] || fail 'Unexpected arguments' ;;
@@ -24,10 +28,12 @@ flock -w 120 9 || fail 'Another release is running'
 image_info() { docker image inspect "$1"; }
 revision() { image_info "$1" | jq -er '.[0].Config.Labels["org.opencontainers.image.revision"] | select(test("^[a-f0-9]{40}$"))'; }
 validate_image() {
-    image_info "$1" | jq -e --arg sha "$2" --arg id "$1" '
+    image_info "$1" | jq -e --arg sha "$2" --arg id "$1" --arg port "$port" '
         length == 1 and .[0].Id == $id and .[0].Os == "linux" and .[0].Architecture == "amd64" and
         .[0].Config.User == "65532:65532" and
         .[0].Config.Entrypoint == ["/matilda-geo"] and
+        (.[0].Config.Healthcheck.Test == ["CMD", "/matilda-geo", "-check"] or
+         .[0].Config.Healthcheck.Test == ["CMD", "/matilda-geo", "-check", "-port", $port]) and
         .[0].Config.Labels["org.opencontainers.image.revision"] == $sha' >/dev/null
 }
 release_tag() { printf 'matilda-geo:release-%s\n' "${1#sha256:}"; }
@@ -84,7 +90,7 @@ exists() { docker container inspect "$name" >/dev/null 2>&1; }
 health() {
     local info pid listeners code body
     info=$(inspect) || return 1
-    jq -e --arg owner "$owner" --arg id "$1" '.[0] | .State.Running and .Image == $id and
+    jq -e --arg owner "$owner" --arg id "$1" --arg port "$port" '.[0] | .State.Running and .Image == $id and
         .State.Health.Status == "healthy" and
         .Config.Labels[$owner] == "true" and .Config.User == "65532:65532" and
         .HostConfig.NetworkMode == "host" and .HostConfig.ReadonlyRootfs and
@@ -92,10 +98,10 @@ health() {
         (.HostConfig.CapDrop | index("ALL") != null) and
         any(.HostConfig.SecurityOpt[]; . == "no-new-privileges" or . == "no-new-privileges:true") and
         .HostConfig.PidsLimit == 64 and .HostConfig.Memory == 268435456 and
-        .Config.Entrypoint == ["/matilda-geo"] and .Config.Cmd == ["-port", "18782"]' <<<"$info" >/dev/null || return 1
+        .Config.Entrypoint == ["/matilda-geo"] and .Config.Cmd == ["-port", $port]' <<<"$info" >/dev/null || return 1
     pid=$(jq -er '.[0].State.Pid | select(. > 0)' <<<"$info") || return 1
-    listeners=$(sudo -n ss -H -ltnp 'sport = :18782') || return 1
-    [[ $(printf '%s\n' "$listeners" | wc -l) == 1 && $listeners == *"127.0.0.1:18782"* && $listeners == *"pid=$pid,"* ]] || return 1
+    listeners=$(sudo -n ss -H -ltnp "sport = :$port") || return 1
+    [[ $(printf '%s\n' "$listeners" | wc -l) == 1 && $listeners == *"127.0.0.1:$port"* && $listeners == *"pid=$pid,"* ]] || return 1
     code=$(curl -q --noproxy '*' -sS --max-time 3 -o /dev/null -w '%{http_code}' "$url") || return 1
     [[ $code == 401 ]] || return 1
     # Read the header from stdin; the credential never becomes a curl argument.
@@ -116,7 +122,7 @@ start() {
         --read-only --cap-drop ALL --security-opt no-new-privileges \
         --restart unless-stopped --pids-limit 64 --memory 256m \
         --health-start-period=20s --health-start-interval=1s \
-        --env-file "$credentials" "$1" -port 18782 >/dev/null
+        --env-file "$credentials" -e MATILDA_GEO_PORT="$port" "$1" -port "$port" >/dev/null
 }
 remove() {
     if exists; then
@@ -154,6 +160,22 @@ else
     target=${next[0]}
     target_sha=$(revision "$target") || fail 'Cannot read previous revision'
     validate_image "$target" "$target_sha" || fail 'Invalid previous image'
+fi
+# Reject port changes and unrelated listeners before stopping any service.
+listeners=$(sudo -n ss -H -ltnp "sport = :$port") || fail 'Cannot inspect listener'
+if exists; then
+    current_info=$(inspect)
+    jq -e --arg port "$port" '.[0].Config.Cmd == ["-port", $port]' <<<"$current_info" >/dev/null || fail 'Refusing to change the existing service port'
+    if [[ -n $listeners ]]; then
+        current_pid=$(jq -er '.[0].State.Pid | select(. > 0)' <<<"$current_info") || fail 'Port is occupied'
+        [[ $(printf '%s\n' "$listeners" | wc -l) == 1 && $listeners == *"127.0.0.1:$port"* && $listeners == *"pid=$current_pid,"* ]] || fail 'Port belongs to another listener'
+    fi
+else
+    [[ -z $listeners ]] || fail 'Port is already occupied'
+fi
+if (( ${#releases[@]} > 0 )); then
+    restore_sha=$(revision "${releases[0]}") || fail 'Cannot read recovery revision'
+    validate_image "${releases[0]}" "$restore_sha" || fail 'Recovery image is incompatible with the selected port'
 fi
 # Retain known-good history, including when its current container is missing or broken.
 for id in "${releases[@]}"; do pin "$id"; done

@@ -53,7 +53,7 @@ other=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 # Each row removes one prerequisite from an otherwise valid deployment.
 while IFS='|' read -r scenario message; do
-    export BRANCH=main DIRTY='' CHECKS=success CHECK_SHA="$HEAD_SHA" REMOTE_SHA="$HEAD_SHA" DEPLOY_HOST=catalogue
+    export BRANCH=main DIRTY='' CHECKS=success CHECK_SHA="$HEAD_SHA" REMOTE_SHA="$HEAD_SHA" DEPLOY_HOST=catalogue DEPLOY_PORT=8080 DEPLOY_DOMAIN=
     case "$scenario" in
         failed|pending|missing|unavailable) CHECKS=$scenario ;;
         wrong-check-sha) CHECK_SHA=$other ;;
@@ -96,6 +96,46 @@ invalid-alias|Set DEPLOY_HOST to a single SSH alias
 valid|
 CASES
 
+# Observe the SSH arguments without reaching a real target.
+mkdir "$tmp/scripts"
+touch "$tmp/scripts/release-host.sh"
+cat >"$tmp/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BOUNDARY"
+FAKE
+(
+    cd "$tmp"
+    unset DEPLOY_HOST DEPLOY_PORT DEPLOY_DOMAIN
+    : >"$BOUNDARY"
+    reject() {
+        printf '%s\n' "$@" >.env.deploy
+        if bash "$release" status >output 2>&1 || [[ -s $BOUNDARY || -e injected ]]; then
+            echo 'Unsafe or incomplete deployment target accepted' >&2
+            exit 1
+        fi
+    }
+    reject DEPLOY_HOST=catalogue
+    reject DEPLOY_PORT=1024
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=1023
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=65536
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=08080
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=8080 DEPLOY_PORT=8081
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=8080 BAD_KEY=x
+    reject "DEPLOY_HOST=\$(touch injected)" DEPLOY_PORT=8080
+    reject DEPLOY_HOST=catalogue DEPLOY_PORT=8080 DEPLOY_DOMAIN='bad..example'
+    printf '# target\r\n\r\nDEPLOY_PORT=1024\r\nDEPLOY_HOST=first\r\nDEPLOY_DOMAIN=geo.example.org' >.env.deploy
+    bash "$release" status >output
+    grep -Fxq 'Configured endpoint: https://geo.example.org' output
+    DEPLOY_HOST=second DEPLOY_PORT=65535 DEPLOY_DOMAIN='' bash "$release" rollback
+    bash "$release" history
+    diff - "$BOUNDARY" <<'EXPECTED'
+-o BatchMode=yes first bash -s -- 1024 status
+-o BatchMode=yes second bash -s -- 65535 rollback
+-o BatchMode=yes first bash -s -- 1024 history
+EXPECTED
+    echo 'PASS deployment settings'
+)
+
 # The host script needs Bash 4+ and Linux utilities. Exercise its history
 # path in CI without a daemon, a network connection or real operator state.
 if [[ $OSTYPE == linux* ]]; then
@@ -111,8 +151,8 @@ if [[ $OSTYPE == linux* ]]; then
 printf '[{"Config":{"Labels":{"org.opencontainers.image.revision":"%s"}}}]\n' "$HEAD_SHA"
 FAKE
     host_script="$(dirname "$release")/release-host.sh"
-    [[ $(bash "$host_script" history) == "$HEAD_SHA $id" ]]
-    if HEAD_SHA='' bash "$host_script" history >"$tmp/report"; then
+    [[ $(bash "$host_script" 8080 history) == "$HEAD_SHA $id" ]]
+    if HEAD_SHA='' bash "$host_script" 8080 history >"$tmp/report"; then
         echo 'History accepted an unreadable image revision' >&2
         exit 1
     fi

@@ -3,11 +3,38 @@
 set -euo pipefail
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-host=${DEPLOY_HOST:-}
-if [[ -z $host && -f .deploy-host ]]; then host=$(cat .deploy-host); fi
-remote() {
+load_target() {
+    local line key value seen=' ' file_host='' file_port='' file_domain=''
+    if [[ -e .env.deploy || -L .env.deploy ]]; then
+        [[ -f .env.deploy && ! -L .env.deploy && -r .env.deploy ]] || fail 'Expected a readable regular .env.deploy'
+        while IFS= read -r line || [[ -n $line ]]; do
+            line=${line%$'\r'}
+            [[ -z $line || $line == '#'* ]] && continue
+            [[ $line == *=* ]] || fail 'Expected KEY=value in .env.deploy'
+            key=${line%%=*}
+            value=${line#*=}
+            [[ $seen != *" $key "* ]] || fail 'Duplicate key in .env.deploy'
+            case $key in
+                DEPLOY_HOST) file_host=$value ;;
+                DEPLOY_PORT) file_port=$value ;;
+                DEPLOY_DOMAIN) file_domain=$value ;;
+                *) fail 'Unknown key in .env.deploy' ;;
+            esac
+            seen+="$key "
+        done <.env.deploy
+    fi
+    host=${DEPLOY_HOST-$file_host}
+    port=${DEPLOY_PORT-$file_port}
+    domain=${DEPLOY_DOMAIN-$file_domain}
     [[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || fail 'Set DEPLOY_HOST to a single SSH alias'
-    ssh -o BatchMode=yes "$host" bash -s -- "$@" <scripts/release-host.sh
+    [[ $port =~ ^[1-9][0-9]{3,4}$ && $port -ge 1024 && $port -le 65535 ]] ||
+        fail 'Set DEPLOY_PORT to a port from 1024 to 65535'
+    local label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+    [[ -z $domain || ( ${#domain} -le 253 && $domain =~ ^$label(\.$label)+$ ) ]] ||
+        fail 'Set DEPLOY_DOMAIN to a DNS name or leave it empty'
+}
+remote() {
+    ssh -o BatchMode=yes "$host" bash -s -- "$port" "$@" <scripts/release-host.sh
 }
 
 check_main() {
@@ -22,15 +49,17 @@ check_main() {
 }
 
 case ${1:-} in
-    status|history|rollback) remote "$1"; exit ;;
-    deploy|image) ;;
+    status|history|rollback)
+        load_target
+        remote "$1"
+        if [[ $1 == status && -n $domain ]]; then printf 'Configured endpoint: https://%s\n' "$domain"; fi
+        exit 0 ;;
+    deploy) load_target ;;
+    image) ;;
     *) fail 'Expected image, deploy, status, history or rollback' ;;
 esac
 sha=$(git rev-parse HEAD)
-if [[ $1 == deploy ]]; then
-    [[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || fail 'Set DEPLOY_HOST to a single SSH alias'
-    check_main
-fi
+if [[ $1 == deploy ]]; then check_main; fi
 
 # Isolate the exact commit from untracked sources, local workspaces and build flags.
 tmp=$(mktemp -d)
@@ -72,7 +101,7 @@ echo 'Trivy checked the Go binary and found no high or critical issues'
         --security-opt no-new-privileges -e MATILDA_GEO_TOKEN -d "$id")
     trap 'docker rm -f "$probe" >/dev/null' EXIT
     for _ in {1..10}; do
-        if docker exec "$probe" /matilda-geo -check -port 18782; then exit 0; fi
+        if docker exec "$probe" /matilda-geo -check; then exit 0; fi
         sleep 1
     done
     fail 'The packaged catalogue failed its readiness check'
