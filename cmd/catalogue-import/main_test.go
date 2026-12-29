@@ -19,7 +19,7 @@ import (
 const (
 	configPath = "testdata/DE.json"
 	reviewPath = "testdata/review.json"
-	samplePath = "../../research/municipalities/testdata/sample.csv"
+	samplePath = "testdata/sample.csv"
 )
 
 func read(t *testing.T, path string) string {
@@ -179,6 +179,11 @@ func TestCommandFailures(t *testing.T) {
 		{"-country", "DE", "-config", configPath},
 		{"-country", "DE", "-sample", "-out", path},
 		{"-country", "DE", "-sample", "-config", configPath},
+		{"-country", "DE", "-snapshot", dir},
+		{"-country", "DE", "-sample", "-snapshot", dir},
+		{"-country", "DE", "-config", configPath, "-snapshot", dir, "-out", path},
+		{"-country", "DE", "-snapshot", "", "-config", configPath, "-out", path},
+		{"-country", "DE", "-snapshot", dir, "-out", path},
 		args(filepath.Join(dir, "absent"), path),
 		args(configPath, filepath.Join(dir, "absent", "file")),
 	} {
@@ -268,10 +273,8 @@ func TestBundledSample(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(t.TempDir())
-	for _, name := range []string{"cmd", "research"} {
-		if err := os.Symlink(filepath.Join(root, name), name); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Symlink(filepath.Join(root, "cmd"), "cmd"); err != nil {
+		t.Fatal(err)
 	}
 	var first []byte
 	for range 2 {

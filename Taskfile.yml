@@ -3,15 +3,17 @@ includes:
   code: ./Taskfile.code.yml
 tasks:
   catalogue:import:
-    desc: Build an offline candidate from a country sample or a reviewed snapshot
+    desc: Build an offline candidate from a sample, reviewed configuration or pinned snapshot
     silent: true
     requires:
       vars: [COUNTRY]
     cmds:
       - >-
         go run ./cmd/catalogue-import -country {{.COUNTRY | shellQuote}}
-        {{if or .CONFIG .OUT}}
-        -config {{.CONFIG | default "" | shellQuote}} -out {{.OUT | default "" | shellQuote}}
+        {{if or .CONFIG .SNAPSHOT_DIR .OUT}}
+        {{if .CONFIG}}-config {{.CONFIG | shellQuote}}{{end}}
+        {{if .SNAPSHOT_DIR}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}
+        -out {{.OUT | default "" | shellQuote}}
         {{else}}
         -sample
         {{end}}

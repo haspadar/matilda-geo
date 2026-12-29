@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/haspadar/matilda-geo/internal/german"
+	"github.com/haspadar/matilda-geo/internal/german/snapshot"
 	"github.com/haspadar/matilda-geo/internal/importer"
 )
 
@@ -21,13 +22,20 @@ func main() {
 	}
 }
 
-func selectProfile(country string) (importer.Profile, error) {
-	for _, profile := range []importer.Profile{german.Profile()} {
+type countryProfile struct {
+	importer.Profile
+	buildSnapshot func(string) ([]byte, error)
+}
+
+func selectProfile(country string) (countryProfile, error) {
+	for _, profile := range []countryProfile{
+		{Profile: german.Profile(), buildSnapshot: snapshot.Build},
+	} {
 		if country == profile.ISO {
 			return profile, nil
 		}
 	}
-	return importer.Profile{}, fmt.Errorf("unsupported country %q", country)
+	return countryProfile{}, fmt.Errorf("unsupported country %q", country)
 }
 
 func run(args []string, output, status io.Writer) error {
@@ -35,34 +43,58 @@ func run(args []string, output, status io.Writer) error {
 	flags.SetOutput(status)
 	country := flags.String("country", "", "ISO country code")
 	config := flags.String("config", "", "snapshot configuration file")
+	dir := flags.String("snapshot", "", "directory of pinned source projections")
 	out := flags.String("out", "", "new candidate file")
 	sample := flags.Bool("sample", false, "use the bundled example from the repository root")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *country == "" {
-		return errors.New("expected -country CODE and either -sample or both -config FILE and -out FILE")
+		return errors.New("expected -country CODE and -sample, -config FILE -out FILE or -snapshot DIR -out FILE")
 	}
 	profile, err := selectProfile(*country)
 	if err != nil {
 		return err
 	}
-	if *sample {
-		if *config != "" || *out != "" {
-			return errors.New("cannot combine -sample with -config or -out")
+	if err := validateMode(flags, *sample, *dir, *config, *out); err != nil {
+		return err
+	}
+	if *dir != "" {
+		candidate, err := profile.buildSnapshot(*dir)
+		if err != nil {
+			return err
 		}
+		return writeCandidate(*out, *country, candidate, status)
+	}
+	if *sample {
 		*config = filepath.Join("cmd", "catalogue-import", "testdata", *country+".json")
 		if _, err := fmt.Fprintf(status, "Using bundled %s sample with fictional review decisions\n", *country); err != nil {
 			return err
 		}
-	} else if *config == "" || *out == "" {
-		return errors.New("both -config and -out are required for a custom import")
 	}
-	manifest, err := build(profile, *config, output)
+	manifest, err := build(profile.Profile, *config, output)
 	if err != nil {
 		return err
 	}
 	return writeCandidate(*out, *country, manifest, status)
+}
+
+func validateMode(flags *flag.FlagSet, sample bool, dir, config, out string) error {
+	provided := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) { provided[f.Name] = true })
+	switch {
+	case sample:
+		if provided["config"] || provided["out"] || provided["snapshot"] {
+			return errors.New("cannot combine -sample with -config, -snapshot or -out")
+		}
+	case provided["snapshot"]:
+		if provided["config"] || dir == "" || out == "" {
+			return errors.New("use -snapshot DIR with -out FILE and no -config")
+		}
+	case config == "" || out == "":
+		return errors.New("both -config and -out are required for a custom import")
+	}
+	return nil
 }
 
 func writeCandidate(out, country string, manifest []byte, status io.Writer) error {

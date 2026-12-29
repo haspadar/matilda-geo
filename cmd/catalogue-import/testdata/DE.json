@@ -1,6 +1,6 @@
 {
   "country": "DE",
-  "input": "../../../research/municipalities/testdata/sample.csv",
+  "input": "sample.csv",
   "review": "review.json",
   "counts": {"gv100ad": 3, "geonames": 4}
 }

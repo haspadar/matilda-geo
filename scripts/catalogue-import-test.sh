@@ -18,3 +18,26 @@ export IMPORT_OUT="$dir/different"
 out="$dir/candidate with spaces.json"
 task catalogue:import COUNTRY=DE CONFIG=cmd/catalogue-import/testdata/DE.json OUT="$out" >"$dir/report"
 test -s "$out" && test ! -e "$IMPORT_OUT"
+
+# Exercise the compiled snapshot path even on machines without source downloads.
+mkdir "$dir/input files"
+printf 'altered\n' >"$dir/input files/earlier.csv"
+if task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$dir/input files" OUT="$dir/rejected" >"$dir/report" 2>"$dir/error"; then
+    echo 'Task accepted altered input' >&2
+    exit 1
+fi
+grep -Fq 'earlier.csv' "$dir/error"
+test ! -e "$dir/rejected" && test ! -s "$dir/report"
+
+# The server must never pull in the offline import adapters.
+deps=$(go list -deps ./cmd/matilda-geo)
+if grep -Eq '/internal/(german|importer)(/|$)' <<<"$deps"; then
+    echo 'Server depends on the offline importer' >&2
+    exit 1
+fi
+
+if [[ -n ${NATIONAL_INPUT_DIR:-} ]]; then
+    task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/national.json" >"$dir/report"
+    test ! -s "$dir/report"
+    echo "5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44  $dir/national.json" | shasum -a 256 -c -
+fi
