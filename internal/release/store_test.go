@@ -57,6 +57,9 @@ func TestReleaseHistory(t *testing.T) {
 		t.Fatal("publication selected a release")
 	}
 	activate(t, dir, first)
+	if version, err := release.VerifySelected(dir); err != nil || version != first {
+		t.Fatalf("verified %q, want %q: %v", version, first, err)
+	}
 	if publish(t, dir, original) != first {
 		t.Fatal("identical inputs changed identity")
 	}
@@ -119,7 +122,9 @@ func TestCorruptRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range [][]byte{good, valid[:len(valid)-1], []byte("broken"),
+	badCRC := bytes.Clone(valid)
+	badCRC[len(badCRC)-8] ^= 1
+	for _, bad := range [][]byte{good, valid[:len(valid)-1], []byte("broken"), badCRC,
 		bytes.Join([][]byte{valid, good}, nil), bytes.Join([][]byte{valid, {0}}, nil)} {
 		if err = root.WriteFile(path, bad, 0600); err != nil {
 			t.Fatal(err)
@@ -138,6 +143,9 @@ func TestCorruptRelease(t *testing.T) {
 	if _, err = release.Load(dir); err == nil {
 		t.Fatal("startup silently fell back")
 	}
+	if _, err = release.VerifySelected(dir); err == nil {
+		t.Fatal("verified a release with trailing compressed data")
+	}
 }
 
 func TestInputFileBounds(t *testing.T) {
@@ -150,10 +158,21 @@ func TestInputFileBounds(t *testing.T) {
 	if _, err := release.Publish(dir, link); err == nil {
 		t.Fatal("followed input symlink")
 	}
-	if err := os.Truncate(input, (16<<20)+1); err != nil {
+	if err := os.Truncate(input, (48<<20)+1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := release.Publish(dir, input); err == nil || !strings.Contains(err.Error(), "bounded regular file") {
 		t.Fatalf("expected size rejection before decoding, got %v", err)
+	}
+}
+
+func TestVerifySelectedRejectsLinkedSelector(t *testing.T) {
+	dir := t.TempDir()
+	id := publish(t, dir, fixture(t))
+	if err := os.Symlink(writeInput(t, dir, []byte(id)), filepath.Join(dir, "active")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := release.VerifySelected(dir); err == nil {
+		t.Fatal("followed selector symlink")
 	}
 }

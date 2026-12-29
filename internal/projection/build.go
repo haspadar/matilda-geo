@@ -30,12 +30,15 @@ func Build(version string, input Input) (*catalogue.Catalogue, error) {
 	if err != nil {
 		return nil, err
 	}
-	observations, err := input.corrected(records)
+	corrections, err := input.correctionsByIndex(records)
 	if err != nil {
 		return nil, err
 	}
-	var claims []catalogue.Claim
-	for _, o := range observations {
+	claims := make(catalogue.ClaimIndex)
+	for i, o := range input.Observations {
+		if replacement := corrections[i]; replacement != nil {
+			o = *replacement
+		}
 		if o.Evidence.Basis != "direct" || o.Evidence.Observed > input.Date {
 			continue
 		}
@@ -44,22 +47,27 @@ func Build(version string, input Input) (*catalogue.Catalogue, error) {
 		for _, name := range o.Names {
 			r.Names = append(r.Names, catalogue.Name{Text: name.Text, Lang: strings.ToLower(name.Language), Role: name.Role})
 		}
-		claims = appendClaims(claims, o, input.System)
+		addClaims(claims, o, input.System)
 	}
-	rows := make([]catalogue.Record, 0, len(records))
-	for _, p := range input.Places {
+	if err := input.validateLabels(records); err != nil {
+		return nil, err
+	}
+	return catalogue.NewOwnedRelease(version, input.Date, records, claims), nil
+}
+
+func (in Input) validateLabels(records map[string]*catalogue.Record) error {
+	for _, p := range in.Places {
 		r := records[p.ID]
 		i := slices.IndexFunc(r.Names, func(n catalogue.Name) bool { return n.Role == "label" })
 		if i < 0 {
-			return nil, fmt.Errorf("place %q has no direct label by %s", p.ID, input.Date)
+			return fmt.Errorf("place %q has no direct label by %s", p.ID, in.Date)
 		}
 		label := r.Names[i]
 		if p.Role == geography.Country && p.Status != "retired" && len(label.Text)+len(label.Lang)+len(p.ISO) > maxCountryDisplayBytes {
-			return nil, fmt.Errorf("country %q display exceeds %d bytes", p.ID, maxCountryDisplayBytes)
+			return fmt.Errorf("country %q display exceeds %d bytes", p.ID, maxCountryDisplayBytes)
 		}
-		rows = append(rows, *r)
 	}
-	return catalogue.NewRelease(version, input.Date, rows, claims), nil
+	return nil
 }
 
 func validDate(s string) bool {
@@ -69,7 +77,6 @@ func validDate(s string) bool {
 
 func (in Input) records() (map[string]*catalogue.Record, error) {
 	records := make(map[string]*catalogue.Record, len(in.Places))
-	identities := make([]geography.Place, 0, len(in.Places))
 	hasCountry := false
 	for _, p := range in.Places {
 		if !identifier.MatchString(p.ID) {
@@ -86,19 +93,14 @@ func (in Input) records() (map[string]*catalogue.Record, error) {
 		if p.Role == geography.Country && p.Status != "retired" {
 			hasCountry = true
 		}
-		identities = append(identities, geography.Place{ID: p.ID, Role: p.Role})
+		if records[p.ID] != nil {
+			return nil, fmt.Errorf("duplicate place ID %q", p.ID)
+		}
 		records[p.ID] = &catalogue.Record{ID: p.ID, Role: string(p.Role), Status: p.Status,
-			ISO: p.ISO, CountryID: p.CountryID, History: p.History, Successors: p.Successors}
+			ISO: p.ISO, CountryID: p.CountryID, History: slices.Clone(p.History), Successors: slices.Clone(p.Successors)}
 	}
 	if !hasCountry {
 		return nil, errors.New("missing active country")
-	}
-	all := slices.Clip(in.Observations)
-	for _, change := range in.Corrections {
-		all = append(all, change.Replacement)
-	}
-	if _, err := geography.New(identities, all); err != nil {
-		return nil, err
 	}
 	for _, p := range in.Places {
 		if err := p.validateLinks(records); err != nil {
@@ -125,23 +127,23 @@ func (p Place) validateLinks(records map[string]*catalogue.Record) error {
 	return nil
 }
 
-func (in Input) corrected(records map[string]*catalogue.Record) ([]geography.Observation, error) {
-	out := slices.Clone(in.Observations)
+func (in Input) correctionsByIndex(records map[string]*catalogue.Record) (map[int]*geography.Observation, error) {
 	for i, o := range in.Observations {
-		if err := in.validateLevels(o, records); err != nil {
+		if err := in.validateObservation(o, records); err != nil {
 			return nil, fmt.Errorf("observation %d: %w", i, err)
 		}
 	}
-	seen := map[int]bool{}
-	for i, c := range in.Corrections {
+	replacements := make(map[int]*geography.Observation, len(in.Corrections))
+	for i := range in.Corrections {
+		c := &in.Corrections[i]
 		if c.Index == nil {
 			return nil, fmt.Errorf("correction %d: missing index", i)
 		}
 		index := *c.Index
-		if index < 0 || index >= len(out) || seen[index] {
+		_, seen := replacements[index]
+		if index < 0 || index >= len(in.Observations) || seen {
 			return nil, fmt.Errorf("correction %d: invalid or repeated index %d", i, index)
 		}
-		seen[index] = true
 		original := in.Observations[index]
 		if original.Subject != c.Replacement.Subject {
 			return nil, fmt.Errorf("correction %d changes subject", i)
@@ -149,17 +151,21 @@ func (in Input) corrected(records map[string]*catalogue.Record) ([]geography.Obs
 		if !validDate(c.Recorded) || c.Recorded < original.Evidence.Observed || c.Recorded < c.Replacement.Evidence.Observed {
 			return nil, fmt.Errorf("correction %d: invalid recording date", i)
 		}
-		if err := in.validateLevels(c.Replacement, records); err != nil {
+		if err := in.validateObservation(c.Replacement, records); err != nil {
 			return nil, fmt.Errorf("correction %d: %w", i, err)
 		}
+		replacements[index] = nil // Future corrections also reserve their index.
 		if c.Recorded <= in.Date {
-			out[index] = c.Replacement
+			replacements[index] = &c.Replacement
 		}
 	}
-	return out, nil
+	return replacements, nil
 }
 
-func (in Input) validateLevels(o geography.Observation, records map[string]*catalogue.Record) error {
+func (in Input) validateObservation(o geography.Observation, records map[string]*catalogue.Record) error {
+	if err := o.Validate(func(id string) bool { return records[id] != nil }); err != nil {
+		return fmt.Errorf("for %q: %w", o.Subject, err)
+	}
 	for _, r := range o.Relationships {
 		if r.Kind != "membership" || r.System != in.System {
 			continue
@@ -171,13 +177,12 @@ func (in Input) validateLevels(o geography.Observation, records map[string]*cata
 	return nil
 }
 
-func appendClaims(claims []catalogue.Claim, o geography.Observation, system string) []catalogue.Claim {
+func addClaims(claims catalogue.ClaimIndex, o geography.Observation, system string) {
 	e := o.Evidence
 	for _, r := range o.Relationships {
 		if r.Kind == "membership" && r.System == system {
-			claims = append(claims, catalogue.Claim{Child: o.Subject, Parent: r.Target, Level: r.Level,
+			claims.Add(catalogue.Claim{Child: o.Subject, Parent: r.Target, Level: r.Level,
 				Kind: e.Support, Source: e.Source, Observed: e.Observed, From: e.From, Until: e.Until})
 		}
 	}
-	return claims
 }

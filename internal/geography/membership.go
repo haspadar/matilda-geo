@@ -13,8 +13,8 @@ type Relationship struct {
 	System, Level string
 }
 
-func (m *Model) validateRelationship(subject string, r Relationship) error {
-	if _, ok := m.places[r.Target]; !ok || subject == r.Target {
+func (r Relationship) validate(subject string, hasPlace func(string) bool) error {
+	if !hasPlace(r.Target) || subject == r.Target {
 		return fmt.Errorf("invalid relationship target %q", r.Target)
 	}
 	switch r.Kind {

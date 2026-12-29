@@ -15,6 +15,14 @@ type Claim struct {
 	Observed string `json:"observed"`
 }
 
+// ClaimIndex groups claims by child and level in observation order.
+type ClaimIndex map[relationship][]Claim
+
+func (index ClaimIndex) Add(claim Claim) {
+	key := relationship{claim.Child, claim.Level}
+	index[key] = append(index[key], claim)
+}
+
 type Membership struct {
 	ID          string  `json:"id"`
 	Level       string  `json:"level"`

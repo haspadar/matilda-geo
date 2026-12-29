@@ -111,6 +111,16 @@ func TestInvalidRelease(t *testing.T) {
 		"wrong country role": func(in *input) { in.Places[0].CountryID = "b" },
 		"unknown successor":  func(in *input) { in.Places[1].Successors = []string{"c"} },
 		"only alias":         func(in *input) { in.Observations[1].Names[0].Role = "alias" },
+		"superseded evidence": func(in *input) {
+			in.Observations[1].Evidence.Source = ""
+			in.Corrections = []projection.Correction{{Index: new(1), Recorded: day, Replacement: observation("b", "Bay")}}
+		},
+		"future target": func(in *input) {
+			future := observation("b", "Bay")
+			future.Evidence.Observed = "2024-03-01"
+			future.Relationships = []geography.Relationship{{Kind: "source_parent", Target: "unknown"}}
+			in.Observations = append(in.Observations, future)
+		},
 		"level mismatch": func(in *input) {
 			in.Observations[1].Relationships = []geography.Relationship{
 				{Kind: "membership", System: in.System, Level: "municipality", Target: "a"},
@@ -161,7 +171,16 @@ func TestRetirementKeepsReferences(t *testing.T) {
 	in.Places[1].Successors = []string{"c"}
 	in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Settlement})
 	in.Observations = append(in.Observations, observation("c", "Bay"))
-	card, ok := read(t, in, catalogue.Query{Operation: "place", ID: "b"}).Detail.(catalogue.Card)
+	c, err := projection.Build("v", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Places[1].History[0], in.Places[1].Successors[0] = "changed", "a"
+	result, err := c.Read(catalogue.Query{Operation: "place", ID: "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, ok := result.Detail.(catalogue.Card)
 	if !ok || card.Status != "retired" || card.CountryID != "a" || !slices.Equal(card.History, []string{"Merged"}) ||
 		!slices.Equal(card.Successors, []string{"c"}) || len(card.Parents) != 0 {
 		t.Fatalf("unexpected retirement: %+v", card)
