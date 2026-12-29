@@ -17,7 +17,10 @@ can be a locality within a municipality.
 
 The model separates settlement identity from municipal membership and
 records when a change took effect independently of when a source reported
-it. Data providers, storage and the API remain undecided.
+it. Data providers and storage remain undecided. The
+[proposed API behavior](INTEGRATION.md) covers stable references, dated
+membership, hierarchy traversal and name search. Transport, authentication
+and implementation remain open; the API is not available.
 
 The [offline trial](IMPORT.md) compares projected German municipal codes,
 checks observation provenance and expected counts, and reports candidate
@@ -41,5 +44,7 @@ changing settlement matches.
 
 ## Next steps
 
-1. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
-2. Test updates and migration with applications that already store place identifiers
+1. Choose transport and access rules, then implement the proposed API behavior
+   and add verified connection examples to the [integration guide](INTEGRATION.md)
+2. Design and test catalogue updates and migration with applications that
+   already store place identifiers
