@@ -204,6 +204,9 @@ func TestRejectedParameters(t *testing.T) {
 		checkError(t, w, 400, "invalid_request")
 	}
 	checkError(t, request(t, h, "GET", "/v1/countries?version=old", bearer), 410, "version_unavailable")
+	longCursor := "?cursor=" + strings.Repeat("x", 513)
+	checkProblem(t, request(t, h, "GET", "/v2/places/p004/export"+longCursor, bearer), 400, "invalid_request")
+	checkProblem(t, request(t, h, "GET", "/v2/places/p004"+longCursor, bearer), 400, "invalid_cursor")
 	for _, cursor := range []string{"bad", "1.2.x", strings.Repeat("x", 513)} {
 		checkError(t, request(t, h, "GET", "/v1/countries?cursor="+cursor, bearer), 400, "invalid_cursor")
 	}

@@ -81,7 +81,7 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	if !utf8.ValidString(u.Path) || strings.Contains(strings.ToLower(u.RawPath), "%2f") {
 		return request{}, catalogue.ErrInvalid
 	}
-	values, err := parameters(u.RawQuery, e.fields)
+	values, err := e.parameters(u.RawQuery)
 	if err != nil {
 		return request{}, err
 	}
@@ -111,7 +111,7 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	}, nil
 }
 
-func parameters(raw string, fields []string) (url.Values, error) {
+func (e endpoint) parameters(raw string) (url.Values, error) {
 	if len(raw) > 4608 {
 		return nil, catalogue.ErrInvalid
 	}
@@ -122,10 +122,11 @@ func parameters(raw string, fields []string) (url.Values, error) {
 	if !values.Has("cursor") && len(raw) > 4096 {
 		return nil, catalogue.ErrInvalid
 	}
-	if len(values.Get("cursor")) > 512 {
+	// Existing routes report oversized cursors before validating allowed fields.
+	if e.operation != "export" && len(values.Get("cursor")) > 512 {
 		return nil, errInvalidCursor
 	}
-	if !validFields(values, fields) {
+	if !validFields(values, e.fields) {
 		return nil, catalogue.ErrInvalid
 	}
 	if values.Has("lang") && !language.MatchString(values.Get("lang")) {
