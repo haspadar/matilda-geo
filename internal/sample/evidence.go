@@ -20,8 +20,8 @@ func claims(reports map[string]names.Report) []catalogue.Claim {
 	return []catalogue.Claim{
 		// The sample includes municipalities at these specific observations.
 		inGermany(mellingen, firstDirectory, before),
-		inGermany(formerMechelroda, firstDirectory, before),
-		inGermany(formerKiliansroda, firstDirectory, before),
+		formerMunicipality(formerMechelroda, lindaTransfer),
+		formerMunicipality(formerKiliansroda, kiliansrodaTransfer),
 		inGermany(mellingen, transfer, after),
 		inGermany(mellingen, cutoff, revision(reports["Q684601"])),
 		inGermany(munichCity, cutoff, revision(reports["Q1726"])),
@@ -54,4 +54,10 @@ func inMellingen(id, evidence string) catalogue.Claim {
 		Child: id, Parent: mellingen, Level: "municipality", Kind: "interval",
 		Observed: transfer, From: transfer, Source: after + " + " + evidence,
 	}
+}
+
+func formerMunicipality(id, dissolution string) catalogue.Claim {
+	claim := inGermany(id, firstDirectory, before+" + "+dissolution)
+	claim.Until = transfer
+	return claim
 }

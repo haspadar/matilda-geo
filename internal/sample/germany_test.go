@@ -136,3 +136,30 @@ func TestReadersKeepTheirOwnLanguage(t *testing.T) {
 		})
 	}
 }
+
+func TestGermanyCoverageByDepth(t *testing.T) {
+	t.Parallel()
+	c := loadGermany(t)
+	for _, want := range []struct {
+		depth      int
+		ids        []string
+		incomplete bool
+	}{
+		{1, []string{"p002", "p004"}, false},
+		{0, []string{"p002", "p004", "p006", "p008", "p009"}, true},
+	} {
+		result, err := c.Read(catalogue.Query{
+			Operation: "descendants", ID: "p001", Date: "2026-12-03", Depth: want.depth,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, place := range result.Items {
+			ids = append(ids, place.ID)
+		}
+		if !slices.Equal(ids, want.ids) || result.Incomplete != want.incomplete {
+			t.Errorf("depth %d: got %v, incomplete=%t", want.depth, ids, result.Incomplete)
+		}
+	}
+}
