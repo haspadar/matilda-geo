@@ -1,7 +1,7 @@
 ## 1. Design the trial
 
-- [ ] 1.1 Select two dated snapshots and document the expected changes for each saved ID.
-- [ ] 1.2 Define what the consumer stores and how it switches versions.
+- [x] 1.1 Select two dated snapshots and document the expected changes for each saved ID.
+- [x] 1.2 Define what the consumer stores and how it switches versions.
 
 ## 2. Verify migration
 
