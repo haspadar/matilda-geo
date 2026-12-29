@@ -54,3 +54,42 @@ func TestExpandedReordered(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandedConflicts(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		base, extra s.Snapshot
+	}{
+		{
+			"place code",
+			s.Snapshot{Places: []s.Place{{ID: "2877607", Code: "16071055"}}},
+			s.Snapshot{Places: []s.Place{{ID: "2877607", Code: "16071056"}}},
+		},
+		{
+			"item parent",
+			s.Snapshot{Items: []s.Item{{ID: "Q1825828", Parent: "Q651563"}}},
+			s.Snapshot{Items: []s.Item{{ID: "Q1825828", Parent: "Q684601"}}},
+		},
+		{
+			"evidence scope",
+			s.Snapshot{Directory: []s.Entry{{Item: "Q1726", Code: "09162000"}}},
+			s.Snapshot{Directory: []s.Entry{{Item: "Q1726", Code: "09162000", Scope: "municipality_code_only"}}},
+		},
+		{
+			"register release",
+			s.Snapshot{Directory: []s.Entry{{Item: "Q1055", Revision: "before"}}},
+			s.Snapshot{Directory: []s.Entry{{Item: "Q1055", Revision: "after"}}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			first := s.Snapshot{Date: "2025-03-23", Digest: "earlier", Items: []s.Item{{ID: "Q64"}}}
+			tt.base.Date, tt.extra.Date = "2026-12-03", "2026-12-03"
+			tt.base.Digest, tt.extra.Digest = "later", "later"
+			base := []s.Snapshot{first, tt.base}
+			extra := []s.Snapshot{{Date: first.Date, Digest: first.Digest}, tt.extra}
+			if got, err := s.CompareExpanded(base, extra); err == nil || got != nil {
+				t.Fatalf("expected conflicting supplemental evidence to prevent every report, got %+v, %v", got, err)
+			}
+		})
+	}
+}
