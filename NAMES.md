@@ -10,7 +10,7 @@ go run ./cmd/de-names -lang ru
 
 `-lang` accepts exactly two ASCII letters, without regard to case. Regional
 tags such as `de-DE` are rejected. The command uses the bundled
-[name projection](cmd/de-names/sample.json). It does not download data or
+[name projection](internal/sample/namesdata/sample.json). It does not download data or
 write to a database.
 
 ## Display labels and fallback
@@ -91,8 +91,9 @@ This is a bounded projection, not a complete list of names or languages in
 Wikidata. Absence from the projection does not establish absence from the
 source. The command does not query Wikidata or compare intervening revisions.
 
-The trial retains spellings for future search. It does not implement search,
-expose an API, transfer names to GeoNames records or change settlement
-matching decisions. In particular, the settlement trial's manually shortened
-`Linda` matching input is separate from this projection's original German
-label. See the [roadmap](ROADMAP.md#next-steps) for the next stage.
+The offline trial does not search, transfer names to GeoNames records or
+change settlement matching decisions. The [HTTP API](INTEGRATION.md#names-and-sample-evidence)
+uses the December projection for prefix search and display; it does not
+expose the offline report or search historical names by date. The settlement
+trial's manually shortened `Linda` matching input remains separate from this
+projection's original German label.

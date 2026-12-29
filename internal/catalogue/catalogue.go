@@ -1,0 +1,176 @@
+// Package catalogue reads an immutable version of geographic reference data.
+package catalogue
+
+import (
+	"errors"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	Version       = "de-demo-1"
+	ReferenceDate = "2026-12-03"
+)
+
+var (
+	ErrUnknown = errors.New("unknown place")
+	ErrInvalid = errors.New("invalid request")
+	ErrCycle   = errors.New("administrative cycle")
+	identifier = regexp.MustCompile("^[a-z0-9-]{1,64}$")
+	language   = regexp.MustCompile("^[a-zA-Z]{2}$")
+)
+
+type Record struct {
+	ID, Role, ISO, Status, CountryID string
+	Names                            []Name
+	Sources, History, Successors     []string
+}
+
+type Catalogue struct {
+	records  map[string]Record
+	ids      []string
+	evidence map[relationship][]Claim
+}
+
+// New copies the embedded records. The first label is the canonical one.
+func New(records []Record, claims []Claim) *Catalogue {
+	c := &Catalogue{records: make(map[string]Record), evidence: make(map[relationship][]Claim)}
+	for _, record := range records {
+		if record.Status == "" {
+			record.Status = "active"
+		}
+		record.Names = slices.Clone(record.Names)
+		record.Sources = slices.Clone(record.Sources)
+		record.History = slices.Clone(record.History)
+		record.Successors = slices.Clone(record.Successors)
+		c.records[record.ID] = record
+	}
+	c.ids = slices.Sorted(maps.Keys(c.records))
+	for _, claim := range claims {
+		key := relationship{claim.Child, claim.Level}
+		c.evidence[key] = append(c.evidence[key], claim)
+	}
+	return c
+}
+
+type Query struct {
+	Operation, ID, Lang, Date, Level, Q, Role, Country, Ancestor string
+	Depth                                                        int
+}
+
+// Detail limits single-record responses to the two catalogue read models.
+type Detail interface{ catalogueDetail() }
+
+func (Card) catalogueDetail()       {}
+func (Membership) catalogueDetail() {}
+
+type Result struct {
+	Items      []Place
+	Incomplete bool
+	Detail     Detail
+}
+
+type Place struct {
+	ID        string   `json:"id"`
+	Role      string   `json:"role"`
+	ISO       string   `json:"iso,omitempty"`
+	Display   Display  `json:"display"`
+	CountryID string   `json:"country_id,omitempty"`
+	Parents   []Parent `json:"parents,omitempty"`
+	Matches   []Name   `json:"matches,omitempty"`
+}
+
+type Card struct {
+	Place
+	Status     string   `json:"status"`
+	History    []string `json:"history"`
+	Sources    []string `json:"sources"`
+	Successors []string `json:"successors"`
+}
+
+func (c *Catalogue) Read(q Query) (Result, error) {
+	if err := c.validate(q); err != nil {
+		return Result{}, err
+	}
+	if q.Date == "" {
+		q.Date = ReferenceDate
+	}
+	q.Lang = strings.ToLower(q.Lang)
+	if q.Operation == "membership" {
+		key := relationship{q.ID, q.Level}
+		return Result{Detail: key.resolve(c.evidence[key], q.Date)}, nil
+	}
+	graph := c.on(q.Date)
+	switch q.Operation {
+	case "place":
+		r := c.records[q.ID]
+		return Result{Detail: Card{
+			Place: c.summary(q.ID, q.Lang, graph), Status: r.Status,
+			History: append([]string{}, r.History...), Sources: append([]string{}, r.Sources...),
+			Successors: append([]string{}, r.Successors...),
+		}}, nil
+	case "search":
+		return c.search(q, graph)
+	case "descendants":
+		return c.descendants(q, graph)
+	default:
+		result := Result{Items: []Place{}}
+		for _, id := range c.ids {
+			if r := c.records[id]; r.Role == "country" && r.Status == "active" {
+				result.Items = append(result.Items, c.summary(id, q.Lang, graph))
+			}
+		}
+		return result, nil
+	}
+}
+
+func (c *Catalogue) summary(id, lang string, g graph) Place {
+	r := c.records[id]
+	return Place{ID: id, Role: r.Role, ISO: r.ISO, Display: display(r.Names, lang),
+		Parents: g.parents[id], CountryID: r.CountryID}
+}
+
+func (q Query) validDate() bool {
+	if q.Date == "" {
+		return q.Operation != "membership" && q.Operation != "descendants"
+	}
+	_, err := time.Parse(time.DateOnly, q.Date)
+	return err == nil && !strings.HasPrefix(q.Date, "0000")
+}
+
+func (c *Catalogue) validate(q Query) error {
+	if !q.validDate() || (q.Lang != "" && !language.MatchString(q.Lang)) {
+		return ErrInvalid
+	}
+	switch q.Operation {
+	case "countries":
+		return nil
+	case "membership":
+		if q.Level != "municipality" && q.Level != "country" {
+			return ErrInvalid
+		}
+	case "descendants":
+		if q.Depth < 0 {
+			return ErrInvalid
+		}
+	case "place":
+	case "search":
+		return c.validateSearch(q)
+	default:
+		return ErrInvalid
+	}
+	return c.checkID(q.ID)
+}
+
+func (c *Catalogue) checkID(id string) error {
+	if !identifier.MatchString(id) {
+		return ErrInvalid
+	}
+	if _, ok := c.records[id]; !ok {
+		return ErrUnknown
+	}
+	return nil
+}

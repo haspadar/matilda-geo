@@ -1,12 +1,14 @@
 # matilda-geo
 
-matilda-geo is a standalone Go service for sharing geographic reference data
-across applications. Its [API](INTEGRATION.md) is not yet available.
+matilda-geo is a Go service for applications that select places, save stable
+place references and read dated administrative relationships.
 
-You can try three offline examples with German data.
+Try the local HTTP API with the embedded German demonstration catalogue:
+[run the service and make a request](INTEGRATION.md#start-locally).
+The sample is not a worldwide or complete German catalogue.
 
-- [Compare municipal codes](IMPORT.md) from GeoNames and the German register
-- [Match settlements](SETTLEMENTS.md#repeating-the-check) across Wikidata and GeoNames
-- [Choose a display name](NAMES.md) and inspect alternative spellings
-
-See [Contributing](CONTRIBUTING.md) to set up Go and run the checks.
+The offline examples [compare municipal codes](IMPORT.md),
+[match settlements](SETTLEMENTS.md#repeating-the-check) and
+[choose display names](NAMES.md).
+See [Contributing](CONTRIBUTING.md) to set up Go and run the checks, and the
+[roadmap](ROADMAP.md) for planned work.
