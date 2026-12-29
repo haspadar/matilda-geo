@@ -44,3 +44,54 @@ a complete result for every page, so paging repeats the underlying work.
 Concurrent broad searches and deeper hierarchies need separate measurements
 with pilot data before sizing a deployment. Allocation totals do not
 measure peak live memory.
+
+## Filtered place exports
+
+The export index stores confirmed links at the release date. This benchmark
+keeps one municipality and its twelve districts fixed while adding unrelated
+settlements elsewhere in the country.
+
+```sh
+go test ./internal/release -run '^$' -bench BenchmarkDistrictExport -benchtime=250ms -count=3 -benchmem
+```
+
+On the same machine, three runs on 2026-12-29 took 4.8–5.2 µs per selection
+at 2,000 places and 4.4 µs at 22,000 places. Both allocated about 9.3 kB
+per selection. This measures the indexed read before JSON encoding.
+Filtering still visits the selected branch, including nonmatching children.
+
+### German load trial
+
+Use the [December GeoNames conversion](GERMANY.md#input-versions-and-credits)
+and filter country code to DE. The following two inputs exercise different
+sizes of the same graph. These are capacity fixtures. Source hierarchy
+codes alone do not verify administrative membership.
+
+- Include the country (PCLI), municipalities (ADM4) and the twelve ADM5
+  rows with admin4 code 11000000. Use the municipality as the Berlin root.
+  Compare district names with the [Berlin directory](https://service.berlin.de/bezirksaemter/).
+- For the larger input add all remaining ADM5 and all feature class P rows.
+  Treat the latter as settlements for this load test, including historical
+  entries. Keep rows without a matching municipality outside the traversal.
+
+Use a prefixed GeoNames ID for each place. Include the primary name and
+coordinates. Construct one snapshot observation per row on 2026-12-03.
+Link municipalities to the country and children to municipalities by
+admin4 for the trial. Add the two-letter language labels from
+[Wikidata Q64](https://www.wikidata.org/wiki/Special:PermanentLink/2577490671)
+to the Berlin root.
+
+The smaller input (10,764 places, 4.71 MB) passed publication and activation.
+Over loopback the node, subtree with a district filter, and descendants
+with the same filter returned 1, 13 and 12 places respectively. The country
+subtree returned all 10,764 places in a single 1.85 MB JSON response.
+
+The larger input (93,544 places, 41.2 MB) exceeded the 16 MiB publication
+limit. For an isolated memory measurement, decode the JSON file into
+`projection.Input`, call `projection.Build`, force garbage collection and
+build the same input again while keeping the first catalogue reachable
+with `runtime.KeepAlive`. With `GOMEMLIMIT=200MiB`, three fresh processes
+peaked at 246–263 MiB RSS using `/usr/bin/time -l`. A separate in-process
+HTTP check returned Berlin and the twelve districts even with 216 children
+in the trial graph. These measurements exclude gzip loading and concurrent
+requests. A 256 MiB container has insufficient margin for that reload.
