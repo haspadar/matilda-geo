@@ -15,9 +15,14 @@ type Reader interface {
 	Read(catalogue.Query) (catalogue.Result, error)
 }
 
+type snapshot struct {
+	reader                 Reader
+	version, referenceDate string
+}
+
 type handler struct {
 	routes  []endpoint
-	reader  Reader
+	current func() snapshot
 	digest  [sha256.Size]byte
 	cursors cursors
 }
@@ -25,13 +30,37 @@ type handler struct {
 var tokenFormat = regexp.MustCompile(`^[a-zA-Z0-9]{32,128}$`)
 
 func New(reader Reader, token string) (http.Handler, error) {
-	if !tokenFormat.MatchString(token) {
-		return nil, errors.New("invalid bearer token configuration")
-	}
 	if reader == nil {
 		return nil, errors.New("missing catalogue reader")
 	}
-	return &handler{routes: routes(), reader: reader, digest: sha256.Sum256([]byte(token)), cursors: newCursors()}, nil
+	if data, ok := reader.(*catalogue.Catalogue); ok {
+		if data == nil {
+			return nil, errors.New("missing catalogue reader")
+		}
+		return NewLive(func() *catalogue.Catalogue { return data }, token)
+	}
+	return newHandler(func() snapshot { return snapshot{reader, catalogue.Version, catalogue.ReferenceDate} }, token)
+}
+
+// NewLive selects one immutable release per authenticated request.
+func NewLive(current func() *catalogue.Catalogue, token string) (http.Handler, error) {
+	if current == nil {
+		return nil, errors.New("missing catalogue source")
+	}
+	return newHandler(func() snapshot {
+		data := current()
+		if data == nil {
+			return snapshot{}
+		}
+		return snapshot{data, data.Version(), data.ReferenceDate()}
+	}, token)
+}
+
+func newHandler(current func() snapshot, token string) (http.Handler, error) {
+	if !tokenFormat.MatchString(token) {
+		return nil, errors.New("invalid bearer token configuration")
+	}
+	return &handler{routes: routes(), current: current, digest: sha256.Sum256([]byte(token)), cursors: newCursors()}, nil
 }
 
 func (h *handler) authenticated(headers []string) bool {
@@ -61,7 +90,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out.readError(err)
 		return
 	}
-	response, err := h.read(req, v2)
+	response, err := h.read(req, v2, h.current())
 	if err != nil {
 		out.readError(err)
 		return
@@ -84,16 +113,15 @@ type detail struct {
 	Data          catalogue.Detail `json:"data"`
 }
 
-func (h *handler) read(req request, v2 bool) (any, error) {
-	offset := 0
-	if req.cursor != "" {
-		start, err := h.cursors.decode(req.cursor, req.binding)
-		if err != nil {
-			return nil, err
-		}
-		offset = start
+func (h *handler) read(req request, v2 bool, data snapshot) (any, error) {
+	if data.reader == nil {
+		return nil, errors.New("no active catalogue")
 	}
-	result, err := h.reader.Read(req.query)
+	offset, err := h.cursors.start(req, data.version)
+	if err != nil {
+		return nil, err
+	}
+	result, err := data.reader.Read(req.query)
 	if err != nil {
 		return nil, err
 	}
@@ -101,21 +129,21 @@ func (h *handler) read(req request, v2 bool) (any, error) {
 		if result.Detail == nil {
 			return nil, errors.New("missing catalogue detail")
 		}
-		return detail{Version: catalogue.Version, ReferenceDate: catalogue.ReferenceDate, Data: result.Detail}, nil
+		return detail{Version: data.version, ReferenceDate: data.referenceDate, Data: result.Detail}, nil
 	}
 	if offset < 0 || (offset != 0 && offset >= len(result.Items)) {
 		return nil, errInvalidCursor
 	}
 	end := offset + min(req.limit, len(result.Items)-offset)
 	response := page{
-		Version: catalogue.Version, ReferenceDate: catalogue.ReferenceDate,
+		Version: data.version, ReferenceDate: data.referenceDate,
 		Items: result.Items[offset:end], Complete: end == len(result.Items), Incomplete: result.Incomplete,
 	}
 	if response.Items == nil {
 		response.Items = []catalogue.Place{}
 	}
 	if !response.Complete {
-		response.NextCursor = new(h.cursors.encode(req.binding, end))
+		response.NextCursor = new(h.cursors.encode(req.binding, data.version, end))
 	} else if !v2 {
 		response.NextCursor = new(string)
 	}

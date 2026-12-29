@@ -1,0 +1,83 @@
+package api_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/haspadar/matilda-geo/internal/api"
+	"github.com/haspadar/matilda-geo/internal/catalogue"
+)
+
+func liveHandler(t *testing.T, current func() *catalogue.Catalogue) http.Handler {
+	t.Helper()
+	h, err := api.NewLive(current, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func TestSnapshotSelection(t *testing.T) {
+	if _, err := api.NewLive(nil, token); err == nil {
+		t.Fatal("missing snapshot source accepted")
+	}
+	calls := 0
+	h := liveHandler(t, func() *catalogue.Catalogue {
+		calls++
+		if calls == 1 {
+			return catalogue.NewRelease("first", "2024-01-01", []catalogue.Record{{ID: "a"}}, nil)
+		}
+		return nil
+	})
+	checkProblem(t, request(t, h, "GET", "/v2/places/a"), 401, "unauthorized")
+	if calls != 0 {
+		t.Fatal("selected snapshot without authentication")
+	}
+	var result migrationDetail[catalogue.Card]
+	readMigrationResponse(t, request(t, h, "GET", "/v2/places/a?version=first", bearer), &result)
+	if calls != 1 || result.release != (release{"first", "2024-01-01"}) || result.Data.ID != "a" {
+		t.Fatalf("snapshot reads: %d, response: %+v", calls, result)
+	}
+	checkProblem(t, request(t, h, "GET", "/v2/places/a", bearer), 503, "temporary_failure")
+}
+
+func TestSwitchBetweenPages(t *testing.T) {
+	for _, tc := range []struct {
+		prefix string
+		check  func(*testing.T, *httptest.ResponseRecorder, int, string)
+	}{
+		{"/v1", checkError}, {"/v2", checkProblem},
+	} {
+		t.Run(tc.prefix, func(t *testing.T) {
+			records := []catalogue.Record{{ID: "a", Role: "country"}, {ID: "b", Role: "country"}}
+			active := catalogue.NewRelease("first", "2024-01-01", records, nil)
+			current := func() *catalogue.Catalogue { return active }
+			h := liveHandler(t, current)
+			path := tc.prefix + "/countries?limit=1"
+			cursor := getPage(t, h, path).Cursor
+			pinned := path + "&version=first"
+			pinnedCursor := getPage(t, h, pinned).Cursor
+			if cursor == "" || pinnedCursor == "" {
+				t.Fatal("missing continuation")
+			}
+			active = catalogue.NewRelease("second", "2025-01-01", records[1:], nil)
+			next := path + "&cursor=" + cursor
+			for _, target := range []string{pinned, pinned + "&cursor=" + pinnedCursor, next} {
+				tc.check(t, request(t, h, "GET", target, bearer), 410, "version_unavailable")
+			}
+			forged := []byte(next)
+			forged[len(forged)-2] ^= 1
+			tc.check(t, request(t, h, "GET", string(forged), bearer), 400, "invalid_cursor")
+			tc.check(t, request(t, liveHandler(t, current), "GET", next, bearer), 400, "invalid_cursor")
+			var result struct {
+				release
+				page
+			}
+			readMigrationResponse(t, request(t, h, "GET", path+"&version=second", bearer), &result)
+			if result.release != (release{"second", "2025-01-01"}) || len(result.Items) != 1 || result.Items[0].ID != "b" {
+				t.Fatalf("fresh page: %+v", result)
+			}
+		})
+	}
+}

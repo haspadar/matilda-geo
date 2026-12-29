@@ -30,14 +30,26 @@ type Record struct {
 }
 
 type Catalogue struct {
-	records  map[string]Record
-	ids      []string
-	evidence map[relationship][]Claim
+	version, referenceDate string
+	records                map[string]Record
+	ids                    []string
+	evidence               map[relationship][]Claim
 }
 
 // New copies the embedded records. The first label is the canonical one.
 func New(records []Record, claims []Claim) *Catalogue {
-	c := &Catalogue{records: make(map[string]Record), evidence: make(map[relationship][]Claim)}
+	return NewRelease(Version, ReferenceDate, records, claims)
+}
+
+func (c *Catalogue) Version() string       { return c.version }
+func (c *Catalogue) ReferenceDate() string { return c.referenceDate }
+
+// NewRelease copies the records and claims of a validated release.
+func NewRelease(version, date string, records []Record, claims []Claim) *Catalogue {
+	c := &Catalogue{
+		version: version, referenceDate: date,
+		records: make(map[string]Record), evidence: make(map[relationship][]Claim),
+	}
 	for _, record := range records {
 		if record.Status == "" {
 			record.Status = "active"
@@ -96,12 +108,12 @@ func (c *Catalogue) Read(q Query) (Result, error) {
 		return Result{}, err
 	}
 	if q.Date == "" {
-		q.Date = ReferenceDate
+		q.Date = c.referenceDate
 	}
 	q.Lang = strings.ToLower(q.Lang)
 	if q.Operation == "membership" {
 		key := relationship{q.ID, q.Level}
-		return Result{Detail: key.resolve(c.evidence[key], q.Date)}, nil
+		return Result{Detail: key.resolve(c.evidence[key], q.Date, c.referenceDate)}, nil
 	}
 	graph := c.on(q.Date)
 	switch q.Operation {

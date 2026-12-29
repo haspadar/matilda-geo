@@ -108,3 +108,21 @@ func TestIntervalProofDoesNotExtrapolate(t *testing.T) {
 		}
 	}
 }
+
+func TestReleaseDateBoundsMembershipAndDefaultGraph(t *testing.T) {
+	const cutoff = "2027-01-01"
+	claim := edge("x", "m", "municipality")
+	claim.Kind, claim.Observed = "interval", cutoff
+	c := catalogue.NewRelease("winter", cutoff, records(), []catalogue.Claim{claim})
+	result := read(t, c, catalogue.Query{Operation: "search", Q: "Oak", Ancestor: "m"})
+	checkIDs(t, result, "x")
+	for _, tc := range []struct{ date, status string }{
+		{cutoff, "confirmed"}, {"2027-01-02", "insufficient_evidence"},
+	} {
+		q := catalogue.Query{Operation: "membership", ID: "x", Level: "municipality", Date: tc.date}
+		m, ok := read(t, c, q).Detail.(catalogue.Membership)
+		if !ok || m.Status != tc.status {
+			t.Fatalf("membership on %s: %+v", tc.date, m)
+		}
+	}
+}
