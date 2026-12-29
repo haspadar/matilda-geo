@@ -29,15 +29,7 @@ type Match struct {
 
 // Compare keeps each cutoff independent and rejects conflicting retries.
 func Compare(input []Snapshot) ([]Report, error) {
-	snapshots := make([]Snapshot, 0, len(input))
-	for _, s := range input {
-		normalized, err := normalize(s)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", s.Date, err)
-		}
-		snapshots = append(snapshots, normalized)
-	}
-	snapshots, err := unique(snapshots, func(s Snapshot) string { return s.Date }, equalSnapshot)
+	snapshots, err := normalizeSnapshots(input)
 	if err != nil {
 		return nil, err
 	}

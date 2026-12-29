@@ -1,6 +1,7 @@
 package settlements_test
 
 import (
+	"reflect"
 	"testing"
 
 	s "github.com/haspadar/matilda-geo/internal/settlements"
@@ -9,6 +10,8 @@ import (
 func TestExpandedPairs(t *testing.T) {
 	first := s.Snapshot{Date: "2025-03-23", Digest: "a"}
 	last := s.Snapshot{Date: "2026-12-03", Digest: "b"}
+	changed := first
+	changed.Items = []s.Item{{ID: "Q1"}}
 	for _, tt := range []struct {
 		name        string
 		base, extra []s.Snapshot
@@ -18,8 +21,10 @@ func TestExpandedPairs(t *testing.T) {
 		{"extra", []s.Snapshot{first}, []s.Snapshot{first, last}},
 		{"unknown date", []s.Snapshot{first}, []s.Snapshot{{Date: last.Date, Digest: first.Digest}}},
 		{"different digest", []s.Snapshot{first}, []s.Snapshot{{Date: first.Date, Digest: last.Digest}}},
-		{"duplicate supplement", []s.Snapshot{first, last}, []s.Snapshot{first, first}},
-		{"duplicate base", []s.Snapshot{first, first}, []s.Snapshot{first, last}},
+		{"missing supplement after retry", []s.Snapshot{first, last}, []s.Snapshot{first, first}},
+		{"missing base after retry", []s.Snapshot{first, first}, []s.Snapshot{first, last}},
+		{"conflicting base retry", []s.Snapshot{first, changed}, []s.Snapshot{first}},
+		{"conflicting supplement retry", []s.Snapshot{first}, []s.Snapshot{first, changed}},
 		{"missing digest", []s.Snapshot{{Date: first.Date}}, []s.Snapshot{{Date: first.Date}}},
 		{"missing date", []s.Snapshot{{Digest: "a"}}, []s.Snapshot{{Digest: "a"}}},
 	} {
@@ -89,6 +94,30 @@ func TestExpandedConflicts(t *testing.T) {
 			extra := []s.Snapshot{{Date: first.Date, Digest: first.Digest}, tt.extra}
 			if got, err := s.CompareExpanded(base, extra); err == nil || got != nil {
 				t.Fatalf("expected conflicting supplemental evidence to prevent every report, got %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestExpandedRetries(t *testing.T) {
+	base := s.Snapshot{Date: "2025-03-23", Digest: "a", Items: []s.Item{{ID: "Q1"}, {ID: "Q2"}}}
+	extra := s.Snapshot{Date: base.Date, Digest: base.Digest, Directory: []s.Entry{{Item: "Q1", Code: "A"}, {Item: "Q2", Code: "B"}}}
+	reorderedBase, reorderedExtra := base, extra
+	reorderedBase.Items = []s.Item{base.Items[1], base.Items[0]}
+	reorderedExtra.Directory = []s.Entry{extra.Directory[1], extra.Directory[0]}
+	want := compare(t, s.Snapshot{Date: base.Date, Digest: base.Digest, Items: base.Items, Directory: extra.Directory})
+	for _, tt := range []struct {
+		name        string
+		base, extra []s.Snapshot
+	}{
+		{"whole pair", []s.Snapshot{base, base}, []s.Snapshot{extra, extra}},
+		{"reordered base", []s.Snapshot{base, reorderedBase}, []s.Snapshot{extra}},
+		{"reordered supplement", []s.Snapshot{base}, []s.Snapshot{extra, reorderedExtra}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.CompareExpanded(tt.base, tt.extra)
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("retry changed report: %+v, %v", got, err)
 			}
 		})
 	}

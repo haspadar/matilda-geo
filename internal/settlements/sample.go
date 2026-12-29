@@ -52,6 +52,19 @@ type Entry struct {
 	Revision     string `json:"revision,omitempty"`
 }
 
+// normalizeSnapshots returns one snapshot per date, sorted by date.
+func normalizeSnapshots(input []Snapshot) ([]Snapshot, error) {
+	snapshots := make([]Snapshot, 0, len(input))
+	for _, s := range input {
+		normalized, err := normalize(s)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.Date, err)
+		}
+		snapshots = append(snapshots, normalized)
+	}
+	return unique(snapshots, func(s Snapshot) string { return s.Date }, equalSnapshot)
+}
+
 func normalize(s Snapshot) (Snapshot, error) {
 	var err error
 	s.Places, err = unique(s.Places, func(p Place) string { return p.ID }, equal[Place])
