@@ -137,7 +137,7 @@ func checkEnvelope(t *testing.T, w *httptest.ResponseRecorder, detail bool) {
 		return
 	}
 	if len(body) != 6 || string(body["items"]) != "[]" || string(body["complete"]) != "true" ||
-		string(body["incomplete"]) != "false" || string(body["next_cursor"]) != `""` {
+		string(body["coverage_incomplete"]) != "false" || string(body["next_cursor"]) != `""` {
 		t.Fatalf("empty page: %s", w.Body)
 	}
 }
@@ -185,7 +185,7 @@ func TestFailedReads(t *testing.T) {
 type page struct {
 	Items      []catalogue.Place `json:"items"`
 	Complete   bool              `json:"complete"`
-	Incomplete bool              `json:"incomplete"`
+	Incomplete bool              `json:"coverage_incomplete"`
 	Cursor     string            `json:"next_cursor"`
 }
 

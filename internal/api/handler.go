@@ -77,7 +77,7 @@ type page struct {
 	ReferenceDate string            `json:"reference_date"`
 	Items         []catalogue.Place `json:"items"`
 	Complete      bool              `json:"complete"`
-	Incomplete    bool              `json:"incomplete"`
+	Incomplete    bool              `json:"coverage_incomplete"`
 	NextCursor    string            `json:"next_cursor"`
 }
 
