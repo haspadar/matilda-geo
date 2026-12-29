@@ -54,7 +54,10 @@ func (o options) execute(token string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var reload chan os.Signal
-	if o.store != "" && !o.check {
+	if o.check {
+		return o.checkSelected(ctx, token)
+	}
+	if o.store != "" {
 		reload = make(chan os.Signal, 1)
 		signal.Notify(reload, syscall.SIGHUP)
 		defer signal.Stop(reload)
@@ -62,9 +65,6 @@ func (o options) execute(token string, out io.Writer) error {
 	live := &liveCatalogue{store: o.store}
 	if err := live.load(); err != nil {
 		return err
-	}
-	if o.check {
-		return checkCatalogue(ctx, o.port, token, live.current.Load().Version())
 	}
 	handler, err := api.NewLive(live.current.Load, token)
 	if err != nil {

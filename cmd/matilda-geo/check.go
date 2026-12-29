@@ -11,7 +11,21 @@ import (
 	"time"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
+	"github.com/haspadar/matilda-geo/internal/release"
 )
+
+func (o options) checkSelected(ctx context.Context, token string) error {
+	version := catalogue.Version
+	if o.store != "" {
+		// The server has already validated the manifest with this digest.
+		selected, err := release.VerifySelected(o.store)
+		if err != nil {
+			return fmt.Errorf("verify catalogue: %w", err)
+		}
+		version = selected
+	}
+	return checkCatalogue(ctx, o.port, token, version)
+}
 
 func checkCatalogue(ctx context.Context, port int, token, version string) error {
 	if token == "" {
