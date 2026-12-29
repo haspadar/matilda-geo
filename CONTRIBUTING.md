@@ -51,8 +51,10 @@ See [Deployment](DEPLOYMENT.md) to release, verify or recover the Docker service
 Start with the [source comparison](research/SOURCES.md) and
 [examples of place identity](research/MODEL.md). The offline trials cover
 [municipal codes](research/IMPORT.md), [settlement membership](research/SETTLEMENTS.md#repeating-the-check)
-and [display names](research/NAMES.md). Only the nationwide municipal data
-projection requires DuckDB.
+and [display names](research/NAMES.md).
+[Storage measurements](research/STORAGE.md) cover JSON and gzip decoding,
+catalogue reads and reload memory use. DuckDB is required only for the
+offline nationwide municipal data projection.
 
 [OpenSpec specifications](openspec/specs/) describe the agreed behavior.
 [Open changes](openspec/changes/) contain proposals and their tasks.
