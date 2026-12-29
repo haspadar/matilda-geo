@@ -104,7 +104,8 @@ func TestAccessBeforeDispatch(t *testing.T) {
 	if w.Header().Get("Allow") != "GET" {
 		t.Fatal("missing Allow")
 	}
-	for _, path := range []string{"/v1/places/p001/other", "/countries", "/v3/countries"} {
+	for _, path := range []string{"/v1/places/p001/other", "/countries", "/v3/countries",
+		"/v1/places/p001/export", "/places/p001/export", "/v3/places/p001/export"} {
 		checkError(t, request(t, h, "GET", path, bearer), 404, "not_found")
 	}
 	if len(r.queries) != 0 {

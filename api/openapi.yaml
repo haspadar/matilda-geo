@@ -233,6 +233,32 @@ paths:
         '409': { $ref: '#/components/responses/Error409V2' }
         '410': { $ref: '#/components/responses/Error410V2' }
         '503': { $ref: '#/components/responses/Error503V2' }
+  /v2/places/{id}/export:
+    get:
+      operationId: exportPlacesV2
+      summary: Download a place selection at the release reference date
+      description: |
+        Returns one JSON document in ID order, without pagination. Only
+        confirmed links are followed. A reachable cycle during traversal
+        returns 409. The date, depth, limit and cursor parameters are invalid.
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/ExportScope'
+        - $ref: '#/components/parameters/ExportRole'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: The full selection, including an empty array if no place matches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceExport' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '404': { $ref: '#/components/responses/Error404V2' }
+        '409': { $ref: '#/components/responses/Error409V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
 components:
   securitySchemes:
     bearer:
@@ -282,6 +308,16 @@ components:
       name: role
       in: query
       schema: { $ref: '#/components/schemas/Role' }
+    ExportScope:
+      name: scope
+      in: query
+      description: Select the root alone (node), the root and its descendants (subtree), or only descendants.
+      schema: { $ref: '#/components/schemas/ExportScope' }
+    ExportRole:
+      name: role
+      in: query
+      description: Restrict the selection after traversal. Confirmed parent links are retained even for parents outside the selection.
+      schema: { $ref: '#/components/schemas/ExportRole' }
     Country:
       name: country
       in: query
@@ -445,6 +481,38 @@ components:
         matches:
           type: array
           items: { $ref: '#/components/schemas/Name' }
+    ExportScope:
+      type: string
+      enum: [node, subtree, descendants]
+      default: node
+    ExportRole:
+      type: string
+      enum: [country, municipality, settlement, district]
+    ExportPlace:
+      type: object
+      required: [id, role, display]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        role: { $ref: '#/components/schemas/ExportRole' }
+        display: { $ref: '#/components/schemas/Display' }
+        iso: { type: string }
+        country_id: { $ref: '#/components/schemas/ID' }
+        parents:
+          type: array
+          items: { $ref: '#/components/schemas/Parent' }
+    PlaceExport:
+      allOf:
+        - $ref: '#/components/schemas/Release'
+        - type: object
+          required: [root_id, coverage_incomplete, items]
+          properties:
+            root_id: { $ref: '#/components/schemas/ID' }
+            coverage_incomplete:
+              type: boolean
+              description: Traversal encountered unresolved child links.
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ExportPlace' }
     Card:
       allOf:
         - $ref: '#/components/schemas/Place'

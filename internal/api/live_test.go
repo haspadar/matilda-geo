@@ -81,3 +81,18 @@ func TestSwitchBetweenPages(t *testing.T) {
 		})
 	}
 }
+
+func TestExportReleaseSwitch(t *testing.T) {
+	records := []catalogue.Record{{ID: "a", Role: "country"}}
+	active := catalogue.NewRelease("first", "2024-01-01", records, nil)
+	h := liveHandler(t, func() *catalogue.Catalogue { return active })
+	const path = "/v2/places/a/export"
+	var before, after release
+	readMigrationResponse(t, request(t, h, "GET", path, bearer), &before)
+	active = catalogue.NewRelease("second", "2025-01-01", records, nil)
+	checkProblem(t, request(t, h, "GET", path+"?version="+before.Version, bearer), 410, "version_unavailable")
+	readMigrationResponse(t, request(t, h, "GET", path, bearer), &after)
+	if before != (release{"first", "2024-01-01"}) || after != (release{"second", "2025-01-01"}) {
+		t.Fatalf("unexpected releases: %v, %v", before, after)
+	}
+}

@@ -107,6 +107,14 @@ type page struct {
 	NextCursor    *string           `json:"next_cursor"`
 }
 
+type placeExport struct {
+	Version       string            `json:"version"`
+	ReferenceDate string            `json:"reference_date"`
+	RootID        string            `json:"root_id"`
+	Incomplete    bool              `json:"coverage_incomplete"`
+	Items         []catalogue.Place `json:"items"`
+}
+
 type detail struct {
 	Version       string           `json:"version"`
 	ReferenceDate string           `json:"reference_date"`
@@ -131,16 +139,26 @@ func (h *handler) read(req request, v2 bool, data snapshot) (any, error) {
 		}
 		return detail{Version: data.version, ReferenceDate: data.referenceDate, Data: result.Detail}, nil
 	}
+	if result.Items == nil {
+		result.Items = []catalogue.Place{}
+	}
+	if req.query.Operation == "export" {
+		return placeExport{
+			Version: data.version, ReferenceDate: data.referenceDate, RootID: req.query.ID,
+			Incomplete: result.Incomplete, Items: result.Items,
+		}, nil
+	}
+	return h.paginate(req, v2, data, result, offset)
+}
+
+func (h *handler) paginate(req request, v2 bool, data snapshot, result catalogue.Result, offset int) (page, error) {
 	if offset < 0 || (offset != 0 && offset >= len(result.Items)) {
-		return nil, errInvalidCursor
+		return page{}, errInvalidCursor
 	}
 	end := offset + min(req.limit, len(result.Items)-offset)
 	response := page{
 		Version: data.version, ReferenceDate: data.referenceDate,
 		Items: result.Items[offset:end], Complete: end == len(result.Items), Incomplete: result.Incomplete,
-	}
-	if response.Items == nil {
-		response.Items = []catalogue.Place{}
 	}
 	if !response.Complete {
 		response.NextCursor = new(h.cursors.encode(req.binding, data.version, end))

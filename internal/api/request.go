@@ -44,7 +44,7 @@ func routes() []endpoint {
 			endpoint{http.MethodGet, prefix + "/places/{id}/descendants", "descendants", []string{"depth", "date", "limit", "cursor"}},
 		)
 	}
-	return all
+	return append(all, endpoint{http.MethodGet, "/v2/places/{id}/export", "export", []string{"scope", "role"}})
 }
 
 func (e endpoint) match(path string) (string, bool) {
@@ -88,7 +88,7 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	query := catalogue.Query{
 		Operation: e.operation, ID: id, Lang: strings.ToLower(values.Get("lang")), Date: values.Get("date"),
 		Level: values.Get("level"), Q: values.Get("q"), Role: values.Get("role"), Country: values.Get("country"),
-		Ancestor: values.Get("ancestor"),
+		Ancestor: values.Get("ancestor"), Scope: values.Get("scope"),
 	}
 	if values.Has("depth") {
 		query.Depth, err = positive(values.Get("depth"))
