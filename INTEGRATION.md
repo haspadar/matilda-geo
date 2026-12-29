@@ -8,10 +8,11 @@ selected external release. Coverage and reference date depend on its input.
 The service does not fetch live data. Operators manage releases through the
 [local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
 
-The [OpenAPI 3.1 contract](api/openapi.yaml) describes all five GET operations,
-parameters, response schemas and error codes for `/v1` and `/v2`. The examples
-below use v2. Both versions use the same catalogue, filters, ordering and access
-policy. The path selects the HTTP version; the `version` query parameter selects
+The [OpenAPI 3.1 contract](api/openapi.yaml) describes the five GET operations
+shared by `/v1` and `/v2` and the v2-only place export, including parameters,
+response schemas and error codes. The examples below use v2. The shared
+operations use the same catalogue, filters, ordering and access policy in both
+versions. The path selects the HTTP version. The `version` query parameter selects
 the catalogue version. Unversioned and unsupported paths return 404 without a
 redirect after authentication.
 
@@ -101,9 +102,54 @@ Country-filtered search can omit places found without that filter.
 Descendants follow confirmed links and preserve their parent links.
 [The identity model](research/MODEL.md) explains observations and effective dates.
 
+## Export a place selection
+
+`GET /v2/places/{id}/export` returns one JSON document at the active release's
+`reference_date`. It accepts the same Bearer token, `lang` fallback and
+`version` pin as other operations. It has no v1 counterpart.
+
+| Parameter | Selection |
+| --- | --- |
+| `scope=node` (default) | The requested place |
+| `scope=subtree` | The root, regardless of role, and its matching confirmed descendants |
+| `scope=descendants` | All confirmed descendants, excluding the requested place |
+| `role` | Optional `country`, `municipality`, `settlement` or `district` filter applied after traversal |
+
+This example downloads settlements below Mellingen from the embedded sample
+
+```sh
+curl --fail-with-body --silent --show-error \
+  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  'http://127.0.0.1:8080/v2/places/p004/export?scope=descendants&role=settlement&lang=en&version=de-demo-1'
+```
+
+The document contains `version`, `reference_date`, `root_id`,
+`coverage_incomplete` and `items`. Items appear once in ID order and retain all
+confirmed `parents`, including parents outside the selection. Role filtering
+does not skip intermediate places during traversal. A selection with no role
+match returns `items: []` for `node` and `descendants`. An unknown root returns
+`404 unknown_place`.
+Unresolved child links set `coverage_incomplete: true` during traversal.
+A reachable cycle returns `409 hierarchy_cycle`.
+
+The response contains the entire selection, including more than 100 places,
+without `next_cursor` or `complete`. The `date`, `depth`, `limit` and `cursor`
+parameters return `400 invalid_request`.
+
+Districts are additional leaf places available only through export, with
+confirmed membership links to a municipality or country. The shared five
+operations do not expose districts or accept `role=district`. Availability
+depends on the release. The embedded sample has no districts.
+
+For a municipality with both settlements and districts, use
+`scope=subtree&role=district` for the municipality and its districts or
+`scope=descendants&role=district` for just the districts. Identify the root
+by `root_id`, as it may appear anywhere in ID order.
+
 ## Pagination and failures
 
-`limit` defaults to 20 and accepts 1–100. A continuation uses `next_cursor`
+For countries, search and descendants, `limit` defaults to 20 and accepts
+1–100. A continuation uses `next_cursor`
 as `cursor` on the same path with all other query parameters unchanged,
 including `version`, `lang` and `limit`. Omitted parameters stay omitted.
 Cursors cannot be transferred between HTTP versions, operations or queries.
@@ -143,8 +189,8 @@ text; such responses do not follow the application error schema.
 
 ## Migrating from v1 to v2
 
-V1 remains supported with the same five operations and behavior. Its application
-errors retain `{"error":"invalid_request"}` and its final `next_cursor` remains
+V1 remains supported with the five shared operations and behavior. Export is
+available only in v2. V1 application errors retain `{"error":"invalid_request"}` and its final `next_cursor` remains
 an empty string. V2 changes those errors to problem details and the final cursor
 to `null`; catalogue IDs, data, filters, status codes and error codes stay the same.
 
