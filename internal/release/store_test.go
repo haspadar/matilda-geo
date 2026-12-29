@@ -1,0 +1,136 @@
+package release_test
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/haspadar/matilda-geo/internal/catalogue"
+	"github.com/haspadar/matilda-geo/internal/release"
+)
+
+func writeInput(t testing.TB, dir string, data []byte) string {
+	t.Helper()
+	path := filepath.Join(dir, "input.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func publish(t testing.TB, dir string, data []byte) string {
+	t.Helper()
+	version, err := release.Publish(dir, writeInput(t, dir, data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return version
+}
+
+func activate(t testing.TB, dir, version string) {
+	t.Helper()
+	if err := release.Activate(dir, version); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkActive(t *testing.T, dir, version, label string) {
+	t.Helper()
+	c, err := release.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := c.Read(catalogue.Query{Operation: "place", ID: "s"})
+	card, ok := result.Detail.(catalogue.Card)
+	if err != nil || c.Version() != version || !ok || card.ID != "s" || card.Display.Text != label {
+		t.Fatalf("release %q: %+v, %v", c.Version(), result, err)
+	}
+}
+
+func TestReleaseHistory(t *testing.T) {
+	dir := t.TempDir()
+	original := fixture(t)
+	first := publish(t, dir, original)
+	if _, err := release.Load(dir); err == nil {
+		t.Fatal("publication selected a release")
+	}
+	activate(t, dir, first)
+	if publish(t, dir, original) != first {
+		t.Fatal("identical inputs changed identity")
+	}
+	correction := []byte(`"Corrections":[{"Index":1,"Recorded":"2026-01-02","Replacement":{
+ "Subject":"s","Evidence":{"Source":"register","Revision":"2","Record":"02",
+ "Observed":"2026-01-02","Basis":"direct","Support":"snapshot"},
+ "Names":[{"Text":"North","Role":"label"}]}}],"Date":"2026-01-02"`)
+	updated := bytes.Replace(original, []byte(`"Date": "2026-01-01"`), correction, 1)
+	second := publish(t, dir, updated)
+	checkActive(t, dir, first, "South")
+	activate(t, dir, second)
+	checkActive(t, dir, second, "North")
+	activate(t, dir, first)
+	checkActive(t, dir, first, "South")
+}
+
+func TestRejectInvalidInput(t *testing.T) {
+	dir := t.TempDir()
+	first := publish(t, dir, fixture(t))
+	activate(t, dir, first)
+	for _, input := range []string{
+		"{}", "{", string(fixture(t)) + "{}",
+		strings.Replace(string(fixture(t)), `"Date":`, `"Other":true,"Date":`, 1),
+		strings.Replace(string(fixture(t)), `"Date":`, `"Date":"2025-01-01","Date":`, 1),
+	} {
+		if _, err := release.Publish(dir, writeInput(t, dir, []byte(input))); err == nil {
+			t.Fatal("invalid input published")
+		}
+	}
+	for _, id := range []string{"../active", "", "r1-" + strings.Repeat("a", 64)} {
+		if err := release.Activate(dir, id); err == nil {
+			t.Fatal("invalid selection accepted")
+		}
+	}
+	checkActive(t, dir, first, "South")
+}
+
+func TestCorruptRelease(t *testing.T) {
+	dir := t.TempDir()
+	original := fixture(t)
+	first := publish(t, dir, original)
+	activate(t, dir, first)
+	other := bytes.Replace(original, []byte("South"), []byte("North"), 1)
+	second := publish(t, dir, other)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	path := second + ".json.gz"
+	good, err := root.ReadFile(first + ".json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{good, good[:len(good)-1], []byte("broken")} {
+		if err = root.WriteFile(path, bad, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = release.Activate(dir, second); err == nil {
+			t.Fatal("selected corrupt release")
+		}
+		if _, err = release.Publish(dir, writeInput(t, dir, other)); err == nil {
+			t.Fatal("overwrote corrupt file")
+		}
+		checkActive(t, dir, first, "South")
+	}
+	if err = os.WriteFile(filepath.Join(dir, "active"), []byte(second), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = release.Load(dir); err == nil {
+		t.Fatal("startup silently fell back")
+	}
+}
