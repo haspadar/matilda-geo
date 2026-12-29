@@ -55,7 +55,9 @@ before projecting them. The text digests differ from the archive digests
 listed in [the input credits](GERMANY.md#input-versions-and-credits).
 It filters GV100AD municipality records and German GeoNames ADM4 records,
 preserving codes as text. It writes `earlier.csv`,
-`later.csv` and a selected `sample.csv` in the input directory.
+`later.csv` and a selected `sample.csv` in the input directory. It also writes
+`populated.csv` with German populated-place IDs, feature codes, names and
+coordinates for the [isolated nationwide release pilot](GERMANY.md#isolated-nationwide-release-pilot).
 
 From the repository root, compare the two pairs separately, replacing
 `/path/to/inputs` with that directory:
