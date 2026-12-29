@@ -24,7 +24,7 @@ type Place struct {
 // Correction replaces one entire observation at its original zero-based
 // index from Recorded onward. Each index can be corrected once per input.
 type Correction struct {
-	Index       int
+	Index       *int // Required, including for the first observation.
 	Recorded    string
 	Replacement geography.Observation
 }

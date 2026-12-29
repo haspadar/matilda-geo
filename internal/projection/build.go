@@ -125,11 +125,15 @@ func (in Input) corrected(records map[string]*catalogue.Record) ([]geography.Obs
 	}
 	seen := map[int]bool{}
 	for i, c := range in.Corrections {
-		if c.Index < 0 || c.Index >= len(out) || seen[c.Index] {
-			return nil, fmt.Errorf("correction %d: invalid or repeated index %d", i, c.Index)
+		if c.Index == nil {
+			return nil, fmt.Errorf("correction %d: missing index", i)
 		}
-		seen[c.Index] = true
-		original := in.Observations[c.Index]
+		index := *c.Index
+		if index < 0 || index >= len(out) || seen[index] {
+			return nil, fmt.Errorf("correction %d: invalid or repeated index %d", i, index)
+		}
+		seen[index] = true
+		original := in.Observations[index]
 		if original.Subject != c.Replacement.Subject {
 			return nil, fmt.Errorf("correction %d changes subject", i)
 		}
@@ -140,7 +144,7 @@ func (in Input) corrected(records map[string]*catalogue.Record) ([]geography.Obs
 			return nil, fmt.Errorf("correction %d: %w", i, err)
 		}
 		if c.Recorded <= in.Date {
-			out[c.Index] = c.Replacement
+			out[index] = c.Replacement
 		}
 	}
 	return out, nil

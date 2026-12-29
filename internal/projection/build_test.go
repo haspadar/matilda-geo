@@ -1,6 +1,7 @@
 package projection_test
 
 import (
+	"encoding/json/v2"
 	"slices"
 	"testing"
 
@@ -50,7 +51,7 @@ func TestCorrectionCutoff(t *testing.T) {
 	replacement := observation("b", "Bay")
 	replacement.Names[0].Language = "en"
 	replacement.Evidence.Source = "audit"
-	in.Corrections = []projection.Correction{{Index: 1, Recorded: tomorrow, Replacement: replacement}}
+	in.Corrections = []projection.Correction{{Index: new(1), Recorded: tomorrow, Replacement: replacement}}
 	q := catalogue.Query{Operation: "place", ID: "b"}
 	for _, tc := range []struct{ cutoff, text, lang, source string }{
 		{tomorrow, "Bay", "en", "audit"},
@@ -124,18 +125,18 @@ func TestInvalidRelease(t *testing.T) {
 }
 
 func TestInvalidCorrection(t *testing.T) {
-	change := projection.Correction{Index: 1, Recorded: "2024-03-01", Replacement: observation("b", "Bay")}
+	change := projection.Correction{Index: new(1), Recorded: "2024-03-01", Replacement: observation("b", "Bay")}
 	badLevel := observation("b", "Port")
 	badLevel.Relationships = []geography.Relationship{{Kind: "membership", Target: "a", System: "civil", Level: "region"}}
 	badSource := observation("b", "Dock")
 	badSource.Evidence.Source = ""
 	for name, corrections := range map[string][]projection.Correction{
 		"repeated":        {change, change},
-		"out of range":    {{Index: 2, Recorded: day, Replacement: change.Replacement}},
-		"changed subject": {{Index: 0, Recorded: day, Replacement: change.Replacement}},
-		"too early":       {{Index: 1, Recorded: "2024-02-28", Replacement: change.Replacement}},
-		"future level":    {{Index: 1, Recorded: change.Recorded, Replacement: badLevel}},
-		"future source":   {{Index: 1, Recorded: change.Recorded, Replacement: badSource}},
+		"out of range":    {{Index: new(2), Recorded: day, Replacement: change.Replacement}},
+		"changed subject": {{Index: new(0), Recorded: day, Replacement: change.Replacement}},
+		"too early":       {{Index: new(1), Recorded: "2024-02-28", Replacement: change.Replacement}},
+		"future level":    {{Index: new(1), Recorded: change.Recorded, Replacement: badLevel}},
+		"future source":   {{Index: new(1), Recorded: change.Recorded, Replacement: badSource}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := sample()
@@ -163,5 +164,32 @@ func TestRetirementKeepsReferences(t *testing.T) {
 	if !ok || card.Status != "retired" || card.CountryID != "a" || !slices.Equal(card.History, []string{"Merged"}) ||
 		!slices.Equal(card.Successors, []string{"c"}) || len(card.Parents) != 0 {
 		t.Fatalf("unexpected retirement: %+v", card)
+	}
+}
+
+func TestCorrectionRequiresExplicitIndex(t *testing.T) {
+	for name, raw := range map[string]string{
+		"omitted": `{}`,
+		"null":    `{"Index":null}`,
+		"zero":    `{"Index":0}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var correction projection.Correction
+			if err := json.Unmarshal([]byte(raw), &correction); err != nil {
+				t.Fatal(err)
+			}
+			correction.Recorded = day
+			correction.Replacement = observation("a", "Atlas")
+			in := sample()
+			in.Corrections = []projection.Correction{correction}
+			if name != "zero" {
+				reject(t, in)
+				return
+			}
+			result := read(t, in, catalogue.Query{Operation: "countries"})
+			if len(result.Items) != 1 || result.Items[0].Display.Text != "Atlas" {
+				t.Fatalf("first observation was not corrected: %+v", result)
+			}
+		})
 	}
 }
