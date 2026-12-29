@@ -31,6 +31,8 @@ jobs:
             .tools/*/golangci-lint
             .tools/*/govulncheck
             .tools/*/actionlint
+            .tools/*/vacuum
+            .tools/*/oasdiff
           key: go-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'go.mod', 'Taskfile.code.yml') }}
       - run: task tools
         env:

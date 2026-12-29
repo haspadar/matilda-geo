@@ -6,6 +6,8 @@ vars:
   VULN: v1.11.0
   LINT: v2.16.0
   ACTIONLINT: v1.7.12
+  VACUUM: v0.44.0
+  OASDIFF: v1.46.0
   TOOLS: '{{.ROOT_DIR}}/.tools'
 tasks:
   tools:
@@ -19,11 +21,19 @@ tasks:
       - test -x "{{.TOOLS}}/golangci-{{.LINT}}/golangci-lint"
       - test -x "{{.TOOLS}}/govulncheck-{{.VULN}}/govulncheck"
       - test -x "{{.TOOLS}}/actionlint-{{.ACTIONLINT}}/actionlint"
+      - test -x "{{.TOOLS}}/vacuum-{{.VACUUM}}/vacuum"
+      - test -x "{{.TOOLS}}/oasdiff-{{.OASDIFF}}/oasdiff"
     cmds:
       - mkdir -p '{{.TOOLS}}/golangci-{{.LINT}}' '{{.TOOLS}}/govulncheck-{{.VULN}}' '{{.TOOLS}}/actionlint-{{.ACTIONLINT}}'
       - GOBIN='{{.TOOLS}}/golangci-{{.LINT}}' go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.LINT}}
       - GOBIN='{{.TOOLS}}/govulncheck-{{.VULN}}' go install golang.org/x/vuln/cmd/govulncheck@{{.VULN}}
       - GOBIN='{{.TOOLS}}/actionlint-{{.ACTIONLINT}}' go install github.com/rhysd/actionlint/cmd/actionlint@{{.ACTIONLINT}}
+      - GOBIN='{{.TOOLS}}/vacuum-{{.VACUUM}}' go install github.com/daveshanley/vacuum@{{.VACUUM}}
+      - GOBIN='{{.TOOLS}}/oasdiff-{{.OASDIFF}}' go install github.com/oasdiff/oasdiff@{{.OASDIFF}}
+  contract:
+    cmds:
+      - sh scripts/openapi-check.sh '{{.TOOLS}}/vacuum-{{.VACUUM}}/vacuum' '{{.TOOLS}}/oasdiff-{{.OASDIFF}}/oasdiff'
+      - sh scripts/openapi-check-test.sh '{{.TOOLS}}/vacuum-{{.VACUUM}}/vacuum' '{{.TOOLS}}/oasdiff-{{.OASDIFF}}/oasdiff'
   lint:
     cmds:
       - sh scripts/go-check.sh lint '{{.TOOLS}}/golangci-{{.LINT}}/golangci-lint'
