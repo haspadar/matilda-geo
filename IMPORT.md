@@ -6,7 +6,9 @@ and writes a JSON report to standard output. It does not write to a database
 or expose an API.
 
 For the separate bundled Wikidata–GeoNames settlement comparison, run
-`go run ./cmd/de-settlements` with no arguments. Its inputs, preparation
+`go run ./cmd/de-settlements` for the original six places or
+`go run ./cmd/de-settlements -expanded` for the 25-place comparison.
+Its inputs, preparation
 and JSON report are described in [the settlement check](SETTLEMENTS.md#repeating-the-check).
 The `de-import` command below instead requires source counts and a CSV input.
 

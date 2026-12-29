@@ -25,10 +25,14 @@ matches, unmatched codes, ambiguity and input collisions. It does not persist
 data, establish place identity or resolve settlement membership conflicts.
 
 The separate [settlement trial](SETTLEMENTS.md#repeating-the-check) now
-compares bundled GeoNames records with the six dated Wikidata items. It
-separates direct settlement links, administrative links, deprecated links
-and name-and-distance candidates. Regional directory evidence remains dated
-independently, and candidate code differences remain conditional.
+preserves the six-item baseline and offers an expanded mode with all 16 German
+capital seats and nine populated places in the selected Weimarer Land
+municipalities at both cutoffs. It separates direct settlement links,
+administrative links, deprecated links and name-and-distance candidates.
+Regional directory evidence remains dated independently, candidate code
+differences remain conditional, and capital code checks use explicit
+code-only register evidence. This selected sample does not establish
+nationwide match rates.
 
 The [name trial](NAMES.md) now selects a display label by language and reports
 German fallback when a translation is missing. It preserves labels and aliases
@@ -37,7 +41,5 @@ changing settlement matches.
 
 ## Next steps
 
-1. Extend the small settlement trial to broader evidence-backed place matching
-   and relationship claims under the [import requirements](openspec/specs/record-import/spec.md)
-2. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
-3. Test updates and migration with applications that already store place identifiers
+1. Design the API and search behavior, then update the [integration guide](INTEGRATION.md)
+2. Test updates and migration with applications that already store place identifiers

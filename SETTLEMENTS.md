@@ -89,9 +89,9 @@ repository root.
 go run ./cmd/de-settlements
 ```
 
-The command takes no arguments. It compares the bundled
-[source projection](cmd/de-settlements/sample.json) without downloading data
-or writing to a database. This settlement trial is separate from the
+Without arguments, the command compares the original six-item
+[source projection](cmd/de-settlements/sample.json). Both modes run offline
+and write JSON to standard output without writing to a database. This settlement trial is separate from the
 [municipal code comparison](IMPORT.md), which reads CSV from standard input.
 
 | Cutoff | Direct settlement links | Candidates | Conditional code differences |
@@ -103,6 +103,43 @@ The three differences concern Linda, Kiliansroda and Mechelroda. GeoNames
 retained their former codes while the January 2026 directory lists all
 three under Mellingen. The directory identifies places by name. Matching
 those places to GeoNames remains conditional.
+
+### Expanded comparison
+
+```sh
+go run ./cmd/de-settlements -expanded
+```
+
+This mode combines the original projection with
+[19 additional items per cutoff](cmd/de-settlements/expanded.json).
+The 25 places on each date include all 16 state capitals and the nine
+populated places under GeoNames municipal codes `16071025`, `16071042`,
+`16071038`, `16071055` and `16071056`. Selection uses country `DE`, feature
+class `P`, and feature codes `PPLA`/`PPLC` for the capitals. The regional
+selection retains every `P` record under the five codes, not just municipal
+seats. These rules select the same places at both cutoffs.
+
+| Cutoff | Direct settlement links | Candidates | Unmatched items | Conditional code differences |
+| --- | ---: | ---: | ---: | ---: |
+| 23 March 2025 | 9 | 15 | 1 | 0 |
+| 3 December 2026 | 11 | 14 | 0 | 4 |
+
+The later conditional differences concern Linda, Kiliansroda, Mechelroda
+and Kleinschwabhausen. The January 2026 directory places Kleinschwabhausen
+in Großschwabhausen. [The local administration][klein] dates the transfer
+to 1 January 2026. GeoNames retains its former code `16071042`.
+The candidate link remains conditional despite that membership evidence.
+
+At the first cutoff, [Mainz](https://www.wikidata.org/wiki/Special:PermanentLink/2325065189)
+links only to an administrative unit. The nearest namesake is 1,741 m away,
+outside the candidate radius. At the second
+cutoff a [direct settlement link](https://www.wikidata.org/wiki/Special:PermanentLink/2577498406)
+qualifies despite a distance of 2,010 m.
+
+For [Kiel](https://www.wikidata.org/wiki/Special:PermanentLink/2577498709),
+link 2891122 is deprecated. The same record qualifies independently as a
+candidate at both cutoffs because its name matches and it is 370 m away.
+This selection cannot establish nationwide match rates or source accuracy.
 
 ### Prepare the projection again
 
@@ -144,6 +181,41 @@ Repeat these steps for each cutoff.
    cited above document the effective date. Leave them empty for directory
    observations alone. Munich has no directory entry in this projection
 
+For expanded mode, retain the original six projections and prepare the
+19 additional items at each cutoff as follows.
+
+1. Apply the selection above to each GeoNames input. Identify Wikidata QIDs
+   through the corresponding German Wikipedia articles, including
+   *Hohlstedt (Großschwabhausen)* and *Kötschau (Großschwabhausen)* to avoid
+   namesakes. Fetch the last revision by each UTC cutoff with the same API
+   parameters used for the base sample
+2. Keep distinct German and English labels as `names`, all P1566 statements
+   with their ranks, and P625 coordinates. Where several coordinate statements
+   exist, use the preferred one. For P131, exclude statements whose end date
+   precedes the cutoff. Use the preferred remaining statement, or the sole
+   remaining statement when none is preferred
+3. Retain every German class `P` record whose primary name exactly matches
+   a projected name, including distant namesakes, and every P1566 target,
+   including administrative and deprecated records. Project the same columns
+   as for the base sample
+4. For all 16 capitals, resolve the named municipality against GV100AD dated
+   31 December 2024 or 30 November 2026 respectively. Preserve register names,
+   including `Schwerin, Landeshauptstadt`, and the release date, source URL,
+   digest in `revision`, and municipal code. Set
+   `scope` to `municipality_code_only`. This checks the municipal code only,
+   including for Munich. Leave the transfer date and evidence empty
+5. For Großschwabhausen, Hohlstedt, Kötschau and Kleinschwabhausen, transcribe
+   named membership from page 7 of the same two district directories. Resolve
+   municipality codes against the corresponding GV100AD release. Only
+   Kleinschwabhausen's documented transfer supplies a new `effective` date
+   and transition `evidence`. Leave those fields empty for the other three
+6. Preserve each QID and revision in `items`, and dated sources in `directory`.
+   Open a revision at
+   `https://www.wikidata.org/wiki/Special:PermanentLink/<revision>` to inspect
+   its pinned content. The supplemental snapshot's date and GeoNames digest
+   must match its base snapshot. Missing or conflicting pairs fail without a
+   successful report
+
 Preparation is manual. The command does not query Wikidata, parse the
 directories or authenticate the original files. Preserve the source dates
 instead of assigning a directory observation to a GeoNames cutoff.
@@ -171,7 +243,10 @@ The one-kilometre limit is experimental.
 
 The `directory` observation has its own date and source. Only a documented
 transition supplies `effective` and `evidence`. Köttendorf's start date is
-unknown. For Munich, `directory` is null. A difference across observation
+unknown. For Munich, `directory` is null in the base sample. In expanded
+mode, capital observations have `scope: municipality_code_only` and a register
+`revision`. They compare codes without establishing settlement membership.
+A difference across observation
 dates does not prove a simultaneous dispute. P131 alone cannot establish
 municipal membership.
 
@@ -188,7 +263,8 @@ Parquet by do-me. The input hashes and credits for Statistisches Bundesamt
 (Destatis), on behalf of the German federal and state statistical offices,
 are maintained in [the German comparison](GERMANY.md#input-versions-and-credits).
 Wikidata structured data is available under CC0. The revision table above
-identifies each extract. The regional observations are manually transcribed
+and the revision IDs in both projections identify the extracts.
+The regional observations are manually transcribed
 from the Weimarer Land district directories, page 7, with transition evidence
 from the Thuringian statistical office and the Mellingen local administration
 linked above. These regional sources establish named membership, not GeoNames
@@ -219,3 +295,5 @@ redistributing combined data.
 [me]: https://www.wikidata.org/wiki/Special:Diff/2450322715
 [le]: https://www.wikidata.org/wiki/Special:Diff/2450278784
 [mue]: https://www.wikidata.org/wiki/Special:Diff/2557692157
+
+[klein]: https://www.vgem-mellingen.de/verzeichnis/visitenkarte.php?mandat=270228
