@@ -205,3 +205,14 @@ separately. PPLX and ADM5 alone cannot establish administrative districts.
 Keep the reviewed Berlin selection. Check the release size and actual API
 reads before comparing the same private snapshot. Public distribution,
 automatic matching and consumer cutover remain separate decisions.
+
+## Import and verification boundaries
+
+The country adapter owns pinned projections, reviewed evidence and the
+construction of dated inputs. The shared import command accepts a snapshot
+directory and a new output file as an alternative to the existing sample
+and reviewed configuration. Tests exercise those builders and check the
+result through the release store and HTTP. They never supply production
+code or a prebuilt national manifest. Source comparisons remain available
+through a single offline comparison command. Keep active operating procedures
+in the guides and historical findings with their OpenSpec evidence.

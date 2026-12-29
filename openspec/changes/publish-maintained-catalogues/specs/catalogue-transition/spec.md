@@ -219,3 +219,21 @@ and history without inferring administrative links from proximity or codes.
 - **THEN** both API versions distinguish settlements from municipalities
 - **AND** no unreviewed district is added to the Berlin export
 - **AND** private candidate decisions refer to this release and leave ambiguous targets unassigned
+
+### Requirement: Reproduce a nationwide candidate through the shared importer
+
+The shared import command SHALL build the pinned nationwide release from
+the three source projections without test code, network access or a prior
+manifest. It SHALL preserve the bundled sample and custom configuration
+modes. Source comparisons SHALL remain independently reproducible.
+
+#### Scenario: An operator provides the qualified snapshot
+
+- **WHEN** the operator selects DE with a snapshot directory and a new output file
+- **THEN** the resulting bytes match the independently verified national release
+- **AND** the importer neither publishes nor activates the candidate
+
+#### Scenario: An input is invalid
+
+- **WHEN** a projection is missing or altered, modes conflict or the output already exists
+- **THEN** the command fails without replacing a file or falling back to the sample

@@ -22,3 +22,9 @@ The transition preserves both published HTTP versions. Germany is the first
 pilot, using two dated pairs of GV100AD and GeoNames ADM4 observations and
 Destatis change records. The [pilot design](design.md#german-pilot) records
 the inventory-based selection, evidence and acceptance gates.
+
+## Import ownership
+
+Retire the separate research workspace. The shared importer must reproduce
+the qualified nationwide candidate without a test runner. Preserve the
+independent source comparisons, attribution and release verification.
