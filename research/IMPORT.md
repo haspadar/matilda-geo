@@ -178,9 +178,18 @@ return `410 version_unavailable`, with each HTTP version's error format.
 A fresh unpinned search returns only the settlement from the later release.
 See [pagination recovery](../INTEGRATION.md#pagination-and-failures) for client handling.
 
+The same test saves both release manifests and the later `active` selector,
+then rolls back the original temporary store. It restores the saved files
+into a separate empty temporary store without reimporting, verifies the later
+version and rolls back that restored store to the earlier version. At each
+recovery step it verifies the selected artifact, loads it and checks both HTTP
+versions for the expected version, reference date, IDs, labels, retirement
+and dated membership. V2 also checks the Berlin district selection. See
+[store recovery](../DEPLOYMENT.md#operate-a-local-catalogue-store) for the operator procedure.
+
 This trial qualifies two isolated sample projections and their in-process
-transition. It does not send `SIGHUP` to a running server or exercise rollback,
-consumer adoption or complete geographic coverage.
+transition and recovery. It does not start the server binary or send `SIGHUP`,
+qualify consumer adoption or establish complete geographic coverage.
 Resolve [reuse and attribution](SOURCES.md#reuse-in-api-responses-and-exports)
 before serving these combined inputs beyond the isolated trial.
 

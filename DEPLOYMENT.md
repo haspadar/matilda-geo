@@ -354,9 +354,28 @@ release return `410 version_unavailable`. Clients follow
 [the migration procedure](INTEGRATION.md#migrating-saved-references).
 
 The store has no automatic retention or source refresh. Keep required release
-IDs and back up the complete store before cleanup. Restore its manifests and
-selector together, then reload or restart and check. Container image rollback
-does not restore this separately managed store.
+IDs and back up the complete store before cleanup. Pause publication, activation
+and cleanup while copying so the manifests and `active` selector form a consistent
+copy. Record the expected selected ID and the retained rollback ID separately
+from that copy. Container image rollback does not restore this separately
+managed store.
+
+Rehearse recovery into an empty isolated directory with the filesystem and
+access requirements above. Keep the original store and backup unchanged.
+Restore the manifests and selector together without reimporting. Compare the
+restored `active` value with the recorded selected ID. Start a separate server
+with `MATILDA_GEO_STORE` pointing to the restored directory and an unused
+loopback `MATILDA_GEO_PORT`, then run `-check` with that server's store, token
+and port. Verify the HTTP response version against the recorded ID and check
+the required place IDs, names and dated relationships.
+
+A successful `-check` can still leave you without a usable rollback release.
+It checks only the selected artifact and the running service.
+In the restored copy, activate the recorded rollback ID, reload and run `-check`
+as above. Compare its HTTP version and required reads with the earlier release's
+expected results. The
+[pilot test](research/IMPORT.md#compare-two-isolated-http-releases) checks the
+restored data through both HTTP versions in process.
 
 Before rolling back the binary, use the current binary to activate a
 compatible release. Versions predating streaming require at most 16 MiB
