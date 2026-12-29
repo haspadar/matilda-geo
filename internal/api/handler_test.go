@@ -206,7 +206,11 @@ func TestContinuation(t *testing.T) {
 	if first.Complete || !first.Incomplete || first.Cursor == "" || len(first.Items) != 1 || first.Items[0].ID != "a" {
 		t.Fatalf("first: %+v", first)
 	}
-	for _, path := range []string{"search?q=k&limit=1", "search?q=m&limit=2", "search?q=m&limit=1&lang=en", "countries?limit=1"} {
+	for _, path := range []string{
+		"search?q=k&limit=1", "search?q=m&limit=2", "search?q=m&limit=1&lang=en", "countries?limit=1",
+		"search?q=m&limit=1&country=p001", "search?q=m&limit=1&ancestor=p002",
+		"search?q=m&limit=1&role=settlement", "search?q=m&limit=1&date=2026-01-01",
+	} {
 		checkError(t, request(t, h, "GET", "/v1/"+path+"&cursor="+first.Cursor, bearer), 400, "invalid_cursor")
 	}
 	const next = "/v1/search?limit=1&q=m&cursor="
@@ -215,9 +219,14 @@ func TestContinuation(t *testing.T) {
 	if len(r.queries) != 1 {
 		t.Fatal("cursor rejected after reading catalogue")
 	}
-	last := getPage(t, h, next+first.Cursor)
-	if !last.Complete || !last.Incomplete || last.Cursor != "" || len(last.Items) != 1 || last.Items[0].ID != "b" {
-		t.Fatalf("final: %+v", last)
+	r.err = errors.New("catalogue temporarily unavailable")
+	checkError(t, request(t, h, "GET", next+first.Cursor, bearer), 503, "temporary_failure")
+	r.err = nil
+	for range 2 {
+		last := getPage(t, h, next+first.Cursor)
+		if !last.Complete || !last.Incomplete || last.Cursor != "" || len(last.Items) != 1 || last.Items[0].ID != "b" {
+			t.Fatalf("final after retry: %+v", last)
+		}
 	}
 }
 
@@ -237,5 +246,9 @@ func TestMaximumQueryCanContinue(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		checkError(t, request(t, h, "GET", next, bearer), 410, "expired_cursor")
+		restarted := getPage(t, h, path)
+		if restarted.Complete || len(restarted.Items) != 20 || restarted.Cursor == "" {
+			t.Fatalf("restart after expiration: %+v", restarted)
+		}
 	})
 }
