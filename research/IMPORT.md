@@ -6,11 +6,11 @@ and writes a JSON report to standard output. It does not write to a database
 or expose an API.
 
 For the separate bundled Wikidata–GeoNames settlement comparison, run
-`go run ./cmd/de-settlements` for the original six places or
-`go run ./cmd/de-settlements -expanded` for the 25-place comparison.
+`go run ./research/settlements` for the original six places or
+`go run ./research/settlements -expanded` for the 25-place comparison.
 Its inputs, preparation
 and JSON report are described in [the settlement check](SETTLEMENTS.md#repeating-the-check).
-The `de-import` command below instead requires source counts and a CSV input.
+The municipal comparison below instead requires source counts and a CSV input.
 
 A shared code is a candidate match, not confirmed geographic identity.
 Missing codes do not establish dissolution. This trial does not match
@@ -21,14 +21,14 @@ settlements or decide municipal membership conflicts. The broader
 ## Run the sample
 
 Set up Go as described in [Contributing](../CONTRIBUTING.md), then run from the
-repository root:
+repository root
 
 ```sh
-go run ./cmd/de-import -register 3 -geonames 4 < cmd/de-import/testdata/sample.csv
+go run ./research/municipalities -register 3 -geonames 4 < research/municipalities/testdata/sample.csv
 ```
 
 The sample contains selected real municipal observations with
-[source credits](../cmd/de-import/testdata/CREDITS.md). Both flags are required
+[source credits](municipalities/testdata/CREDITS.md). Both flags are required
 positive counts of distinct observations expected from each source.
 Use independent counts so the command can detect a file cut short at a row
 boundary. The sample yields two shared codes, one register-only code and
@@ -42,12 +42,12 @@ directory, place the unmodified UTF-8 text members from the archives as
 `2024.txt` and `2026.txt`, and the Parquet files as `23_03_2025.parquet` and
 `03_12_2026.parquet`.
 
-Run the [projection script](../cmd/de-import/project.sql) from that directory
+Run the [projection script](municipalities/project.sql) from that directory
 with DuckDB (checked with version 2.0.1). Replace the example path with your
 checkout path:
 
 ```sh
-duckdb -bail < /path/to/cmd/de-import/project.sql
+duckdb -bail < /path/to/research/municipalities/project.sql
 ```
 
 The script checks SHA-256 digests of the original text and Parquet files
@@ -61,8 +61,8 @@ From the repository root, compare the two pairs separately, replacing
 `/path/to/inputs` with that directory:
 
 ```sh
-go run ./cmd/de-import -register 10752 -geonames 10784 < /path/to/inputs/earlier.csv
-go run ./cmd/de-import -register 10743 -geonames 10751 < /path/to/inputs/later.csv
+go run ./research/municipalities -register 10752 -geonames 10784 < /path/to/inputs/earlier.csv
+go run ./research/municipalities -register 10743 -geonames 10751 < /path/to/inputs/later.csv
 ```
 
 The Go command trusts the prepared projection. It validates its format and

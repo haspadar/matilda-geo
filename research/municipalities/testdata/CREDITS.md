@@ -9,6 +9,6 @@ snapshot. [The projection](../project.sql) filters and reformats the data.
 - [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
   converted to Parquet by do-me
 
-See [input versions and credits](../../../research/GERMANY.md#input-versions-and-credits)
+See [input versions and credits](../../GERMANY.md#input-versions-and-credits)
 for the source files and notices. Preserve the relevant credits when
 sharing derived reports.

@@ -163,19 +163,51 @@ credential and release history separately from application images; rollback
 restores the application image, not lost host state. Restarting invalidates
 pagination cursors as described in [Integration](INTEGRATION.md#pagination-and-failures).
 
-## Prepare a German catalogue candidate
+## Import a catalogue candidate
 
-With [Go](mise.toml) installed, run this POSIX shell example from the repository
-root. It combines the credited [municipal sample](cmd/de-import/testdata/CREDITS.md)
-with [fictional review decisions and country reference](cmd/de-release/testdata/review.json).
-The candidate is a reconciliation example, not a maintained catalogue for serving.
+The offline example requires [Go and Task](CONTRIBUTING.md). Run it from the repository root.
 
 ```sh
-candidate_dir=$(mktemp -d)
-go run ./cmd/de-release -register 3 -geonames 4 \
-  -review cmd/de-release/testdata/review.json \
-  -out "$candidate_dir/candidate.json" < cmd/de-import/testdata/sample.csv
+task catalogue:import COUNTRY=DE
 ```
+
+Only Germany (`DE`) is supported. Without `CONFIG` and `OUT`, the task runs
+the bundled offline sample. Each run creates a unique directory under `.reports/`
+containing `candidate.json` and prints the file path to standard error. The sample
+combines credited [municipal observations](research/municipalities/testdata/CREDITS.md)
+with [fictional review decisions and country reference](cmd/catalogue-import/testdata/review.json).
+It demonstrates reconciliation without fetching live data or preparing a
+maintained catalogue for serving.
+
+For prepared files, supply both a configuration and an unused output path.
+
+```sh
+task catalogue:import COUNTRY=DE CONFIG=/path/to/config.json OUT=/path/to/new.json
+```
+
+The same import runs directly with Go.
+
+```sh
+go run ./cmd/catalogue-import -country DE -config /path/to/config.json -out /path/to/new.json
+```
+
+The configuration file lists the snapshot files and expected counts for each source.
+
+```json
+{
+  "country": "DE",
+  "input": "observations.csv",
+  "review": "review.json",
+  "counts": {"gv100ad": 3, "geonames": 4}
+}
+```
+
+`input` is the prepared CSV and `review` is the decision file described below.
+Relative input and review paths resolve from the configuration file's directory.
+Relative output paths resolve from the working directory. Unknown configuration
+fields are rejected. The selected country must match the configuration and
+review. Invalid custom input does not fall back to the sample. The bundled configuration is
+[`cmd/catalogue-import/testdata/DE.json`](cmd/catalogue-import/testdata/DE.json).
 
 Stdout is a JSON report with `confirmed`, `candidate`, `ambiguous`, `missing`,
 `collisions` and `ambiguous_codes` for codes with multiple records on one
@@ -185,14 +217,14 @@ Only confirmed observations enter the candidate. Counts describe observations,
 not distinct municipalities or geographic coverage.
 
 For another snapshot, follow the [CSV import procedure](research/IMPORT.md).
-Supply independently obtained counts of distinct source locators through
-`-register` and `-geonames`. Count mismatches, malformed input, mixed
+Supply independently obtained counts of distinct source locators in
+`counts.gv100ad` and `counts.geonames`. Count mismatches, malformed input, mixed
 revisions, conflicting locators and invalid decisions fail the build.
 Verify the CSV against a trusted checksum before use. Counts cannot detect
 every change, such as a shortened but valid name on an unreviewed row.
 The revision fields identify the source snapshots, not the CSV bytes.
 
-The output directory must exist and the path must be unused. Existing files are never replaced.
+For custom input, the output directory must exist. Existing files are never replaced.
 Check the exit status even when a report is printed, as validation or writing
 can still fail.
 
@@ -211,7 +243,7 @@ The candidate contains Germany and confirmed municipalities with names and
 AGS identifiers. Municipal name language remains unknown. It adds no
 settlements, districts, coordinates, administrative memberships or retirement
 history. Country context does not establish membership. Preserve the
-[source credits](cmd/de-import/testdata/CREDITS.md) with derived material.
+[source credits](research/municipalities/testdata/CREDITS.md) with derived material.
 
 The command leaves the active store untouched. Identical CSV and review
 inputs produce identical candidate bytes at another unused output path.
