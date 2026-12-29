@@ -19,14 +19,20 @@ export MATILDA_GEO_TOKEN="$(openssl rand -hex 32)"
 .reports/matilda-geo &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-curl --retry 5 --retry-connrefused --retry-delay 1 \
-  --fail-with-body --silent --show-error \
+```
+
+Wait for `Listening on http://127.0.0.1:8080` before sending the token.
+If the port is busy, choose a free port and update the URLs below.
+
+```sh
+curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
   'http://127.0.0.1:8080/v1/countries'
 ```
 
 The response contains `version: "de-demo-1"`, `reference_date: "2026-12-03"`
-and Germany (`id: "p001"`, `iso: "DE"`) in `items`. Retries allow startup time. Keep the process running for the examples below, then stop it
+and Germany (`id: "p001"`, `iso: "DE"`) in `items`.
+Keep the process running for the examples below, then stop it
 with `kill "$pid"` and clear the trap with `trap - EXIT`.
 
 Use `-port 8081` to choose another port. The service binds only to IPv4
@@ -37,7 +43,8 @@ Keep the generated token private.
 
 ## Read operations
 
-All paths accept GET at `http://127.0.0.1:8080`, with optional `version=de-demo-1` and `lang`, a case-insensitive two-letter ASCII
+All paths accept GET at `http://127.0.0.1:8080`, with optional `version=de-demo-1`
+and `lang`, a case-insensitive two-letter ASCII
 language code. Omitting `version` selects the available version. No other
 version is retained.
 
