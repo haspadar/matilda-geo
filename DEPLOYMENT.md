@@ -186,9 +186,13 @@ not distinct municipalities or geographic coverage.
 
 For another snapshot, follow the [CSV import procedure](research/IMPORT.md).
 Supply independently obtained counts of distinct source locators through
-`-register` and `-geonames`. Truncated or malformed input, mixed revisions,
-conflicting locators and invalid decisions fail the build. The output parent
-must exist and the path must be unused. Existing files are never replaced.
+`-register` and `-geonames`. Count mismatches, malformed input, mixed
+revisions, conflicting locators and invalid decisions fail the build.
+Verify the CSV against a trusted checksum before use. Counts cannot detect
+every change, such as a shortened but valid name on an unreviewed row.
+The revision fields identify the source snapshots, not the CSV bytes.
+
+The output directory must exist and the path must be unused. Existing files are never replaced.
 Check the exit status even when a report is printed, as validation or writing
 can still fail.
 
