@@ -3,7 +3,6 @@ package api
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -17,6 +16,7 @@ type Reader interface {
 }
 
 type handler struct {
+	routes  []endpoint
 	reader  Reader
 	digest  [sha256.Size]byte
 	cursors cursors
@@ -31,7 +31,7 @@ func New(reader Reader, token string) (http.Handler, error) {
 	if reader == nil {
 		return nil, errors.New("missing catalogue reader")
 	}
-	return &handler{reader: reader, digest: sha256.Sum256([]byte(token)), cursors: newCursors()}, nil
+	return &handler{routes: routes(), reader: reader, digest: sha256.Sum256([]byte(token)), cursors: newCursors()}, nil
 }
 
 func (h *handler) authenticated(headers []string) bool {
@@ -47,29 +47,26 @@ func (h *handler) authenticated(headers []string) bool {
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	v2 := r.URL.Path == "/v2" || strings.HasPrefix(r.URL.Path, "/v2/")
+	out := responseWriter{w: w, v2: v2}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if !h.authenticated(r.Header.Values("Authorization")) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
-		failure(w, http.StatusUnauthorized, "unauthorized")
+		out.failure(http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		failure(w, http.StatusMethodNotAllowed, "method_not_allowed")
-		return
-	}
-	req, err := parseRequest(r.URL)
+	req, err := h.parseRequest(r.Method, r.URL)
 	if err != nil {
-		readError(w, err)
+		out.readError(err)
 		return
 	}
-	response, err := h.read(req)
+	response, err := h.read(req, v2)
 	if err != nil {
-		readError(w, err)
+		out.readError(err)
 		return
 	}
-	send(w, http.StatusOK, response)
+	out.send(http.StatusOK, response)
 }
 
 type page struct {
@@ -78,7 +75,7 @@ type page struct {
 	Items         []catalogue.Place `json:"items"`
 	Complete      bool              `json:"complete"`
 	Incomplete    bool              `json:"coverage_incomplete"`
-	NextCursor    string            `json:"next_cursor"`
+	NextCursor    *string           `json:"next_cursor"`
 }
 
 type detail struct {
@@ -87,7 +84,7 @@ type detail struct {
 	Data          catalogue.Detail `json:"data"`
 }
 
-func (h *handler) read(req request) (any, error) {
+func (h *handler) read(req request, v2 bool) (any, error) {
 	offset := 0
 	if req.cursor != "" {
 		start, err := h.cursors.decode(req.cursor, req.binding)
@@ -118,45 +115,9 @@ func (h *handler) read(req request) (any, error) {
 		response.Items = []catalogue.Place{}
 	}
 	if !response.Complete {
-		response.NextCursor = h.cursors.encode(req.binding, end)
+		response.NextCursor = new(h.cursors.encode(req.binding, end))
+	} else if !v2 {
+		response.NextCursor = new(string)
 	}
 	return response, nil
-}
-
-func readError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, errNotFound):
-		failure(w, http.StatusNotFound, "not_found")
-	case errors.Is(err, catalogue.ErrUnknown):
-		failure(w, http.StatusNotFound, "unknown_place")
-	case errors.Is(err, catalogue.ErrInvalid):
-		failure(w, http.StatusBadRequest, "invalid_request")
-	case errors.Is(err, catalogue.ErrCycle):
-		failure(w, http.StatusConflict, "hierarchy_cycle")
-	case errors.Is(err, errVersion):
-		failure(w, http.StatusGone, "version_unavailable")
-	case errors.Is(err, errExpired):
-		failure(w, http.StatusGone, "expired_cursor")
-	case errors.Is(err, errInvalidCursor):
-		failure(w, http.StatusBadRequest, "invalid_cursor")
-	default:
-		failure(w, http.StatusServiceUnavailable, "temporary_failure")
-	}
-}
-
-func failure(w http.ResponseWriter, status int, code string) {
-	send(w, status, map[string]string{"error": code})
-}
-
-func send(w http.ResponseWriter, status int, body any) {
-	data, err := json.Marshal(body)
-	if err != nil {
-		status = http.StatusServiceUnavailable
-		data = []byte(`{"error":"temporary_failure"}`)
-	}
-	w.WriteHeader(status)
-	if _, err := w.Write(data); err != nil {
-		// A second response cannot be sent once the headers have been committed.
-		return
-	}
 }

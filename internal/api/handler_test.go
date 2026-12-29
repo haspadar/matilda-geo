@@ -45,7 +45,11 @@ func request(t *testing.T, h http.Handler, method, path string, auth ...string) 
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
-	if w.Header().Get("Content-Type") != "application/json" || w.Header().Get("Cache-Control") != "no-store" {
+	media := "application/json"
+	if strings.HasPrefix(req.URL.Path, "/v2/") && w.Code >= 400 {
+		media = "application/problem+json"
+	}
+	if w.Header().Get("Content-Type") != media || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("headers: %v", w.Header())
 	}
 	return w
@@ -56,6 +60,16 @@ func checkError(t *testing.T, w *httptest.ResponseRecorder, status int, code str
 	var body map[string]string
 	if w.Code != status || json.Unmarshal(w.Body.Bytes(), &body) != nil || len(body) != 1 || body["error"] != code {
 		t.Fatalf("want %d %q, got %d %s", status, code, w.Code, w.Body)
+	}
+}
+
+func checkProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code string) {
+	t.Helper()
+	var body map[string]any
+	if w.Code != status || json.Unmarshal(w.Body.Bytes(), &body) != nil || len(body) != 4 ||
+		body["type"] != "about:blank" || body["title"] != http.StatusText(status) ||
+		body["status"] != float64(status) || body["code"] != code {
+		t.Fatalf("want problem %d %q, got %d %s", status, code, w.Code, w.Body)
 	}
 }
 
@@ -88,9 +102,31 @@ func TestAccessBeforeDispatch(t *testing.T) {
 	if w.Header().Get("Allow") != "GET" {
 		t.Fatal("missing Allow")
 	}
-	for _, path := range []string{"/v1/places/p001/other", "/v2/countries"} {
+	for _, path := range []string{"/v1/places/p001/other", "/countries", "/v3/countries"} {
 		checkError(t, request(t, h, "GET", path, bearer), 404, "not_found")
 	}
+	if len(r.queries) != 0 {
+		t.Fatal("unexpected catalogue read")
+	}
+}
+
+func TestV2Dispatch(t *testing.T) {
+	r := &reader{}
+	h := newHandler(t, r)
+	const path = "/v2/countries?limit=0"
+	w := request(t, h, "POST", path)
+	checkProblem(t, w, 401, "unauthorized")
+	if w.Header().Get("WWW-Authenticate") != "Bearer" {
+		t.Fatal("missing challenge")
+	}
+	w = request(t, h, "POST", path, bearer)
+	checkProblem(t, w, 405, "method_not_allowed")
+	if w.Header().Get("Allow") != "GET" {
+		t.Fatal("missing Allow")
+	}
+	checkProblem(t, request(t, h, "GET", "/v2/unknown", bearer), 404, "not_found")
+	checkProblem(t, request(t, h, "GET", path, bearer), 400, "invalid_request")
+	checkProblem(t, request(t, h, "GET", "/v2/countries?limit=101", bearer), 400, "invalid_request")
 	if len(r.queries) != 0 {
 		t.Fatal("unexpected catalogue read")
 	}
@@ -239,24 +275,87 @@ func TestContinuation(t *testing.T) {
 }
 
 func TestMaximumQueryCanContinue(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		r := &reader{result: catalogue.Result{Items: make([]catalogue.Place, 21)}}
-		h := newHandler(t, r)
-		path := "/v1/search?q=" + strings.Repeat("x", 4094)
-		first := getPage(t, h, path)
-		if len(first.Items) != 20 || first.Cursor == "" {
-			t.Fatalf("first: %+v", first)
-		}
-		next := path + "&cursor=" + first.Cursor
-		time.Sleep(15*time.Minute - time.Second)
-		if last := getPage(t, h, next); !last.Complete || len(last.Items) != 1 {
-			t.Fatalf("final: %+v", last)
-		}
-		time.Sleep(time.Second)
-		checkError(t, request(t, h, "GET", next, bearer), 410, "expired_cursor")
-		restarted := getPage(t, h, path)
-		if restarted.Complete || len(restarted.Items) != 20 || restarted.Cursor == "" {
-			t.Fatalf("restart after expiration: %+v", restarted)
-		}
-	})
+	for _, tc := range []struct {
+		version string
+		check   func(*testing.T, *httptest.ResponseRecorder, int, string)
+	}{
+		{"v1", checkError},
+		{"v2", checkProblem},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := &reader{result: catalogue.Result{Items: make([]catalogue.Place, 21)}}
+				h := newHandler(t, r)
+				path := "/" + tc.version + "/search?q=" + strings.Repeat("x", 4094)
+				first := getPage(t, h, path)
+				if first.Complete || len(first.Items) != 20 || first.Cursor == "" {
+					t.Fatalf("first: %+v", first)
+				}
+				next := path + "&cursor=" + first.Cursor
+				time.Sleep(15*time.Minute - time.Second)
+				if last := getPage(t, h, next); !last.Complete || len(last.Items) != 1 {
+					t.Fatalf("final: %+v", last)
+				}
+				time.Sleep(time.Second)
+				tc.check(t, request(t, h, "GET", next, bearer), 410, "expired_cursor")
+				restarted := getPage(t, h, path)
+				if restarted.Complete || len(restarted.Items) != 20 || restarted.Cursor == "" {
+					t.Fatalf("restart after expiration: %+v", restarted)
+				}
+			})
+		})
+	}
+}
+
+type failingDetail struct{ catalogue.Card }
+
+func (failingDetail) MarshalJSON() ([]byte, error) { return nil, errors.New(token) }
+
+func TestEncodingFailure(t *testing.T) {
+	r := &reader{result: catalogue.Result{Detail: failingDetail{}}}
+	h := newHandler(t, r)
+	checkError(t, request(t, h, "GET", "/v1/places/p001", bearer), 503, "temporary_failure")
+	checkProblem(t, request(t, h, "GET", "/v2/places/p001", bearer), 503, "temporary_failure")
+}
+
+func TestV2Continuation(t *testing.T) {
+	r := &reader{result: catalogue.Result{Items: []catalogue.Place{{ID: "a"}, {ID: "b"}}, Incomplete: true}}
+	h := newHandler(t, r)
+	const path = "/search?q=m&limit=1"
+	first := getPage(t, h, "/v2"+path)
+	if first.Complete || first.Cursor == "" || len(first.Items) != 1 || first.Items[0].ID != "a" {
+		t.Fatalf("first: %+v", first)
+	}
+	legacy := getPage(t, h, "/v1"+path)
+	const next = path + "&cursor="
+	checkError(t, request(t, h, "GET", "/v1"+next+first.Cursor, bearer), 400, "invalid_cursor")
+	checkProblem(t, request(t, h, "GET", "/v2"+next+legacy.Cursor, bearer), 400, "invalid_cursor")
+	url := "/v2" + next + first.Cursor
+	checkProblem(t, request(t, h, "GET", url, bearer+"x"), 401, "unauthorized")
+	if len(r.queries) != 2 {
+		t.Fatal("rejected continuation reached catalogue")
+	}
+	r.err = errors.New(token)
+	checkProblem(t, request(t, h, "GET", url, bearer), 503, "temporary_failure")
+	r.err = nil
+	w := request(t, h, "GET", url, bearer)
+	var last struct {
+		page
+		NextCursor json.RawMessage `json:"next_cursor"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &last) != nil || !last.Complete || !last.Incomplete ||
+		string(last.NextCursor) != "null" || len(last.Items) != 1 || last.Items[0].ID != "b" {
+		t.Fatalf("last: %d %s", w.Code, w.Body)
+	}
+	r.result.Items = r.result.Items[:1]
+	checkProblem(t, request(t, h, "GET", url, bearer), 400, "invalid_cursor")
+}
+
+func TestV2EmptyPage(t *testing.T) {
+	w := request(t, newHandler(t, &reader{}), "GET", "/v2/countries?limit=100", bearer)
+	var body map[string]json.RawMessage
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil ||
+		string(body["items"]) != "[]" || string(body["next_cursor"]) != "null" || string(body["complete"]) != "true" {
+		t.Fatalf("empty page: %d %s", w.Code, w.Body)
+	}
 }

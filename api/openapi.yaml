@@ -1,0 +1,555 @@
+openapi: 3.1.0
+info:
+  title: Geographic catalogue
+  version: 1.0.0
+  description: |
+    Both HTTP versions read the same immutable sample. The version query
+    parameter selects data independently of the URL prefix. Omit it for
+    the embedded release. Unknown, repeated or blank parameters are invalid.
+    The encoded query is limited to 4096 bytes, or 4608 with a cursor.
+    Authentication precedes routing. Unsupported methods return 405 with
+    Allow: GET (Error405V1 or Error405V2). Application responses use Cache-Control: no-store.
+security:
+  - bearer: []
+paths:
+  /v1/countries:
+    get:
+      operationId: getCountriesV1
+      summary: List active countries by ID
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: List active countries by ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV1' }
+        '400': { $ref: '#/components/responses/Error400V1' }
+        '401': { $ref: '#/components/responses/Error401V1' }
+        '410': { $ref: '#/components/responses/Error410V1' }
+        '503': { $ref: '#/components/responses/Error503V1' }
+  /v1/search:
+    get:
+      operationId: getSearchV1
+      summary: Match active names by prefix in rank and ID order
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Role'
+        - $ref: '#/components/parameters/Country'
+        - $ref: '#/components/parameters/Ancestor'
+        - $ref: '#/components/parameters/SearchDate'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Match active names by prefix in rank and ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV1' }
+        '400': { $ref: '#/components/responses/Error400V1' }
+        '401': { $ref: '#/components/responses/Error401V1' }
+        '404': { $ref: '#/components/responses/Error404V1' }
+        '409': { $ref: '#/components/responses/Error409V1' }
+        '410': { $ref: '#/components/responses/Error410V1' }
+        '503': { $ref: '#/components/responses/Error503V1' }
+  /v1/places/{id}:
+    get:
+      operationId: getPlaceV1
+      summary: Read an active or retired place
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Read an active or retired place
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceResult' }
+        '400': { $ref: '#/components/responses/Error400V1' }
+        '401': { $ref: '#/components/responses/Error401V1' }
+        '404': { $ref: '#/components/responses/Error404V1' }
+        '410': { $ref: '#/components/responses/Error410V1' }
+        '503': { $ref: '#/components/responses/Error503V1' }
+  /v1/places/{id}/membership:
+    get:
+      operationId: getMembershipV1
+      summary: Resolve dated administrative membership
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Level'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Resolve dated administrative membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipResult' }
+        '400': { $ref: '#/components/responses/Error400V1' }
+        '401': { $ref: '#/components/responses/Error401V1' }
+        '404': { $ref: '#/components/responses/Error404V1' }
+        '410': { $ref: '#/components/responses/Error410V1' }
+        '503': { $ref: '#/components/responses/Error503V1' }
+  /v1/places/{id}/descendants:
+    get:
+      operationId: getDescendantsV1
+      summary: List confirmed descendants by ID
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Depth'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: List confirmed descendants by ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV1' }
+        '400': { $ref: '#/components/responses/Error400V1' }
+        '401': { $ref: '#/components/responses/Error401V1' }
+        '404': { $ref: '#/components/responses/Error404V1' }
+        '409': { $ref: '#/components/responses/Error409V1' }
+        '410': { $ref: '#/components/responses/Error410V1' }
+        '503': { $ref: '#/components/responses/Error503V1' }
+  /v2/countries:
+    get:
+      operationId: getCountriesV2
+      summary: List active countries by ID
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: List active countries by ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV2' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
+  /v2/search:
+    get:
+      operationId: getSearchV2
+      summary: Match active names by prefix in rank and ID order
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Role'
+        - $ref: '#/components/parameters/Country'
+        - $ref: '#/components/parameters/Ancestor'
+        - $ref: '#/components/parameters/SearchDate'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Match active names by prefix in rank and ID order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV2' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '404': { $ref: '#/components/responses/Error404V2' }
+        '409': { $ref: '#/components/responses/Error409V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
+  /v2/places/{id}:
+    get:
+      operationId: getPlaceV2
+      summary: Read an active or retired place
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Read an active or retired place
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceResult' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '404': { $ref: '#/components/responses/Error404V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
+  /v2/places/{id}/membership:
+    get:
+      operationId: getMembershipV2
+      summary: Resolve dated administrative membership
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Level'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: Resolve dated administrative membership
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipResult' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '404': { $ref: '#/components/responses/Error404V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
+  /v2/places/{id}/descendants:
+    get:
+      operationId: getDescendantsV2
+      summary: List confirmed descendants by ID
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Depth'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: List confirmed descendants by ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageV2' }
+        '400': { $ref: '#/components/responses/Error400V2' }
+        '401': { $ref: '#/components/responses/Error401V2' }
+        '404': { $ref: '#/components/responses/Error404V2' }
+        '409': { $ref: '#/components/responses/Error409V2' }
+        '410': { $ref: '#/components/responses/Error410V2' }
+        '503': { $ref: '#/components/responses/Error503V2' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ID' }
+    Version:
+      name: version
+      in: query
+      description: Catalogue release from a previous response. Unavailable releases return 410.
+      schema: { type: string, minLength: 1 }
+    Language:
+      name: lang
+      in: query
+      description: Preferred label language. Defaults to the canonical label.
+      schema: { type: string, pattern: '^[A-Za-z]{2}$' }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        Opaque continuation valid for 15 minutes within one server instance.
+        Repeat the same path and parameters, including omissions. Every
+        request requires authentication. Restart from page one on expiry.
+      schema: { type: string, minLength: 1, maxLength: 512 }
+    Query:
+      name: q
+      in: query
+      required: true
+      description: Nonblank prefix. Exact labels precede exact aliases, label prefixes and alias prefixes.
+      schema: { type: string, pattern: '\S' }
+    Role:
+      name: role
+      in: query
+      schema: { $ref: '#/components/schemas/Role' }
+    Country:
+      name: country
+      in: query
+      description: Catalogue country ID, not an ISO code.
+      schema: { $ref: '#/components/schemas/ID' }
+    Ancestor:
+      name: ancestor
+      in: query
+      description: Country or municipality ID used to restrict search to confirmed descendants.
+      schema: { $ref: '#/components/schemas/ID' }
+    Date:
+      name: date
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Date' }
+    SearchDate:
+      name: date
+      in: query
+      description: Effective date for ancestry. Defaults to the catalogue reference date.
+      schema: { $ref: '#/components/schemas/Date' }
+    Depth:
+      name: depth
+      in: query
+      description: Maximum edge count from the root. Omit for all levels.
+      schema: { type: integer, minimum: 1 }
+    Level:
+      name: level
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Level' }
+  responses:
+    Error400V1:
+      description: Invalid request or cursor
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error401V1:
+      description: Missing or invalid bearer token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error404V1:
+      description: Unknown place
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error409V1:
+      description: Hierarchy cycle
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error405V1:
+      description: Unsupported HTTP method
+      headers:
+        Allow:
+          schema: { type: string, const: GET }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error410V1:
+      description: Unavailable data version or expired cursor
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error503V1:
+      description: Temporary failure
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error400V2:
+      description: Invalid request or cursor
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error401V2:
+      description: Missing or invalid bearer token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error404V2:
+      description: Unknown place
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error409V2:
+      description: Hierarchy cycle
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error405V2:
+      description: Unsupported HTTP method
+      headers:
+        Allow:
+          schema: { type: string, const: GET }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error410V2:
+      description: Unavailable data version or expired cursor
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Error503V2:
+      description: Temporary failure
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    ID:
+      type: string
+      pattern: '^[a-z0-9-]{1,64}$'
+    Date:
+      type: string
+      format: date
+      description: Gregorian calendar date from year 0001 through 9999.
+    Role:
+      type: string
+      enum: [country, municipality, settlement]
+    Level:
+      type: string
+      enum: [country, municipality]
+    Display:
+      type: object
+      required: [text, lang, fallback]
+      properties:
+        text: { type: string }
+        lang: { type: string }
+        requested_lang: { type: string }
+        fallback: { type: boolean }
+    Parent:
+      type: object
+      required: [id, level]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        level: { $ref: '#/components/schemas/Level' }
+    Name:
+      type: object
+      required: [text, lang, role]
+      properties:
+        text: { type: string }
+        lang: { type: string }
+        role: { type: string, enum: [label, alias] }
+    Place:
+      type: object
+      required: [id, role, display]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        role: { $ref: '#/components/schemas/Role' }
+        display: { $ref: '#/components/schemas/Display' }
+        iso: { type: string }
+        country_id: { $ref: '#/components/schemas/ID' }
+        parents:
+          type: array
+          items: { $ref: '#/components/schemas/Parent' }
+        matches:
+          type: array
+          items: { $ref: '#/components/schemas/Name' }
+    Card:
+      allOf:
+        - $ref: '#/components/schemas/Place'
+        - type: object
+          required: [status, history, sources, successors]
+          properties:
+            status: { type: string, enum: [active, retired] }
+            history: { type: array, items: { type: string } }
+            sources: { type: array, items: { type: string } }
+            successors:
+              type: array
+              items: { $ref: '#/components/schemas/ID' }
+    Claim:
+      type: object
+      required: [child, parent, level, kind, source, observed]
+      properties:
+        child: { $ref: '#/components/schemas/ID' }
+        parent: { $ref: '#/components/schemas/ID' }
+        level: { $ref: '#/components/schemas/Level' }
+        kind: { type: string }
+        source: { type: string }
+        observed: { $ref: '#/components/schemas/Date' }
+        from: { $ref: '#/components/schemas/Date' }
+        until: { $ref: '#/components/schemas/Date' }
+    Membership:
+      type: object
+      required: [id, level, date, status, claims]
+      properties:
+        id: { $ref: '#/components/schemas/ID' }
+        level: { $ref: '#/components/schemas/Level' }
+        date: { $ref: '#/components/schemas/Date' }
+        status: { type: string, enum: [confirmed, conflict, insufficient_evidence] }
+        parent_id: { $ref: '#/components/schemas/ID' }
+        claims:
+          type: array
+          items: { $ref: '#/components/schemas/Claim' }
+        other_claims:
+          type: array
+          items: { $ref: '#/components/schemas/Claim' }
+    Release:
+      type: object
+      required: [version, reference_date]
+      properties:
+        version: { type: string, minLength: 1 }
+        reference_date: { $ref: '#/components/schemas/Date' }
+    PlaceResult:
+      allOf:
+        - $ref: '#/components/schemas/Release'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Card' }
+    MembershipResult:
+      allOf:
+        - $ref: '#/components/schemas/Release'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Membership' }
+    Page:
+      allOf:
+        - $ref: '#/components/schemas/Release'
+        - type: object
+          required: [items, complete, coverage_incomplete, next_cursor]
+          properties:
+            items:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/Place' }
+            complete: { type: boolean }
+            coverage_incomplete:
+              type: boolean
+              description: Gaps or conflicting evidence affect coverage independently of page completion.
+    PageV1:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            next_cursor:
+              type: string
+              description: Empty string on the final page.
+    PageV2:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          properties:
+            next_cursor:
+              type: [string, 'null']
+              minLength: 1
+              description: Null on the final page.
+    Code:
+      type: string
+      enum:
+        - invalid_request
+        - invalid_cursor
+        - unauthorized
+        - method_not_allowed
+        - not_found
+        - unknown_place
+        - hierarchy_cycle
+        - expired_cursor
+        - version_unavailable
+        - temporary_failure
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { $ref: '#/components/schemas/Code' }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, const: 'about:blank' }
+        title: { type: string, minLength: 1 }
+        status: { type: integer, enum: [400, 401, 404, 405, 409, 410, 503] }
+        code: { $ref: '#/components/schemas/Code' }
