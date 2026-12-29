@@ -173,6 +173,11 @@ func checkNational(t *testing.T, in projection.Input) {
 	}
 	store := newPilotStore(t)
 	version := store.publish(t, raw)
+	// Pin the independently checked row assignments, including coordinates and AGS.
+	const expected = "r1-5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44"
+	if version != expected {
+		t.Fatalf("national release = %s, want %s", version, expected)
+	}
 	store.load(t)
 	t.Logf("%s: %d places, %d observations, %d bytes", version, len(in.Places), len(in.Observations), len(raw))
 	for _, prefix := range []string{"/v1", "/v2"} {
