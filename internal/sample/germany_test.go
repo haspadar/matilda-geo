@@ -123,3 +123,16 @@ func TestLindaSourceParent(t *testing.T) {
 		t.Errorf("expected a separate Wikidata parent, got %+v", result.Detail)
 	}
 }
+
+func TestReadersKeepTheirOwnLanguage(t *testing.T) {
+	c := loadGermany(t)
+	for lang, want := range map[string]string{"en": "Munich", "ru": "Мюнхен", "de": "München"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			got, err := c.Read(catalogue.Query{Operation: "search", Q: "muen", Lang: lang, Role: "settlement"})
+			if err != nil || len(got.Items) != 1 || got.Items[0].Display.Text != want || got.Items[0].ID != "p003" {
+				t.Fatalf("%s: %+v, %v", lang, got, err)
+			}
+		})
+	}
+}
