@@ -89,3 +89,23 @@ validation and publication rules.
 
 - **WHEN** validation flags a suspicious coverage change or an unresolved conflict that blocks publication
 - **THEN** the importer alerts the operator with the reason and keeps the previous release active
+
+### Requirement: Build an offline candidate from reviewed observations
+
+The importer SHALL check both counts and require
+evidence for each assignment to a municipality ID.
+The review SHALL bind to the exact source, revision, date, locator and record
+values. Codes and names alone SHALL NOT confer identity or membership.
+The report SHALL retain missing and ambiguous matches separately, with
+candidate reasons and collision variants. Only confirmed records SHALL
+enter a validated candidate. Selection SHALL remain separate.
+
+#### Scenario: An operator reviews a subset
+
+- **WHEN** a complete comparison has confirmed observations, unreviewed records and competing candidates
+- **THEN** the manifest preserves the confirmed observations and the report distinguishes the remaining records without assigning them IDs
+
+#### Scenario: A reviewed record changes
+
+- **WHEN** a review no longer matches its input or a locator has conflicting values
+- **THEN** the build fails without producing a candidate or changing the active release
