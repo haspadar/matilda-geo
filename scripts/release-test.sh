@@ -95,3 +95,27 @@ branch|Deploy from main only
 invalid-alias|Set DEPLOY_HOST to a single SSH alias
 valid|
 CASES
+
+# The host script needs Bash 4+ and Linux utilities. Exercise its history
+# path in CI without a daemon, a network connection or real operator state.
+if [[ $OSTYPE == linux* ]]; then
+    export HOME="$tmp/home"
+    state="$HOME/.local/share/matilda-geo"
+    mkdir -p "$state"
+    id="sha256:$(printf '%064d' 1)"
+    printf '%s\n' "$id" >"$state/history"
+    for tool in sudo ss; do cp "$tmp/bin/ssh" "$tmp/bin/$tool"; done
+    cat >"$tmp/bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+[[ $1 == image && $2 == inspect && $3 == sha256:* && -n $HEAD_SHA ]] || exit 1
+printf '[{"Config":{"Labels":{"org.opencontainers.image.revision":"%s"}}}]\n' "$HEAD_SHA"
+FAKE
+    host_script="$(dirname "$release")/release-host.sh"
+    [[ $(bash "$host_script" history) == "$HEAD_SHA $id" ]]
+    if HEAD_SHA='' bash "$host_script" history >"$tmp/report"; then
+        echo 'History accepted an unreadable image revision' >&2
+        exit 1
+    fi
+    test ! -s "$tmp/report"
+    echo 'PASS history metadata'
+fi

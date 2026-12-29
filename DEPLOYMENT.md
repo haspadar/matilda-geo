@@ -68,7 +68,7 @@ env DEPLOY_HOST=catalogue-host task status
 env DEPLOY_HOST=catalogue-host task history
 ```
 
-Status checks the running image against release history, its security settings
+Status checks Docker health, the running image against release history, security settings
 and the process owning the loopback listener. It verifies anonymous HTTP 401
 and an authenticated country response containing Germany. Success reports the
 Git SHA and image ID without displaying the token. History lists retained Git
