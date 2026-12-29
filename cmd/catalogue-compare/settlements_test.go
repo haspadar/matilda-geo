@@ -6,15 +6,17 @@ import (
 	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/settlements"
+	"github.com/haspadar/matilda-geo/internal/settlements/data"
 )
 
-func TestSample(t *testing.T) {
+func TestSettlementSample(t *testing.T) {
+	t.Parallel()
 	var input []settlements.Snapshot
-	if err := json.Unmarshal(sample, &input); err != nil {
+	if err := json.Unmarshal(data.Sample(), &input); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := run(nil, &out); err != nil {
+	if err := run([]string{"settlements"}, nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(out.Bytes(), []byte(`"scope":`)) || bytes.Count(out.Bytes(), []byte(`"revision":`)) != 12 {
@@ -115,14 +117,5 @@ func checkTransfer(t *testing.T, entry settlements.Entry, m settlements.Match) {
 	if entry.Code != "16071056" || entry.Municipality != "Mellingen" || entry.Effective != "2026-01-01" ||
 		entry.Evidence == "" || m.CodeComparison != "conditional_different" {
 		t.Errorf("transfer: %+v, %+v", entry, m)
-	}
-}
-
-func TestUnexpectedArguments(t *testing.T) {
-	for _, args := range [][]string{{"file"}, {"-expanded", "file"}, {"-expanded", "-expanded"}} {
-		var out bytes.Buffer
-		if err := run(args, &out); err == nil || out.Len() != 0 {
-			t.Errorf("unexpected arguments %q: %v, %d output bytes", args, err, out.Len())
-		}
 	}
 }

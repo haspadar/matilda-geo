@@ -121,3 +121,15 @@ func reject(t *testing.T, reason string, input ...names.Observation) {
 		slices.Reverse(input)
 	}
 }
+
+func TestInvalidRequestedLanguage(t *testing.T) {
+	t.Parallel()
+	input := []names.Observation{{Date: "2025-01-01", Item: "Q1", Revision: "1", Names: []names.Name{
+		{Language: "fr", Role: "label", Text: "Lyon"},
+	}}}
+	for _, language := range []string{"e", "1a", "é", "Ka", " en", "", "a1"} {
+		if got, err := names.Select(input, "fr", language); err == nil || got != nil {
+			t.Errorf("%q: got %v, %v", language, got, err)
+		}
+	}
+}

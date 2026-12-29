@@ -1,23 +1,30 @@
 package main
 
 import (
-	_ "embed"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"maps"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
 
-//go:embed testdata/sample.csv
-var sample string
+func municipalitySample(t *testing.T) io.Reader {
+	t.Helper()
+	sample, err := os.ReadFile("../catalogue-import/testdata/sample.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.NewReader(sample)
+}
 
-func TestSample(t *testing.T) {
+func TestMunicipalitySample(t *testing.T) {
 	t.Parallel()
 	var output strings.Builder
-	if err := run([]string{"-register", "3", "-geonames", "4"}, strings.NewReader(sample), &output); err != nil {
+	if err := run([]string{"municipalities", "-register", "3", "-geonames", "4"}, municipalitySample(t), &output); err != nil {
 		t.Fatal(err)
 	}
 	type record struct{ Name, Locator, Observed, Revision string }
@@ -53,7 +60,7 @@ func TestUnsuccessfulRunWritesNoReport(t *testing.T) {
 		"-register 3 -geonames 4 extra", "-register 3 -geonames 5"} {
 		t.Run(args, func(t *testing.T) {
 			var output strings.Builder
-			err := run(strings.Fields(args), strings.NewReader(sample), &output)
+			err := run(strings.Fields("municipalities "+args), municipalitySample(t), &output)
 			if err == nil || output.Len() != 0 {
 				t.Fatalf("error = %v, stdout = %q", err, output.String())
 			}
@@ -63,7 +70,7 @@ func TestUnsuccessfulRunWritesNoReport(t *testing.T) {
 
 func TestOutputFailure(t *testing.T) {
 	t.Parallel()
-	err := run([]string{"-register", "3", "-geonames", "4"}, strings.NewReader(sample), failedOutput{})
+	err := run([]string{"municipalities", "-register", "3", "-geonames", "4"}, municipalitySample(t), failedOutput{})
 	if !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("error = %v, want closed pipe", err)
 	}
@@ -81,7 +88,7 @@ func TestCollisionJSON(t *testing.T) {
 		ref + "01000001,West\n" + ref + "01000002,East\n" +
 		"geonames," + digest + ",2026-12-03,8,01000001,West\n"
 	var output strings.Builder
-	if err := run([]string{"-register", "1", "-geonames", "1"}, strings.NewReader(input), &output); err != nil {
+	if err := run([]string{"municipalities", "-register", "1", "-geonames", "1"}, strings.NewReader(input), &output); err != nil {
 		t.Fatal(err)
 	}
 	type variant struct{ Code, Name string }
