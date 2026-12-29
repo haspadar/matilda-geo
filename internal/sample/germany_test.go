@@ -41,12 +41,17 @@ func TestIdentities(t *testing.T) {
 			card.Display.Lang != "de" || card.Status != want.status || len(card.Sources) == 0 {
 			t.Fatalf("want %+v, got %+v", want, result.Detail)
 		}
-		if want.role == "country" && card.ISO != "DE" || want.role != "country" && card.CountryID != "p001" {
-			t.Errorf("missing German context: %+v", card)
-		}
-		if want.status == "retired" && (!slices.Equal(card.Successors, []string{"p004"}) || len(card.History) == 0) {
-			t.Errorf("missing dissolution: %+v", card)
-		}
+		checkContext(t, card)
+	}
+}
+
+func checkContext(t *testing.T, card catalogue.Card) {
+	t.Helper()
+	if card.Role == "country" && card.ISO != "DE" || card.Role != "country" && card.CountryID != "p001" {
+		t.Errorf("missing German context: %+v", card)
+	}
+	if card.Status == "retired" && (!slices.Equal(card.Successors, []string{"p004"}) || len(card.History) == 0) {
+		t.Errorf("missing dissolution: %+v", card)
 	}
 }
 
