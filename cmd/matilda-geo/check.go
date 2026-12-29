@@ -13,7 +13,7 @@ import (
 	"github.com/haspadar/matilda-geo/internal/catalogue"
 )
 
-func checkCatalogue(ctx context.Context, port int, token string) error {
+func checkCatalogue(ctx context.Context, port int, token, version string) error {
 	if token == "" {
 		return errors.New("missing bearer token")
 	}
@@ -47,7 +47,7 @@ func checkCatalogue(ctx context.Context, port int, token string) error {
 		Version string            `json:"version"`
 		Items   []catalogue.Place `json:"items"`
 	}
-	if json.Unmarshal(body, &page) != nil || page.Version != catalogue.Version || len(page.Items) == 0 || page.Items[0].ID == "" {
+	if json.Unmarshal(body, &page) != nil || page.Version != version || len(page.Items) == 0 || page.Items[0].ID == "" {
 		return errors.New("invalid country list")
 	}
 	return nil

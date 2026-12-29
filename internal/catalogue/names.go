@@ -26,10 +26,14 @@ func display(names []Name, lang string) Display {
 		if name.Role != "label" {
 			continue
 		}
-		if selected.Text == "" || name.Lang == lang {
+		if selected.Text == "" {
 			selected = name
 		}
+		if lang == "" {
+			break
+		}
 		if name.Lang == lang {
+			selected = name
 			break
 		}
 	}

@@ -39,3 +39,31 @@ and pagination. Unresolved references SHALL remain visible for review.
 
 - **WHEN** a known place has no associated content
 - **THEN** it remains distinguishable from an unknown place after migration
+
+### Requirement: Retain immutable release inputs
+
+A release SHALL preserve stable identities, dated observations and the
+inputs needed to reproduce its public projection. Corrections SHALL create
+a distinct release without modifying earlier evidence. Selection SHALL be
+atomic and survive restart. A failed validation SHALL leave the previous
+selection intact.
+
+#### Scenario: An operator rolls back a correction
+
+- **WHEN** the operator selects an earlier release and restarts the reader
+- **THEN** the original facts, identifiers and reference date are available again
+
+#### Scenario: Stored content no longer matches its manifest
+
+- **WHEN** a stored release is truncated or its content changes
+- **THEN** activation fails and a running reader keeps its last valid release
+
+#### Scenario: An active country would exceed the health probe budget
+
+- **WHEN** the canonical label, projected language and ISO code together exceed 8,192 UTF-8 bytes for an active country
+- **THEN** publication fails before the oversized country page can be selected
+
+#### Scenario: A source uses uppercase language codes
+
+- **WHEN** the input has an English label tagged EN and the client requests en
+- **THEN** the projection returns that label without fallback and the original observation retains its source spelling

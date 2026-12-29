@@ -4,6 +4,8 @@ This guide is for the operator running the embedded demonstration catalogue on
 a Linux amd64 Docker host. The service listens only on `127.0.0.1` at the configured port and
 requires a Bearer token. See [Integration](INTEGRATION.md) for the catalogue's
 coverage and API behavior; use the deployment port for deployed requests.
+The Docker release tasks use the embedded sample. External catalogue operation
+is described in [Operate a local catalogue store](#operate-a-local-catalogue-store).
 
 ## Prepare the workstation and host
 
@@ -143,3 +145,98 @@ There is no persistent catalogue database in this deployment. Preserve the
 credential and release history separately from application images; rollback
 restores the application image, not lost host state. Restarting invalidates
 pagination cursors as described in [Integration](INTEGRATION.md#pagination-and-failures).
+
+## Operate a local catalogue store
+
+This mode runs the binary directly on a trusted local filesystem. The Docker
+tasks do not configure `MATILDA_GEO_STORE`, mount a store or publish catalogue
+releases. Use the binary built in [Start locally](INTEGRATION.md#start-locally),
+with `MATILDA_GEO_TOKEN` configured for serving and checking. Publication and
+selection do not require a token or start an HTTP listener.
+
+The store directory must already exist. Its operator owns write access and the
+server needs read access. Published files use mode 0600, so running both as the
+same user works. Keep the directory, its parents and source inputs protected
+from untrusted writers. The filesystem must support hard links, atomic rename
+and file and directory sync. Network and object stores are not supported.
+
+The input is one regular JSON file, at most 16 MiB before compression. Start
+with the fictional [release fixture](internal/release/testdata/first.json).
+Its structure follows [projection.Input and Correction](internal/projection/input.go),
+[Observation and its value types](internal/geography/model.go),
+[Evidence](internal/geography/evidence.go) and
+[Relationship](internal/geography/membership.go). JSON member names match the Go
+fields exactly. Unknown members are rejected. Each input is a complete release
+with stable IDs, observations and any corrections. The publisher must compare
+IDs across releases, preserve retired places and prevent ID reuse. The loader
+validates each release independently.
+
+The HTTP projection currently accepts country, municipality and settlement
+roles and membership levels country and municipality for one selected system.
+`Date` is the evidence cutoff and HTTP `reference_date`. All evidence is
+validated, including future and replaced observations. Direct observations
+available by that cutoff supply names and membership claims. Names are
+release-wide. The projection lowercases language codes. For an active
+country the first label, its language and the ISO code together must fit
+in 8,192 UTF-8 bytes so the default country page fits the health probe.
+The request date selects relationships. Coordinates and external
+IDs remain in the stored input and are not exposed through HTTP. A correction
+replaces an entire observation at its zero-based `Index` from `Recorded` onward and
+it must preserve the subject. Each index can be corrected once per input.
+
+These POSIX shell commands publish and select the fixture from the repository root
+
+```sh
+export MATILDA_GEO_STORE="$PWD/.reports/catalogue-store"
+mkdir -p -m 700 "$MATILDA_GEO_STORE"
+version=$(.reports/matilda-geo -publish internal/release/testdata/first.json)
+.reports/matilda-geo -activate "$version"
+.reports/matilda-geo &
+pid=$!
+```
+
+After the server reports `Listening on http://127.0.0.1:8080`, check it
+
+```sh
+.reports/matilda-geo -check
+```
+
+`-publish` validates the input, writes an immutable compressed manifest named
+`<version>.json.gz` and prints its ID. The ID is `r1-` followed by the SHA-256
+of the exact source bytes. Whitespace changes produce another ID. Publishing
+the same bytes again returns the same ID without replacing the existing file.
+It does not select the release. `-activate <version>` validates that stored
+release and atomically replaces the `active` selector. It does not notify a
+running server. Do not edit manifests or the selector manually. If activation
+reports a directory sync error, the selector may already have changed. Read
+`$MATILDA_GEO_STORE/active` to establish the selection before retrying, then
+reload and check the intended release.
+
+For a subsequent update, retain the previous ID, publish a new complete input
+and activate its returned ID, then run
+
+```sh
+kill -HUP "$pid"
+.reports/matilda-geo -check
+```
+
+The server loads the selected release at startup and on SIGHUP. Each request
+uses one release throughout. Failed reloads log `Keeping the current catalogue`
+and preserve the current in-memory release. Startup with an empty, missing or
+invalid configured store fails without falling back to the sample.
+`-check` validates the selected on-disk release, then checks that the running
+loopback service returns that version and a nonempty country page. Use the
+same store, token and port as the server. An activation alone can leave this
+check failing until reload completes. Inspect the server log and rerun it.
+`-publish`, `-activate` and `-check` are separate modes and cannot be combined.
+
+For catalogue rollback, run `-activate <previous-version>`, send SIGHUP and
+run `-check` in the same way. Restart also loads the on-disk selection, but
+invalidates existing cursors. A live switch makes continuations from the old
+release return `410 version_unavailable`. Clients follow
+[the migration procedure](INTEGRATION.md#migrating-saved-references).
+
+The store has no automatic retention or source refresh. Keep required release
+IDs and back up the complete store before cleanup. Restore its manifests and
+selector together, then reload or restart and check. Container image rollback
+does not restore this separately managed store.

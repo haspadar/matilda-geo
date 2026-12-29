@@ -1,10 +1,12 @@
 # Integrating with matilda-geo
 
 The HTTP API lets applications select places, store catalogue IDs and read
-dated administrative relationships. It serves the embedded German sample
-`de-demo-1`, with reference date `2026-12-03`. This is not a complete German
-or worldwide catalogue. The service does not import live data or persist changes.
-Only the embedded catalogue version is available.
+dated administrative relationships. Without `MATILDA_GEO_STORE`, it serves the
+embedded German sample `de-demo-1`, with reference date `2026-12-03`. This is not
+a complete German or worldwide catalogue. With that variable set, it serves the
+selected external release. Coverage and reference date depend on its input.
+The service does not fetch live data. Operators manage releases through the
+[local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
 
 The [OpenAPI 3.1 contract](api/openapi.yaml) describes all five GET operations,
 parameters, response schemas and error codes for `/v1` and `/v2`. The examples
@@ -37,7 +39,8 @@ curl --fail-with-body --silent --show-error \
 ```
 
 The response contains `version: "de-demo-1"`, `reference_date: "2026-12-03"`
-and Germany (`id: "p001"`, `iso: "DE"`) in `items`. The final page has
+and Germany (`id: "p001"`, `iso: "DE"`) in `items` when `MATILDA_GEO_STORE` is unset.
+The final page has
 `complete: true` and `next_cursor: null`. The remaining examples use the same
 process; `kill "$pid"` stops it and `trap - EXIT` clears the cleanup trap.
 
@@ -54,8 +57,9 @@ A missing or invalid `MATILDA_GEO_TOKEN` prevents startup. Tokens must contain
 
 Catalogue IDs are opaque and remain the references stored by an application.
 Names and external codes can change. Retired IDs remain readable and are not
-redirected to successors. Omitting `version` selects the available catalogue;
-no previous catalogue version is retained.
+redirected to successors. Omitting `version` selects the active catalogue.
+Only the active release is available through HTTP, even when older releases
+remain in the operator's store. Each request reads one immutable release.
 
 Search defaults to the reference date. Membership and descendants require an
 explicit date. The `country` search filter takes a catalogue ID, not an ISO
@@ -63,6 +67,9 @@ code. Country and ancestor filters follow confirmed paths on that date;
 the contextual `country_id` field does not prove a relationship.
 
 ## Names and sample evidence
+
+These IDs, names and dates describe the embedded sample. An external release
+can contain different places and evidence.
 
 ```sh
 curl --fail-with-body --silent --show-error \
@@ -105,13 +112,17 @@ cursors with `invalid_cursor`; an expired cursor returns `expired_cursor`.
 Either condition requires discarding the partial list and restarting without
 a cursor, with the same catalogue version if it remains available.
 
-The embedded data stays unchanged during a process lifetime. Countries and
-descendants are ordered by ID; search uses the ranking above, with ID breaking
-ties. Unchanged queries therefore page through a stable result without gaps
+In store mode, activating and reloading another release makes a continuation
+from the previous release return `410 version_unavailable`, including when the
+query omitted `version`. The service does not continue against stored historical
+releases. The recovery procedure is in [Migrating saved references](#migrating-saved-references).
+
+Countries and descendants are ordered by ID; search uses the ranking above, with ID breaking
+ties. Queries against an unchanged release page through a stable result without gaps
 or duplicates. On v2, `next_cursor: null` and `complete: true` end pagination;
 an empty result has `items: []`. `coverage_incomplete: true` separately warns
-of gaps or disputes, even on a final page. Complete results cover only this
-sample. Failed pages do not mean completion or justify deleting saved IDs.
+of gaps or disputes, even on a final page. Completion does not imply full
+geographic coverage. Failed pages do not justify deleting saved IDs.
 
 V2 application errors use `application/problem+json`, for example:
 

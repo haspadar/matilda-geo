@@ -3,9 +3,12 @@ info:
   title: Geographic catalogue
   version: 1.0.0
   description: |
-    Both HTTP versions read the same immutable sample. The version query
-    parameter selects data independently of the URL prefix. Omit it for
-    the embedded release. Unknown, repeated or blank parameters are invalid.
+    Both HTTP versions use the active immutable catalogue release, which
+    defaults to the embedded German sample when no store is configured.
+    Each request reads one release. Its reference_date is the evidence
+    cutoff and the default date for optional date parameters.
+    The version query parameter pins the release independently of the URL
+    prefix. Unknown, repeated or blank parameters are invalid.
     The encoded query is limited to 4096 bytes, or 4608 with a cursor.
     Authentication precedes routing. Unsupported methods return 405 with
     Allow: GET (Error405V1 or Error405V2). Application responses use Cache-Control: no-store.
@@ -261,7 +264,13 @@ components:
       description: |
         Opaque continuation valid for 15 minutes within one server instance.
         Repeat the same path and parameters, including omissions. Every
-        request requires authentication. Restart from page one on expiry.
+        request requires authentication. A release switch returns 410
+        version_unavailable for a valid previous continuation even when
+        version was omitted. After query syntax and size checks, including the
+        512-byte cursor limit, an unavailable explicit version takes precedence
+        over cursor authentication. Otherwise a restart, tampering or a different
+        HTTP version returns 400 invalid_cursor. Expiry returns 410 expired_cursor.
+        Discard partial results and restart from page one in each case.
       schema: { type: string, minLength: 1, maxLength: 512 }
     Query:
       name: q

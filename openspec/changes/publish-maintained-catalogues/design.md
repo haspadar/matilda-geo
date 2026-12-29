@@ -85,3 +85,27 @@ as a settlement to fit an existing response would lose its meaning.
 The HTTP date parameter continues to select relationships. Display names
 come from the selected release. A historical label lookup would need a
 separate contract.
+
+## Release storage
+
+Use one gzip-compressed JSON manifest per release and build the read
+projection in memory. [Synthetic measurements](../../../research/STORAGE.md)
+show that compression reduces retained history substantially with a small
+decode cost. Reads operate on a complete snapshot. A single publisher
+can prepare that snapshot offline without coordinating database writes
+with HTTP requests. Revisit indexing and memory limits before the pilot,
+especially for broad searches that rebuild a full result on each page.
+
+The r1 identifier contains the SHA-256 digest of the original JSON bytes.
+It identifies the exact input, including whitespace, correction history,
+source revisions, administrative system and cutoff. A trusted publisher
+owns the directory. The digest detects corruption, not an unauthorized
+publisher. A hard link installs a new manifest without overwriting an
+existing file. The selector changes by atomic rename on the same filesystem.
+A directory sync failure after rename leaves the outcome uncertain.
+
+The server validates the selection on startup and on explicit reload.
+A single pointer swap publishes a complete reader. Each authenticated
+request captures that pointer once. Continuations authenticate the release
+ID alongside the HTTP version and query. Only the current release is
+served. Older files remain available for explicit rollback.

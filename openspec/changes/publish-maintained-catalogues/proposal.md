@@ -16,5 +16,5 @@ addresses when they adopt a maintained catalogue.
 
 The service owns geographic facts and their provenance. Consumer-specific
 URLs, content, ranking and source mappings remain with the consumer.
-The transition preserves both published HTTP versions. Storage technology,
-data providers and the first country remain open decisions.
+The transition preserves both published HTTP versions. The choice of
+data providers and the first country remains open.

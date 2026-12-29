@@ -23,6 +23,7 @@ var (
 type request struct {
 	query   catalogue.Query
 	limit   int
+	version string
 	cursor  string
 	binding string
 }
@@ -104,7 +105,10 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	}
 	cursor := values.Get("cursor")
 	values.Del("cursor")
-	return request{query: query, limit: limit, cursor: cursor, binding: u.Path + "?" + values.Encode()}, nil
+	return request{
+		query: query, limit: limit, cursor: cursor, version: values.Get("version"),
+		binding: u.Path + "?" + values.Encode(),
+	}, nil
 }
 
 func parameters(raw string, fields []string) (url.Values, error) {
@@ -126,9 +130,6 @@ func parameters(raw string, fields []string) (url.Values, error) {
 	}
 	if values.Has("lang") && !language.MatchString(values.Get("lang")) {
 		return nil, catalogue.ErrInvalid
-	}
-	if values.Has("version") && values.Get("version") != catalogue.Version {
-		return nil, errVersion
 	}
 	return values, nil
 }

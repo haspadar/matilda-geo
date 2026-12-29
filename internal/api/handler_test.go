@@ -82,8 +82,10 @@ func TestTokenConfiguration(t *testing.T) {
 	if _, err := api.New(&reader{}, strings.Repeat("a", 128)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.New(nil, token); err == nil {
-		t.Fatal("missing reader accepted")
+	for _, missing := range []api.Reader{nil, (*catalogue.Catalogue)(nil)} {
+		if _, err := api.New(missing, token); err == nil {
+			t.Fatal("missing reader accepted")
+		}
 	}
 }
 

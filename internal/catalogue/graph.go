@@ -19,7 +19,7 @@ type graph struct {
 func (c *Catalogue) on(date string) graph {
 	g := graph{map[string][]Parent{}, map[string][]string{}, map[string][]string{}}
 	for key, claims := range c.evidence {
-		m := key.resolve(claims, date)
+		m := key.resolve(claims, date, c.referenceDate)
 		if m.Status == "confirmed" {
 			g.parents[key.child] = append(g.parents[key.child], Parent{m.ParentID, key.level})
 			g.children[m.ParentID] = append(g.children[m.ParentID], key.child)

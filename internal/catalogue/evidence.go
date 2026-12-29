@@ -25,10 +25,10 @@ type Membership struct {
 	OtherClaims []Claim `json:"other_claims,omitempty"`
 }
 
-func (key relationship) resolve(claims []Claim, date string) Membership {
+func (key relationship) resolve(claims []Claim, date, cutoff string) Membership {
 	m := Membership{ID: key.child, Level: key.level, Date: date, Status: "insufficient_evidence", Claims: []Claim{}}
 	for _, claim := range claims {
-		if !claim.supports(date) {
+		if date > cutoff || !claim.supports(date) {
 			m.OtherClaims = append(m.OtherClaims, claim)
 			continue
 		}
@@ -57,7 +57,7 @@ func (c Claim) supports(date string) bool {
 		if start == "" {
 			start = c.Observed
 		}
-		return start != "" && start <= date && date <= ReferenceDate && (c.Until == "" || date < c.Until)
+		return start != "" && start <= date && (c.Until == "" || date < c.Until)
 	default:
 		return false
 	}

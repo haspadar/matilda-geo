@@ -12,10 +12,10 @@
 
 ## 3. Storage and releases
 
-- [ ] 3.1 Select storage using measured access patterns and release sizes.
-- [ ] 3.2 Persist observations, stable identities, corrections and immutable release manifests.
-- [ ] 3.3 Update the catalogue-http sample requirement for both API versions before enabling a maintained release.
-- [ ] 3.4 Load a validated release into the service and test atomic activation, restart and rollback.
+- [x] 3.1 Select storage using measured access patterns and release sizes.
+- [x] 3.2 Persist observations, stable identities, corrections and immutable release manifests.
+- [x] 3.3 Update the catalogue-http sample requirement for both API versions before enabling a maintained release.
+- [x] 3.4 Load a validated release into the service and test atomic activation, restart and rollback.
 
 ## 4. Import and reconciliation
 
