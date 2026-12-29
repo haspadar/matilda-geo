@@ -15,6 +15,6 @@ saved reference when it switches to a newer release.
 
 ## Impact
 
-The trial will exercise the [catalogue API](../../specs/catalogue-api/spec.md)
-and [place identity](../../specs/place-identity/spec.md) contracts.
+The trial will exercise the [catalogue API](../../../specs/catalogue-api/spec.md)
+and [place identity](../../../specs/place-identity/spec.md) contracts.
 Provider selection and production storage remain open.

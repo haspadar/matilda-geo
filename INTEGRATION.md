@@ -144,3 +144,24 @@ header budget with additional parsing space. It may reject oversized or
 malformed requests before routing, for example with HTTP 431 and plain text.
 API responses use JSON and `Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
 define behavior independently of this transport.
+
+## Migrating saved references
+
+A client keeps place IDs across releases and refreshes labels, status and
+dated memberships by ID. A retired place remains readable with any known
+successors. An unknown ID returns `unknown_place`.
+
+On `410 version_unavailable`, the client discards the partial list, version
+and cursor while retaining saved IDs. A request without `version` returns
+the available version. The client pins it on the first page of the new list
+and every continuation. Adding `version` midway invalidates the cursor.
+
+The migration test starts with simulated HTTP responses dated `2025-06-01`
+and switches to the embedded `de-demo-1` handler (`2026-12-03`). Linda keeps
+ID `p009` when its municipality changes from `p005` on `2025-12-31` to
+`p004` on `2026-01-01`. The retired municipality `p005` lists `p004` as its
+successor. A separate fictional example covers a name change.
+
+```sh
+go test ./internal/api -run '^TestCatalogueMigration$' -count=1
+```
