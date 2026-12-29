@@ -33,7 +33,10 @@ tasks:
     cmds:
       - sh -n .githooks/pre-commit
       - sh -n scripts/go-check.sh
-      - shellcheck .githooks/pre-commit scripts/go-check.sh
+      - bash -n scripts/release.sh
+      - bash -n scripts/release-host.sh
+      - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh
+      - bash scripts/release-test.sh
       - .tools/actionlint-v1.7.12/actionlint
   hooks-install:
     cmds:
@@ -54,3 +57,23 @@ tasks:
           done
         fi
         git config --local core.hooksPath .githooks
+  image:
+    desc: Build and scan the committed Linux image
+    cmds:
+      - bash scripts/release.sh image
+  deploy:
+    desc: Deploy the checked main revision
+    cmds:
+      - bash scripts/release.sh deploy
+  status:
+    desc: Verify the running catalogue and report its revision
+    cmds:
+      - bash scripts/release.sh status
+  history:
+    desc: List retained releases
+    cmds:
+      - bash scripts/release.sh history
+  rollback:
+    desc: Restore the preceding release and verify it
+    cmds:
+      - bash scripts/release.sh rollback

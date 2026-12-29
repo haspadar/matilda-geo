@@ -1,0 +1,41 @@
+# catalogue-deployment Specification
+
+## Purpose
+
+Ship verified catalogue images and recover previous releases on one Docker host.
+
+## Requirements
+
+### Requirement: Deploy checked revisions
+
+The operator task SHALL accept only a clean main checkout matching the
+remote main revision and successful push checks. It SHALL scan the Linux
+image before transferring it over SSH and verify its identity on the host.
+
+#### Scenario: An unchecked revision is selected
+
+- **WHEN** main checks are pending, missing or unsuccessful
+- **THEN** deployment stops before modifying the target
+
+### Requirement: Keep the catalogue host-local
+
+The service SHALL run unprivileged with a restart policy, a host-local
+bearer credential and a loopback listener. Status SHALL verify the running
+image and test anonymous rejection and authenticated catalogue reads.
+
+#### Scenario: Release again
+
+- **WHEN** an operator deploys the current healthy image again
+- **THEN** the service retains its credential and previous rollback target
+
+### Requirement: Recover failed releases
+
+Switches SHALL be serialized. A failed replacement SHALL restore the
+previous service when available and report failure. Operators SHALL be
+able to restore the previous image without rebuilding it. Keep up to five
+verified releases, including the current image.
+
+#### Scenario: The replacement cannot serve requests
+
+- **WHEN** the candidate fails its live checks after switching
+- **THEN** deployment fails and the previous service is restarted and checked

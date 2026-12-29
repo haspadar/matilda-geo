@@ -21,9 +21,14 @@ import (
 
 func main() {
 	port := flag.Int("port", 8080, "IPv4 loopback port")
+	check := flag.Bool("check", false, "check the local catalogue and exit")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, *port, os.Getenv("MATILDA_GEO_TOKEN"))
+	action := run
+	if *check {
+		action = checkCatalogue
+	}
+	err := action(ctx, *port, os.Getenv("MATILDA_GEO_TOKEN"))
 	stop()
 	if err != nil {
 		log.Print(err)

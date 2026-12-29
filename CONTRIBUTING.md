@@ -2,7 +2,7 @@
 
 ## Set up your environment
 
-Install Git and a C compiler for Go's race detector. Use the versions of Go,
+Install Git, jq and a C compiler for Go's race detector. Use the versions of Go,
 Task, Gitleaks and ShellCheck listed in [mise.toml](mise.toml).
 
 If you use mise, review the configuration before trusting it. Run these commands
@@ -34,6 +34,8 @@ infrastructure, Go formatting and lint rules, tests with the race detector,
 the build and known vulnerabilities.
 
 Run `task diagnose` for a separate report on code size and complexity.
+
+See [Deployment](DEPLOYMENT.md) to release, verify or recover the Docker service.
 
 See [the trial import guide](IMPORT.md) to run the German municipal sample
 or prepare the nationwide comparisons. DuckDB is needed only to project the
