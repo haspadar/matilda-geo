@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -147,29 +148,58 @@ func TestOpenAPIResponses(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := strings.Repeat("x", 32)
-	for _, version := range []string{"/v1", "/v2"} {
-		for _, tc := range []contractCase{
-			{"/countries", "", 200},
-			{"/places/{id}", "", 200},
-			{"/places/{id}/membership", "?date=2026-01-01&level=municipality", 200},
-			{"/places/{id}/descendants", "?date=2026-12-03", 200},
-			{"/search", "?q=m&limit=1&lang=ru", 200},
-			{"/search", "?q=zzzz", 200},
-			{"/search", "", 400},
-			{"/countries", "", 401},
-			{"/places/{id}", "", 404},
-			{"/countries", "", 405},
-			{"/search", "?q=m&ancestor=p001", 409},
-			{"/countries", "?version=old", 410},
-			{"/countries", "", 503},
-		} {
-			tc.path = version + tc.path
-			t.Run(fmt.Sprintf("%s/%d", tc.path, tc.status), func(t *testing.T) {
-				w := contractRead(t, tc, data, token)
-				doc.validate(t, tc, w)
-			})
-		}
+	for _, tc := range []contractCase{
+		{"/countries", "", 200},
+		{"/places/{id}", "", 200},
+		{"/places/{id}/membership", "?date=2026-01-01&level=municipality", 200},
+		{"/places/{id}/descendants", "?date=2026-12-03", 200},
+		{"/search", "?q=m&limit=2&lang=ru", 200},
+		{"/search", "?q=zzzz", 200},
+		{"/search", "", 400},
+		{"/countries", "", 401},
+		{"/places/{id}", "", 404},
+		{"/countries", "", 405},
+		{"/search", "?q=m&ancestor=p001", 409},
+		{"/countries", "?version=old", 410},
+		{"/countries", "", 503},
+	} {
+		t.Run(fmt.Sprintf("%s/%d", strings.TrimPrefix(tc.path, "/"), tc.status), func(t *testing.T) {
+			read := func(prefix string) any {
+				t.Helper()
+				q := tc
+				q.path = prefix + tc.path
+				w := contractRead(t, q, data, token)
+				body := doc.validate(t, q, w)
+				return sharedResponse(t, prefix, tc.status, body)
+			}
+			legacy, current := read("/v1"), read("/v2")
+			if !reflect.DeepEqual(legacy, current) {
+				t.Errorf("catalogue response differs between HTTP versions for %s%s: v1 %v, v2 %v", tc.path, tc.query, legacy, current)
+			}
+		})
 	}
+}
+
+// Only the error envelope and the representation of continuations differ.
+func sharedResponse(t *testing.T, version string, status int, body map[string]any) any {
+	t.Helper()
+	if status != http.StatusOK {
+		if version == "/v1" {
+			return body["error"]
+		}
+		return body["code"]
+	}
+	if cursor, ok := body["next_cursor"]; ok {
+		if body["complete"] == true {
+			if (version == "/v1" && cursor != "") || (version == "/v2" && cursor != nil) {
+				t.Fatalf("%s: unexpected final cursor %v", version, cursor)
+			}
+		} else if token, ok := cursor.(string); !ok || token == "" {
+			t.Fatalf("%s: missing continuation", version)
+		}
+		delete(body, "next_cursor")
+	}
+	return body
 }
 
 type failedRead struct{ err error }
@@ -181,6 +211,9 @@ func (f failedRead) Read(catalogue.Query) (catalogue.Result, error) {
 func contractRead(t *testing.T, tc contractCase, data Reader, token string) *httptest.ResponseRecorder {
 	t.Helper()
 	id := "p009"
+	if strings.HasSuffix(tc.path, "/descendants") {
+		id = "p001"
+	}
 	switch tc.status {
 	case 404:
 		id = "unknown"
@@ -207,7 +240,7 @@ func contractRead(t *testing.T, tc contractCase, data Reader, token string) *htt
 	return w
 }
 
-func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.ResponseRecorder) {
+func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.ResponseRecorder) map[string]any {
 	t.Helper()
 	if w.Code != tc.status {
 		t.Fatalf("got %d, want %d", w.Code, tc.status)
@@ -229,11 +262,12 @@ func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.Respons
 	if err != nil {
 		t.Fatal(err)
 	}
-	var value any
+	var value map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &value); err != nil {
 		t.Fatal(err)
 	}
 	if err := schema.Validate(value); err != nil {
 		t.Fatal(err)
 	}
+	return value
 }
