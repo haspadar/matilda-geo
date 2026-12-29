@@ -78,17 +78,15 @@ func checkRejectedBuilds(t *testing.T, dir, csv, version string) {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
 			path := filepath.Join(dir, "candidate")
-			if err := run(args(path), strings.NewReader(tc.input), &out); err == nil {
+			buildErr := run(args(path), strings.NewReader(tc.input), &out)
+			if buildErr == nil {
 				t.Fatal("accepted invalid input")
 			}
 			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("unexpected file: %v", err)
 			}
 			if tc.name == "collision" {
-				var report german.ReviewReport
-				if err := json.Unmarshal(out.Bytes(), &report); err != nil || len(report.Collisions) != 1 || len(report.Collisions[0].Variants) != 2 {
-					t.Fatalf("collision report: %s (%v)", out.String(), err)
-				}
+				checkCollision(t, out.Bytes(), buildErr)
 			}
 			active, err := release.Load(dir)
 			if err != nil || active.Version() != version {
@@ -171,5 +169,19 @@ func TestCommandFailures(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("unexpected file: %v", err)
+	}
+}
+
+func checkCollision(t *testing.T, data []byte, buildErr error) {
+	t.Helper()
+	var report german.ReviewReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buildErr.Error(), "conflicting observation locators") ||
+		len(report.Collisions) != 1 || len(report.Collisions[0].Variants) != 2 ||
+		len(report.Confirmed) != 1 || report.Confirmed[0].Record.Locator != "6559171" ||
+		len(report.Candidate) != 1 || len(report.Ambiguous) != 1 || len(report.Missing) != 3 {
+		t.Fatalf("collision report: %s (%v)", data, buildErr)
 	}
 }

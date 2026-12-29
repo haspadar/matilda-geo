@@ -14,9 +14,6 @@ import (
 func BuildCandidate(comparison Report, review Review) (projection.Input, ReviewReport, error) {
 	var empty projection.Input
 	report := ReviewReport{Collisions: comparison.Collisions}
-	if len(report.Collisions) != 0 {
-		return empty, report, errors.New("conflicting observation locators")
-	}
 	index, err := review.index()
 	if err != nil {
 		return empty, report, err
@@ -30,6 +27,9 @@ func BuildCandidate(comparison Report, review Review) (projection.Input, ReviewR
 		}
 		report.classify(g.Register, register, g.Code, index)
 		report.classify(g.GeoNames, geonames, g.Code, index)
+	}
+	if len(report.Collisions) != 0 {
+		return empty, report, errors.New("conflicting observation locators")
 	}
 	for i, d := range review.Decisions {
 		if _, stale := index[d.Record]; stale {
