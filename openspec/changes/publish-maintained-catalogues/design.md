@@ -23,12 +23,11 @@ public addresses.
 
 ## HTTP release selection
 
-The current HTTP specification requires the embedded German sample.
-Before activation, revise that requirement for both HTTP versions together.
-Each request reads one immutable release. After a switch, a continuation
-pinned to a previous release must either finish against that release or
-return `410 version_unavailable`. The client discards the partial list
-before restarting. A cursor cannot move between HTTP versions.
+With a configured store, both HTTP versions read the selected release.
+Without one they serve the embedded German sample. Each request captures
+one immutable release. After a reload, a continuation from the previous
+release returns `410 version_unavailable`. The client discards the partial
+list before restarting. A cursor cannot move between HTTP versions.
 
 ## Release gate
 
@@ -41,6 +40,76 @@ coverage against an independent geographic register.
 A pilot must exercise a complete import, a second dated update and a
 rollback. Recovery must preserve the previous consumer projection even
 when a new catalogue release is unavailable.
+
+## German pilot
+
+Germany exercises all four navigation roles in the consumer inventory.
+It includes nested regions, cities under other cities, districts without
+source links, repeated names under different parents and missing coordinates
+and translations. Two nationwide municipal comparisons and dated regional
+evidence let us test those risks independently of the consumer's hierarchy.
+Keep consumer IDs, addresses, counts and mapping decisions private.
+
+### Reference inputs
+
+Use the [pinned projections](../../../research/IMPORT.md#prepare-the-nationwide-comparisons)
+with these evidence cutoffs. The register describes territorial status
+on its own date. Use [Destatis events](../../../research/GERMANY.md#what-happened-to-the-exceptions)
+for effective dates and GeoNames ADM4 for candidate matches.
+
+| Cutoff | GV100AD | GeoNames | Expected comparison |
+| --- | --- | --- | --- |
+| 2025-03-23 | 2024-12-31 | 2025-03-23 | 10,749 shared, 3 register only, 35 GeoNames only |
+| 2026-12-03 | 2026-11-30 | 2026-12-03 | 10,741 shared, 2 register only, 10 GeoNames only |
+
+Require zero ambiguous codes and zero locator collisions for these exact
+files. Account for every observation in the reconciliation report. Keep
+one-sided records for review. A passing comparison establishes neither
+catalogue coverage nor a right to distribute the results.
+
+### Acceptance sample
+
+| Case | Expected result |
+| --- | --- |
+| Berlin and Munich | Preserve Berlin municipality `11000000` and Munich `09162000` across both snapshots. Keep [Munich's two roles](../../../research/MODEL.md#munich-one-source-item-two-geographic-roles) on separate IDs. |
+| Bergen | Keep four GV100AD records with the same label distinct (`07134006`, `09189113`, `09577115`, `14523050`). No name-only match may merge them. |
+| Hanau and Jahnatal | Report the later register code `06415000` separately from the older GeoNames code `06435014`. Jahnatal `14522275` goes from register only to shared. |
+| Obergeckler and Niedergeckler | Check [the 2025-01-01 change](../../../research/MODEL.md#obergeckler-a-continuing-identifier-and-a-changed-code) even though both early snapshots show the old Obergeckler code. Retain the prior evidence and review continuity separately from succession. |
+| Burgkirchen | Preserve both GeoNames spellings for `6559172` and their observation dates. The spelling change alone must not allocate a new ID. |
+| Mellingen | The later register omits the former Kiliansroda and Mechelroda codes still present in GeoNames. Keep retired municipal IDs readable and separate from settlements. |
+
+Run the [25-place comparison](../../../research/SETTLEMENTS.md#expanded-comparison)
+at both cutoffs. Reproduce its direct, candidate, unmatched and conditional
+difference counts. In the later release, check [Linda and Köttendorf](../../../research/SETTLEMENTS.md#regional-evidence)
+on 2025-06-01 and 2026-01-01. Linda moves from Mechelroda to Mellingen.
+Köttendorf belongs to Mellingen on both dates and has insufficient evidence
+on 2025-12-31. Neither directory was available at the earlier cutoff.
+Keep source parents and unconfirmed external links separate from membership.
+
+Use the [pinned labels](../../../research/NAMES.md#display-labels-and-fallback)
+for Russian Munich and English fallback for Linda. For the later Berlin
+municipality, compare a v2 subtree export filtered to districts with the
+official district list linked from the [load trial](../../../research/STORAGE.md#german-load-trial).
+Require the root and twelve distinct verified districts. A load-test edge
+or an administrative code alone cannot establish that link.
+
+### Release acceptance
+
+Before the HTTP trial, obtain a sourced country record and reviewed assignments
+for both dates. Preserve the decision evidence alongside each input. The
+bundled example uses fictional decisions. The current municipal importer
+does not supply settlements, translated labels, districts or dated membership.
+Track missing evidence as a blocker for the corresponding checks.
+
+For each release and API version, compare the complete ordered IDs against
+the reviewed expectations at `limit=1` and `limit=100`. Include a Bergen
+search, an empty result and a confirmed descendants list. Check for omitted
+and repeated IDs across pages, [terminal cursors and coverage](../../../INTEGRATION.md#pagination-and-failures).
+Verify the same IDs and roles after reload and rollback, accounting for
+reviewed changes. Keep trials isolated until [reuse and attribution](../../../research/SOURCES.md#reuse-in-api-responses-and-exports)
+are resolved for both HTTP responses and exports. Consumer adoption requires
+a separate comparison of every saved reference, including places without
+source links.
 
 ## Geographic facts
 
@@ -70,8 +139,7 @@ make no assertion and cannot retract earlier evidence.
 
 ## Compatibility checks before publication
 
-The sample reader stays independent of the new model until release loading
-is available. A new role or level outside the published OpenAPI enums
+A new role or level outside the published OpenAPI enums
 requires a versioning decision before exposure. Reclassifying a district
 as a settlement to fit an existing response would lose its meaning.
 

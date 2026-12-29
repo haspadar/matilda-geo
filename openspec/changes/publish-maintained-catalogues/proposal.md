@@ -1,7 +1,9 @@
 ## Why
 
-The HTTP service reads a fixed German sample. The offline import experiments
-do not yet produce a release that the service can load, update or roll back.
+The HTTP service serves an embedded German sample or a validated external
+release from a local store, with explicit reload and rollback. The offline
+import produces a sample candidate. A maintained nationwide catalogue still
+needs qualified inputs and reviewed geographic evidence before publication.
 Existing applications need to keep their saved place references and public
 addresses when they adopt a maintained catalogue.
 
@@ -16,5 +18,7 @@ addresses when they adopt a maintained catalogue.
 
 The service owns geographic facts and their provenance. Consumer-specific
 URLs, content, ranking and source mappings remain with the consumer.
-The transition preserves both published HTTP versions. The choice of
-data providers and the first country remains open.
+The transition preserves both published HTTP versions. Germany is the first
+pilot, using two dated pairs of GV100AD and GeoNames ADM4 observations and
+Destatis change records. The [pilot design](design.md#german-pilot) records
+the inventory-based selection, evidence and acceptance gates.
