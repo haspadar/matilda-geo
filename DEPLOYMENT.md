@@ -187,8 +187,6 @@ Districts are additional leaf places in the same input, with membership claims
 to a municipality or country. They are exposed only by the
 [v2 place export](INTEGRATION.md#export-a-place-selection). The five shared
 operations retain their country, municipality and settlement role set.
-Before rolling back to a binary that predates district support, select a
-release without districts.
 `Date` is the evidence cutoff and HTTP `reference_date`. All evidence is
 validated, including future and replaced observations. Direct observations
 available by that cutoff supply names and membership claims. Names are
@@ -245,8 +243,7 @@ gzip checksum, absence of trailing compressed data and SHA-256 release ID.
 It then checks that the running loopback service returns the same version
 from its already validated catalogue and a nonempty country page, without
 building another catalogue. Use the same store, token and port as the server.
-An activation alone can leave this
-check failing until reload completes. Inspect the server log and rerun it.
+The check can fail between activation and reload. Inspect the server log and rerun it.
 `-publish`, `-activate` and `-check` are separate modes and cannot be combined.
 
 For catalogue rollback, run `-activate <previous-version>`, send SIGHUP and
@@ -259,3 +256,9 @@ The store has no automatic retention or source refresh. Keep required release
 IDs and back up the complete store before cleanup. Restore its manifests and
 selector together, then reload or restart and check. Container image rollback
 does not restore this separately managed store.
+
+Before rolling back the binary, use the current binary to activate a
+compatible release. Versions predating streaming require at most 16 MiB
+of uncompressed JSON. Versions predating district support also require a
+release without districts. Keep a compatible release for each rollback
+target or the older binary may fail at startup.
