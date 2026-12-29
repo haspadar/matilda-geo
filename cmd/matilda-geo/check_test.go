@@ -34,7 +34,7 @@ func TestCheckCatalogue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			port := serveProbe(t, token, tc.name, tc.status, tc.body)
-			err := checkCatalogue(t.Context(), port, token, selected)
+			err := (options{port: port}).checkCatalogue(t.Context(), token, selected)
 			if (err == nil) != tc.healthy || (err != nil && strings.Contains(err.Error(), token)) {
 				t.Fatal("incorrect health result or disclosed credentials")
 			}
@@ -45,13 +45,13 @@ func TestCheckCatalogue(t *testing.T) {
 func TestCheckCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := checkCatalogue(ctx, 0, strings.Repeat("x", 32), "selected"); !errors.Is(err, context.Canceled) {
+	if err := (options{}).checkCatalogue(ctx, strings.Repeat("x", 32), "selected"); !errors.Is(err, context.Canceled) {
 		t.Fatal("probe did not propagate cancellation")
 	}
 }
 
 func TestCheckRequiresToken(t *testing.T) {
-	if err := checkCatalogue(t.Context(), 0, "", "selected"); err == nil || !strings.Contains(err.Error(), "missing bearer token") {
+	if err := (options{}).checkSelected(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "missing bearer token") {
 		t.Fatal("expected a configuration error before connecting")
 	}
 }
@@ -79,4 +79,18 @@ func serveProbe(t *testing.T, token, name string, status int, body string) int {
 		t.Fatal("expected a TCP listener")
 	}
 	return addr.Port
+}
+
+func TestDemoProbe(t *testing.T) {
+	opts, err := parseOptions([]string{"-demo", "-check", "-port=9090"}, storeEnv(""))
+	if err != nil || !opts.check {
+		t.Fatalf("expected a demo probe: %v", err)
+	}
+	req, err := opts.checkRequest(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Method != http.MethodGet || req.URL.String() != "http://127.0.0.1:9090/v1/countries" || req.Header.Values("Authorization") != nil {
+		t.Fatal("expected an anonymous loopback request")
+	}
 }

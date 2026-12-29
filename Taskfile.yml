@@ -53,6 +53,9 @@ tasks:
       - sh -n scripts/openapi-check-test.sh
       - bash -n scripts/release.sh
       - bash -n scripts/release-host.sh
+      - bash -n scripts/demo-image.sh
+      - bash -n scripts/demo-ci.sh
+      - shellcheck scripts/demo-image.sh scripts/demo-ci.sh
       - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/openapi-check.sh scripts/openapi-check-test.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh scripts/scan-image.sh
       - bash scripts/release-test.sh
       - task: code:actionlint

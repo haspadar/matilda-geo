@@ -1,0 +1,7 @@
+FROM scratch
+LABEL org.opencontainers.image.source="https://github.com/haspadar/matilda-geo"
+ENV GOMEMLIMIT=180MiB
+COPY --chmod=0555 matilda-geo /matilda-geo
+USER 65532:65532
+ENTRYPOINT ["/matilda-geo", "-demo"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/matilda-geo", "-demo", "-check"]

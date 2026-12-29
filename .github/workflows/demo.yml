@@ -1,0 +1,105 @@
+name: Publish demo
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-demo
+  cancel-in-progress: false
+jobs:
+  revision:
+    if: >-
+      github.repository == 'haspadar/matilda-geo' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - name: Require successful push checks for the exact revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          current=$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$REVISION"
+          gh api "repos/$REPOSITORY/actions/workflows/checks.yml/runs?event=push&branch=main&head_sha=$REVISION&per_page=100" \
+            --jq '.workflow_runs | any(.[]; .status == "completed" and .conclusion == "success")' | grep -Fx true
+          echo "sha=$REVISION" >> "$GITHUB_OUTPUT"
+  publish-platform:
+    needs: revision
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.revision.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: '2026.12.21'
+      - name: Build, scan and exercise the demo image
+        env:
+          DEMO_ARCH: ${{ matrix.arch }}
+        run: bash scripts/demo-ci.sh "$DEMO_ARCH"
+      - name: Publish the verified platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+          REVISION: ${{ needs.revision.outputs.sha }}
+          DEMO_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          target="ghcr.io/haspadar/matilda-geo:sha-$REVISION-$DEMO_ARCH"
+          docker tag "matilda-geo-demo:$REVISION-$DEMO_ARCH" "$target"
+          docker push "$target"
+  promote:
+    needs: [revision, publish-platform]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Promote the checked platform images together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          REVISION: ${{ needs.revision.outputs.sha }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" != "$REVISION" ]; then
+            echo 'Main advanced; keeping the current demo tags'
+            exit 0
+          fi
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          image=ghcr.io/haspadar/matilda-geo
+          docker buildx imagetools create -t "$image:sha-$REVISION" -t "$image:latest" \
+            "$image:sha-$REVISION-amd64" "$image:sha-$REVISION-arm64"

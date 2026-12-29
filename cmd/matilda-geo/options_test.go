@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"flag"
+	"strings"
 	"testing"
 )
 
@@ -71,5 +72,42 @@ func storeEnv(dir string) func(string) (string, bool) {
 			return dir, true
 		}
 		return "", false
+	}
+}
+
+func TestDemoRejectsConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		name, key, value string
+		args             []string
+	}{
+		{"store", "MATILDA_GEO_STORE", "store", nil},
+		{"empty store", "MATILDA_GEO_STORE", "", nil},
+		{"token", "MATILDA_GEO_TOKEN", "secret", nil},
+		{"empty token on probe", "MATILDA_GEO_TOKEN", "", []string{"-check"}},
+		{"publish", "", "", []string{"-publish", "data.json"}},
+		{"activate", "", "", []string{"-activate", "v"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := parseOptions(append([]string{"-demo"}, tc.args...), func(key string) (string, bool) {
+				if key == tc.key {
+					return tc.value, true
+				}
+				return "", false
+			})
+			if err == nil || !strings.Contains(err.Error(), "cannot combine -demo") || strings.Contains(err.Error(), "secret") {
+				t.Fatalf("unexpected demo validation result: %v", err)
+			}
+		})
+	}
+}
+
+func TestProtectedAddress(t *testing.T) {
+	opts, err := parseOptions(nil, storeEnv("store"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.demo || opts.listenAddress() != "127.0.0.1:8080" {
+		t.Fatalf("unexpected protected listener: %s", opts.listenAddress())
 	}
 }

@@ -93,6 +93,29 @@
       ],
       "datasourceTemplate": "docker",
       "depNameTemplate": "aquasec/trivy"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts\\/demo-ci\\.sh$/"
+      ],
+      "matchStrings": [
+        "hadolint_version=(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "hadolint/hadolint",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^scripts\\/demo-ci\\.sh$/"
+      ],
+      "matchStrings": [
+        "checkov_version=(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "pypi",
+      "depNameTemplate": "checkov"
     }
   ]
 }

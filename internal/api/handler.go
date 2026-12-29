@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
+	"github.com/haspadar/matilda-geo/internal/sample"
 )
 
 type Reader interface {
@@ -23,11 +24,24 @@ type snapshot struct {
 type handler struct {
 	routes  []endpoint
 	current func() snapshot
+	demo    bool
 	digest  [sha256.Size]byte
 	cursors cursors
 }
 
 var tokenFormat = regexp.MustCompile(`^[a-zA-Z0-9]{32,128}$`)
+
+// NewDemo serves anonymous reads exclusively from the embedded German sample.
+func NewDemo() (http.Handler, error) {
+	data, err := sample.Germany()
+	if err != nil {
+		return nil, err
+	}
+	fixed := snapshot{data, data.Version(), data.ReferenceDate()}
+	return &handler{
+		routes: routes(), current: func() snapshot { return fixed }, demo: true, cursors: newCursors(),
+	}, nil
+}
 
 func New(reader Reader, token string) (http.Handler, error) {
 	if reader == nil {
@@ -80,7 +94,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out := responseWriter{w: w, v2: v2}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if !h.authenticated(r.Header.Values("Authorization")) {
+	if !h.demo && !h.authenticated(r.Header.Values("Authorization")) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		out.failure(http.StatusUnauthorized, "unauthorized")
 		return

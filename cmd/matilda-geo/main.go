@@ -53,10 +53,17 @@ func (o options) execute(token string, out io.Writer) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	var reload chan os.Signal
 	if o.check {
 		return o.checkSelected(ctx, token)
 	}
+	if o.demo {
+		handler, err := api.NewDemo()
+		if err != nil {
+			return err
+		}
+		return listenAndServe(ctx, o.listenAddress(), handler, nil, nil)
+	}
+	var reload chan os.Signal
 	if o.store != "" {
 		reload = make(chan os.Signal, 1)
 		signal.Notify(reload, syscall.SIGHUP)
@@ -70,12 +77,23 @@ func (o options) execute(token string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp4", loopbackAddress(o.port))
+	return listenAndServe(ctx, o.listenAddress(), handler, reload, live.load)
+}
+
+func (o options) listenAddress() string {
+	if o.demo {
+		return net.JoinHostPort(demoHost, strconv.Itoa(o.port))
+	}
+	return loopbackAddress(o.port)
+}
+
+func listenAndServe(ctx context.Context, address string, handler http.Handler, reload <-chan os.Signal, load func() error) error {
+	listener, err := net.Listen("tcp4", address)
 	if err != nil {
 		return err
 	}
 	log.Printf("Listening on http://%s", listener.Addr())
-	return serve(ctx, listener, handler, reload, live.load)
+	return serve(ctx, listener, handler, reload, load)
 }
 
 type liveCatalogue struct {
