@@ -109,3 +109,15 @@ A single pointer swap publishes a complete reader. Each authenticated
 request captures that pointer once. Continuations authenticate the release
 ID alongside the HTTP version and query. Only the current release is
 served. Older files remain available for explicit rollback.
+
+## Refresh cadence
+
+Start with one monthly check across sources. The
+[source assessment](../../../research/SOURCES.md#what-each-source-can-establish)
+shows that frequent upstream releases can still contain stale municipal
+links. Track actual changes and their effective dates to evaluate the
+interval after the pilot.
+
+Use a systemd timer and an on-demand Task entry point for the same import.
+The proposed window is the first Sunday night of the month. Record check
+times outside the release manifest so a poll alone cannot change its r1 ID.
