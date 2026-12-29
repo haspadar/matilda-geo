@@ -2,7 +2,12 @@
 
 This assessment helps an importer distinguish place identity, administrative
 membership and source names before constructing a maintained release.
-No country or source has been selected for the pilot.
+The first pilot uses Germany, comparing GV100AD and GeoNames ADM4 observations
+across two dated pairs, with Destatis change records for event evidence.
+The [German comparison](GERMANY.md) records the inputs and event evidence.
+The [import trial](IMPORT.md#prepare-the-nationwide-comparisons) reproduces
+the input checks. Input qualification does not establish reviewed place
+identities or a publishable release.
 
 ## Munich as a test case
 

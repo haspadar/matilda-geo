@@ -129,3 +129,28 @@ fall back to the sample. Imports SHALL NOT publish or activate releases.
 - **WHEN** the operator runs the shared import with the bundled DE inputs
 - **THEN** the candidate and reconciliation report match the previous offline example byte for byte
 - **AND** the original source comparisons remain reproducible independently of the import
+
+### Requirement: Qualify two dated inputs for the country pilot
+
+The first pilot SHALL use Germany and two independently dated pairs of
+GV100AD and GeoNames ADM4 observations. The nationwide comparison SHALL
+verify the pinned projections and the selected changes in source records.
+Shared codes SHALL NOT confirm identity. Pilot acceptance SHALL distinguish
+input coverage, reviewed catalogue facts and preservation of consumer
+references.
+
+#### Scenario: An input has the expected number of rows but a different name
+
+- **WHEN** a projected file differs from the pinned input despite equal counts
+- **THEN** it fails qualification for the reference run
+
+#### Scenario: A municipality changes code
+
+- **WHEN** a register event and a source snapshot disagree about the current code
+- **THEN** the pilot checks the event date and preserves each original observation
+- **AND** the code change alone neither creates a new place nor proves continuity
+
+#### Scenario: The input comparison passes
+
+- **WHEN** both nationwide comparisons reproduce their expected results
+- **THEN** adoption still requires reviewed identities, dated relationships, compatible reads and recovery checks

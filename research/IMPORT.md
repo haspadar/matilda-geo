@@ -65,6 +65,19 @@ go run ./research/municipalities -register 10752 -geonames 10784 < /path/to/inpu
 go run ./research/municipalities -register 10743 -geonames 10751 < /path/to/inputs/later.csv
 ```
 
+Qualify both projected inputs from the repository root with the same input
+directory containing `earlier.csv` and `later.csv` from `project.sql`:
+
+```sh
+PILOT_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -run '^TestPilotInputs$' -v ./research/municipalities
+```
+
+The test checks CSV SHA-256 digests, observation counts, report summaries and
+selected source records by their original codes and names. With
+`PILOT_INPUT_DIR` unset it skips. An invalid input path fails. Passing qualifies
+these inputs for the [German comparison](GERMANY.md), not a catalogue release
+or consumer migration.
+
 The Go command trusts the prepared projection. It validates its format and
 expected observation counts. It does not authenticate the source files.
 
