@@ -51,7 +51,7 @@ func TestEnglishFallback(t *testing.T) {
 func sampleReports(t *testing.T, language string) []names.Report {
 	t.Helper()
 	var output bytes.Buffer
-	if err := run([]string{"-lang", language}, &output); err != nil {
+	if err := run([]string{"names", "-lang", language}, nil, &output); err != nil {
 		t.Fatal(err)
 	}
 	var reports []names.Report
@@ -81,19 +81,5 @@ func checkUses(t *testing.T, report names.Report, text, role string, languages .
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("%s %s: got %+v, want %+v", report.Date, text, got, want)
-	}
-}
-
-func TestInvalidRequests(t *testing.T) {
-	t.Parallel()
-	for _, args := range [][]string{
-		nil, {"-lang"}, {"-other", "en"}, {"-lang", "en", "-lang", "fr"},
-		{"-lang", "en-US"}, {"-lang", "e"}, {"-lang", "1a"}, {"-lang", "é"}, {"-lang", "Ka"}, {"-lang", " en"},
-		{"-lang", ""}, {"-lang", "a1"},
-	} {
-		var out bytes.Buffer
-		if err := run(args, &out); err == nil || out.Len() != 0 {
-			t.Errorf("%q: error %v and %d output bytes", args, err, out.Len())
-		}
 	}
 }

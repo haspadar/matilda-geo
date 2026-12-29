@@ -1,8 +1,66 @@
-# German municipalities across two releases
+# Geographic source evidence
 
-GeoNames identified most German municipalities by their official code in both
-comparisons. It also kept former municipalities after a merger. Use the register
-to check administrative changes before assigning a settlement to a municipality.
+This assessment helps an importer distinguish place identity, administrative
+membership and source names before constructing a maintained release.
+The first pilot uses Germany, comparing GV100AD and GeoNames ADM4 observations
+across two dated pairs, with Destatis change records for event evidence.
+The dated comparisons below record the inputs and event evidence.
+The [input preparation](../../../CONTRIBUTING.md#prepare-pinned-german-inputs) reproduces
+the input checks. Input qualification does not establish reviewed place
+identities or a publishable release.
+
+## Munich as a test case
+
+In GeoNames, compare [Munich (2867714)](https://www.geonames.org/2867714/munich.html)
+with [München, Landeshauptstadt (6559171)](https://www.geonames.org/6559171/munich.html).
+The first is a populated place and administrative seat (PPLA). The second is
+a fourth-order administrative division (ADM4). A name match would lose that
+distinction.
+
+The [GeoNames file layout](https://download.geonames.org/export/dump/readme.txt)
+explains a trap for importers. The hierarchy file omits links from populated
+places to administrative units. Country and administrative codes provide
+candidate links, not proof of current membership. Alternate names carry
+language and preferred-name flags in `alternateNamesV2.zip`.
+
+## What each source can establish
+
+| Source | Coverage, names and identifiers | Published updates and deletions |
+| --- | --- | --- |
+| [GeoNames](https://www.geonames.org/export/) | Worldwide place IDs, administrative codes and alternate names. German code gaps are measured below. Retirement does not establish a successor. | [Daily dumps and separate changes and deletions](https://download.geonames.org/export/dump/readme.txt) for places and alternate names. |
+| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access) | Worldwide QIDs, multilingual labels, aliases and catalogue links. P131 may skip a municipal level or retain an indirect path. | [Weekly JSON snapshots](https://www.wikidata.org/wiki/Wikidata:Database_download). Follow [merge redirects](https://www.wikidata.org/wiki/Help:Merge) and distinguish deletion from a missing item in a projection. |
+| [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Elements) | Worldwide place features, local names and boundaries. A point and boundary can represent related objects. Element type and ID identify a source object, not a permanent place. | [Minute, hour and day replication diffs](https://wiki.openstreetmap.org/wiki/Planet.osm/diffs) include deletions. [Replacement elements](https://wiki.openstreetmap.org/wiki/Persistent_Place_Identifier) need reconciliation. |
+| [Germany’s municipal register (GV-ISys)](https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html) | Official municipal names and AGS/ARS codes. It does not enumerate every settlement or translated name. Codes can change without a place disappearing. | Monthly GV100AD files alongside quarterly and annual releases. [Change workbooks](evidence.md#what-happened-to-the-exceptions) identify outgoing codes, destinations and effective dates. |
+| [Regional directories and notices](../settlement-comparison/evidence.md#regional-evidence) | Independent evidence for named localities and dated membership. They do not establish external IDs. | Inspected dated documents, with no confirmed refresh schedule or complete deletion feed. |
+
+These are publication frequencies, not guarantees that each record reflects
+the latest event. OSM coverage and cross-release identity have not been
+measured here. Neither global source coverage nor a maximum acceptable
+correction delay has been established.
+
+## Reuse in API responses and exports
+
+| Source and terms | API responses | Standalone exports |
+| --- | --- | --- |
+| [GeoNames dump](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Provide credit, a license link and an indication of changes through a suitable attribution method. | Preserve those notices with the distributed data, including conversion credit where applicable. |
+| Wikidata structured data [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) | No attribution condition under CC0. Linked external material has separate terms. | CC0 applies to structured data, not every linked document or page text. |
+| OSM [ODbL](https://www.openstreetmap.org/copyright) | Attribution and license notice apply. Obligations for a combined database and its API use remain unresolved. | Attribution, share-alike and database access obligations require assessment for the actual combined export. |
+| Inspected GV100AD releases and change workbooks | Reproduction and distribution with source attribution are permitted by the [release-specific notices](evidence.md#input-versions-and-credits). | Preserve that attribution and verify notices for each additional input release. |
+| Regional sources | Use as corroborating evidence. Redistribution conditions have not been confirmed. | Permission to redistribute the documents or extracted data remains unresolved. |
+
+The [current HTTP contract](../../../api/openapi.yaml) has `sources` strings on place
+cards and `source` strings on membership claims. They do not define a complete
+attribution, license and modification notice. The v2 place export has no such
+fields. Source URLs alone do not close this delivery gap for either API reads
+or independently distributed downloads. No attribution delivery mechanism has
+been agreed, and reuse clearance is incomplete.
+
+## Before an import is adopted
+
+Retain source IDs, input hashes, observation dates and effective dates
+separately. Reconcile code changes, redirects and deletions without automatic
+name-only matches. Report missing codes, stale links and uncertain matches
+separately from confirmed relationships.
 
 ## Nationwide code comparison
 
@@ -60,10 +118,10 @@ The denominator includes historical features. These counts measure code
 availability in the extract, not coverage of all German settlements or
 districts. A matching code cannot establish membership on a particular
 date. Keep missing codes separate from conflicts with the register and
-check transfers against [dated local evidence](SETTLEMENTS.md#regional-evidence).
+check transfers against [dated local evidence](../settlement-comparison/evidence.md#regional-evidence).
 
 Run this query in the same DuckDB session as the
-[municipal projection](IMPORT.md#prepare-the-nationwide-comparisons).
+[municipal projection](../../../CONTRIBUTING.md#prepare-pinned-german-inputs).
 Its temporary table `later` contains one row per source and code for
 the November register and December GeoNames extract.
 
@@ -106,7 +164,7 @@ It cannot independently verify every settlement, including Linda.
 Obergeckler shows why code history matters. GeoNames ID `6554480` changed
 from `07232096` to `07232503` between snapshots. [Destatis event
 07/2025/0004-R][changes25] records the new code and the incorporation of
-Niedergeckler `07232089` on 1 January 2025. That date falls **between** the
+Niedergeckler `07232089` on 1 January 2025. That date falls between the
 first two observations. Their agreement on the old code hides the change.
 
 Seven other continuing ADM4 IDs changed names while keeping their codes.
@@ -115,61 +173,6 @@ The reason for the spelling edits is unverified. No continuing ADM4 ID
 changed its admin3 code. Absence from the ADM4 subset alone does not prove
 that a GeoNames ID was deleted.
 
-## Isolated nationwide release pilot
-
-The nationwide pilot extends the [isolated HTTP trial](IMPORT.md#compare-two-isolated-http-releases)
-with all municipalities in the November 2026 register and selected December
-GeoNames populated places. It validates a temporary catalogue through the
-authenticated in-process HTTP handler. The embedded demo, product import
-command and deployed catalogue remain unchanged.
-
-Prepare the pinned inputs with [project.sql](municipalities/project.sql) as
-described in [the projection instructions](IMPORT.md#prepare-the-nationwide-comparisons).
-Set `NATIONAL_INPUT_DIR` to the absolute directory containing `earlier.csv`,
-`later.csv` and `populated.csv`. From the repository root with the
-[project Go toolchain](../CONTRIBUTING.md#set-up-your-environment), run
-
-```sh
-env NATIONAL_INPUT_DIR=/absolute/path/to/inputs go test -count=1 -v -run '^TestNationalPilot$' ./research/municipalities
-```
-
-The test checks all three CSV digests. Without `NATIONAL_INPUT_DIR` it skips.
-A successful run requires all three inputs. To retain the candidate input JSON, add
-`NATIONAL_OUTPUT=/absolute/path/to/new-candidate.json` to the `env` command.
-Its parent directory must exist. The output path must be absolute and new.
-the test refuses to overwrite an existing file and creates it with mode `0600`
-only after the HTTP checks succeed. The temporary published store is separate
-from this optional output and from any deployed store.
-
-The 29 December 2026 run at code revision `a145572` passed with 88,159 places,
-88,180 observations and a 38,052,834-byte candidate input. Its release version was
-`r1-5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44`.
-The active selection contained 10,743 municipalities, 77,400 settlements,
-twelve Berlin districts and Germany. Three retired municipalities were retained.
-These measurements describe the pinned trial run.
-
-The [test implementation](municipalities/national_test.go) selects GeoNames
-feature codes `PPL`, `PPLA`, `PPLA2`, `PPLA3`, `PPLA4`, `PPLA5`, `PPLC`, `PPLF`
-and `PPLL` from all 82,555 German populated-place rows. It reuses the reviewed
-Munich settlement. Four possible overlaps with reviewed settlements remain
-unresolved: Köttendorf `2885175`, Linda `2877607`, Mechelroda `2872617` and
-Kiliansroda `2890919`. Their GeoNames rows are withheld rather than assigned
-another identity. Other added IDs identify records within the pinned snapshots.
-Cross-release continuity and identity between sources require separate evidence.
-
-The test publishes, activates and loads the candidate in a temporary store,
-checks the input against the release size limit and checks both HTTP versions
-for reviewed cards and successors. It verifies Burgkirchen's country membership
-on the register date and the later evidence gap, a separate Berlin settlement
-without confirmed parents, and an empty Berlin descendant list. V2 additionally checks the
-Berlin subtree and its twelve districts. Register inclusion supports country
-membership on 30 November only. `CountryID` and GeoNames administrative codes
-do not establish additional membership links.
-
-Full settlement membership, district coverage and public adoption remain
-unqualified. The test starts no network listener.
-The [reuse and attribution requirements](SOURCES.md#reuse-in-api-responses-and-exports)
-still apply before serving these combined inputs beyond the trial.
 
 ## Reproduce the comparison
 

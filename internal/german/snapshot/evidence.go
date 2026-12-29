@@ -1,14 +1,13 @@
-package main
+package snapshot
 
 import (
 	"encoding/json"
-	"os"
-	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/geography"
 	"github.com/haspadar/matilda-geo/internal/projection"
 	"github.com/haspadar/matilda-geo/internal/sample/namesdata"
 	"github.com/haspadar/matilda-geo/internal/settlements"
+	"github.com/haspadar/matilda-geo/internal/settlements/data"
 )
 
 const lateGeoNamesRevision = "105818394c11d299b30affbb115e20c9cc6981ee4d10d832a5cdb2e1f07cde70"
@@ -29,11 +28,10 @@ func settlementID(item string) string {
 	return ""
 }
 
-func addLocalNames(t *testing.T, in *projection.Input) {
-	t.Helper()
+func addLocalNames(in *projection.Input) error {
 	records, err := namesdata.Load()
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	for _, r := range records {
 		id := settlementID(r.Item)
@@ -53,6 +51,7 @@ func addLocalNames(t *testing.T, in *projection.Input) {
 		}
 		in.Observations = append(in.Observations, o)
 	}
+	return nil
 }
 
 // GeoNames ADM5 rows checked individually against the Berlin district
@@ -87,15 +86,10 @@ func membershipIn(id string) []geography.Relationship {
 	return []geography.Relationship{{Kind: "membership", Target: id, System: "civil", Level: "municipality"}}
 }
 
-func addMemberships(t *testing.T, in *projection.Input) {
-	t.Helper()
-	raw, err := os.ReadFile("../settlements/sample.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+func addMemberships(in *projection.Input) error {
 	var snapshots []settlements.Snapshot
-	if err = json.Unmarshal(raw, &snapshots); err != nil {
-		t.Fatal(err)
+	if err := json.Unmarshal(data.Sample(), &snapshots); err != nil {
+		return err
 	}
 	for _, s := range snapshots {
 		for _, entry := range s.Directory {
@@ -119,4 +113,5 @@ func addMemberships(t *testing.T, in *projection.Input) {
 				Subject: id, Evidence: e, Relationships: membershipIn(parent)})
 		}
 	}
+	return nil
 }

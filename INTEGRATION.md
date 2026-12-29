@@ -95,7 +95,7 @@ ID breaks ties. Each active place appears once with its matching spellings.
 language, `requested_lang` records a supplied request, and `fallback` signals
 use of the canonical German label. Aliases do not replace missing labels.
 Search uses December 2026 names even when `date` scopes older relationships.
-Historical name observations are in [the offline name trial](research/NAMES.md).
+Historical name observations are in [the pinned name evidence](openspec/specs/localized-names/spec.md#pinned-name-evidence).
 The membership example confirms Linda in Mellingen (`parent_id: "p004"`)
 using direct regional evidence. Status is `confirmed`, `insufficient_evidence`
 or `conflict`. Only confirmed results have `parent_id`; observations and
@@ -104,7 +104,8 @@ their observation date only. Observations do not prove continuity.
 Country-filtered search can omit places found without that filter.
 `/v2/places/p005` returns retired Mechelroda municipality and successor `p004`.
 Descendants follow confirmed links and preserve their parent links.
-[The identity model](research/MODEL.md) explains observations and effective dates.
+[Dated settlement evidence](openspec/specs/settlement-comparison/evidence.md#regional-evidence)
+explains the observed relationships and their effective dates.
 
 ## Export a place selection
 

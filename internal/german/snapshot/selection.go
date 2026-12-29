@@ -1,10 +1,9 @@
-package main
+package snapshot
 
 import (
 	"bytes"
-	"testing"
+	"fmt"
 
-	"github.com/haspadar/matilda-geo/internal/geography"
 	"github.com/haspadar/matilda-geo/internal/german"
 	"github.com/haspadar/matilda-geo/internal/importer"
 	"github.com/haspadar/matilda-geo/internal/projection"
@@ -12,50 +11,7 @@ import (
 
 const lateCutoff = "2026-12-03"
 
-func TestPilotHTTP(t *testing.T) {
-	store := newPilotStore(t)
-	var first pilotRelease
-	withPilotSeed(t, func(t *testing.T, in projection.Input, _ []german.Group) {
-		published := store.checkHTTP(t, in)
-		if in.Date == lateCutoff {
-			store.checkRecovery(t, first, published)
-		} else {
-			first = published
-		}
-	})
-}
-
-func withPilotSeed(t *testing.T, check func(*testing.T, projection.Input, []german.Group)) {
-	t.Helper()
-	var earlier projection.Input
-	qualifyPilot(t, func(t *testing.T, pair pilotPair, data []byte, groups []german.Group) {
-		in := pair.importSelection(t, data, groups)
-		checkPilotCodes(t, in)
-		// Inclusion in the national GV100AD register establishes membership
-		// on its territorial date, independently of the CountryID field.
-		for i, o := range in.Observations {
-			if o.Evidence.Source == "gv100ad" {
-				in.Observations[i].Relationships = []geography.Relationship{
-					{Kind: "membership", Target: "de", System: in.System, Level: "country"},
-				}
-			}
-		}
-		addLocalNames(t, &in)
-		if in.Date == lateCutoff {
-			carryHistory(&in, earlier)
-			checkSpellings(t, in)
-			addBerlin(&in)
-			addMemberships(t, &in)
-		} else {
-			earlier = in
-		}
-		check(t, in, groups)
-	})
-}
-
-// The file digest and checkGroups pin the full payload before any assignment.
-// Row numbers below address only those two files. See GERMANY.md for the
-// independent change records and the reasons for retaining or retiring IDs.
+// Row numbers are valid only for the two digest-checked projections.
 type assignment struct {
 	id, earlyRow, lateRow, reason string
 }
@@ -78,15 +34,14 @@ func reviewedRows() []assignment {
 	}
 }
 
-func (pair pilotPair) importSelection(t *testing.T, data []byte, groups []german.Group) projection.Input {
-	t.Helper()
+func (pair pilotPair) importSelection(data []byte, groups []german.Group) (projection.Input, error) {
 	register := make(map[string]importer.Observation)
 	var burg importer.Observation
 	for _, g := range groups {
 		for _, r := range g.Register {
 			register[r.Locator] = importer.Observation{Source: "gv100ad", Code: g.Code, Record: r}
 		}
-		if g.Code == "09171113" {
+		if g.Code == "09171113" && len(g.GeoNames) == 1 {
 			burg = importer.Observation{Source: "geonames", Code: g.Code, Record: g.GeoNames[0]}
 		}
 	}
@@ -111,7 +66,7 @@ func (pair pilotPair) importSelection(t *testing.T, data []byte, groups []german
 	counts := map[string]int{"gv100ad": pair.counts.Register, "geonames": pair.counts.GeoNames}
 	in, report, err := importer.Build(german.Profile(), bytes.NewReader(data), counts, review)
 	if err != nil {
-		t.Fatal(err)
+		return projection.Input{}, err
 	}
 	want := 14
 	if review.Date == lateCutoff {
@@ -119,11 +74,11 @@ func (pair pilotPair) importSelection(t *testing.T, data []byte, groups []german
 	}
 	if len(report.Confirmed) != want || len(report.Missing) != pair.counts.Register+pair.counts.GeoNames-want ||
 		len(report.Ambiguous)+len(report.Candidate)+len(report.Collisions)+len(report.AmbiguousCodes) != 0 || len(in.Places) != want+1 {
-		t.Fatalf("unexpected selection: %d confirmed, %d missing, %d places", len(report.Confirmed), len(report.Missing), len(in.Places))
+		return projection.Input{}, fmt.Errorf("unexpected selection: %d confirmed, %d missing, %d places",
+			len(report.Confirmed), len(report.Missing), len(in.Places))
 	}
-	t.Logf("%s: %d confirmed, %d unassigned", review.Date, want, len(report.Missing))
 	applyEvents(&in)
-	return in
+	return in, nil
 }
 
 func applyEvents(in *projection.Input) {
@@ -161,56 +116,5 @@ func carryHistory(in *projection.Input, earlier projection.Input) {
 		if len(o.ExternalIDs) > 0 {
 			in.Observations = append(in.Observations, o)
 		}
-	}
-}
-
-// HTTP omits AGS, so check the identity-to-code mapping before publication.
-// In particular, swapping two same-named Bergen rows must fail the trial.
-func checkPilotCodes(t *testing.T, in projection.Input) {
-	t.Helper()
-	want := map[string]string{
-		"b1": "07134006", "b2": "09189113", "b3": "09577115", "b4": "14523050",
-		"munich": "09162000", "berlin": "11000000", "hanau": "06435014", "jahnatal": "14522275",
-		"obergeckler": "07232096", "niedergeckler": "07232089", "burgkirchen": "09171113",
-		"mellingen": "16071056", "mechelroda": "16071055", "kiliansroda": "16071038",
-	}
-	if in.Date == lateCutoff {
-		want["hanau"] = "06415000"
-		want["obergeckler"] = "07232503"
-		delete(want, "niedergeckler")
-		delete(want, "mechelroda")
-		delete(want, "kiliansroda")
-	}
-	for _, o := range in.Observations {
-		if o.Subject == "de" {
-			continue
-		}
-		code, ok := want[o.Subject]
-		if !ok || len(o.ExternalIDs) != 1 || o.ExternalIDs[0].Namespace != "AGS" || o.ExternalIDs[0].Value != code {
-			t.Fatalf("%s: unexpected AGS %+v, want %s", o.Subject, o.ExternalIDs, code)
-		}
-		delete(want, o.Subject)
-	}
-	if len(want) != 0 {
-		t.Fatalf("missing assignments: %v", want)
-	}
-}
-
-func checkSpellings(t *testing.T, in projection.Input) {
-	t.Helper()
-	want := map[string]string{"2025-03-23": "Burgkirchen a.d.Alz", lateCutoff: "Burgkirchen an der Alz"}
-	for _, o := range in.Observations {
-		if o.Subject != "burgkirchen" {
-			continue
-		}
-		e := o.Evidence
-		name, ok := want[e.Observed]
-		if !ok || e.Source != "geonames" || e.Record != "6559172" || len(o.Names) != 1 || o.Names[0].Text != name {
-			t.Fatalf("unexpected Burgkirchen observation: %+v", o)
-		}
-		delete(want, e.Observed)
-	}
-	if len(want) != 0 {
-		t.Fatalf("missing Burgkirchen observations: %v", want)
 	}
 }

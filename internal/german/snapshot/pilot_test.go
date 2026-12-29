@@ -1,10 +1,6 @@
-package main
+package snapshot
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,25 +12,14 @@ type pilotGroup struct {
 	code, status, registerName, geoNamesID, geoNamesName string
 }
 
-type pilotPair struct {
-	file, digest               string
-	registerDate, geoNamesDate string
-	counts                     german.Expected
-	summary                    german.Summary
-	changes                    []pilotGroup
-	absent                     []string
+type pilotCase struct {
+	pilotPair
+	changes []pilotGroup
+	absent  []string
 }
 
-// TestPilotInputs checks observations from Destatis GV100AD and GeoNames ADM4
-// projected by project.sql. See research/GERMANY.md#input-versions-and-credits
-// for sources and attribution. Shared codes are only candidate matches.
-func TestPilotInputs(t *testing.T) {
-	qualifyPilot(t, nil)
-}
-
-type pilotCheck func(*testing.T, pilotPair, []byte, []german.Group)
-
-func qualifyPilot(t *testing.T, check pilotCheck) {
+func pilotDir(t *testing.T) string {
+	t.Helper()
 	dir, set := os.LookupEnv("PILOT_INPUT_DIR")
 	if !set {
 		t.Skip("set PILOT_INPUT_DIR to the absolute directory containing earlier.csv and later.csv")
@@ -43,6 +28,12 @@ func qualifyPilot(t *testing.T, check pilotCheck) {
 		t.Fatal("PILOT_INPUT_DIR must be an absolute path")
 	}
 
+	return dir
+}
+
+func TestPilotInputs(t *testing.T) {
+	dir := pilotDir(t)
+	inputs := pairs()
 	unchanged := []pilotGroup{
 		{"11000000", "shared", "Berlin, Stadt", "6547539", "Berlin"},
 		{"09162000", "shared", "München, Landeshauptstadt", "6559171", "München, Landeshauptstadt"},
@@ -52,12 +43,9 @@ func qualifyPilot(t *testing.T, check pilotCheck) {
 		{"09577115", "shared", "Bergen", "6556927", "Bergen"},
 		{"14523050", "shared", "Bergen", "6548528", "Bergen (Vogtland)"},
 	}
-	for _, pair := range []pilotPair{
+	for _, pair := range []pilotCase{
 		{
-			file: "earlier.csv", digest: "d103aae2df2e802828fe8ae528c991daa913c8d8b6a0ce446c7469ddb4224733",
-			registerDate: "2024-12-31", geoNamesDate: "2025-03-23",
-			counts:  german.Expected{Register: 10752, GeoNames: 10784},
-			summary: german.Summary{Shared: 10749, RegisterOnly: 3, GeoNamesOnly: 35},
+			pilotPair: inputs[0],
 			changes: []pilotGroup{
 				{"06435014", "shared", "Hanau, Brüder-Grimm-Stadt", "6557738", "Hanau"},
 				{"07232096", "shared", "Obergeckler", "6554480", "Obergeckler"},
@@ -71,10 +59,7 @@ func qualifyPilot(t *testing.T, check pilotCheck) {
 			absent: []string{"06415000", "07232503"},
 		},
 		{
-			file: "later.csv", digest: "8f97315d1c5baa077e8e1aababbe618c35cc659adb030180862d3a6986d5cb2d",
-			registerDate: "2026-11-30", geoNamesDate: "2026-12-03",
-			counts:  german.Expected{Register: 10743, GeoNames: 10751},
-			summary: german.Summary{Shared: 10741, RegisterOnly: 2, GeoNamesOnly: 10},
+			pilotPair: inputs[1],
 			changes: []pilotGroup{
 				{"06435014", "geonames_only", "", "6557738", "Hanau"},
 				{"06415000", "register_only", "Hanau, Brüder-Grimm-Stadt", "", ""},
@@ -88,37 +73,18 @@ func qualifyPilot(t *testing.T, check pilotCheck) {
 		},
 	} {
 		if !t.Run(pair.file, func(t *testing.T) {
-			data, report := pair.read(t, dir)
-			pair.checkGroups(t, report.Groups, unchanged)
-			if !t.Failed() && check != nil {
-				check(t, pair, data, report.Groups)
+			_, report, err := pair.read(dir)
+			if err != nil {
+				t.Fatal(err)
 			}
+			pair.checkGroups(t, report.Groups, unchanged)
 		}) {
 			return
 		}
 	}
 }
 
-func (pair pilotPair) read(t *testing.T, dir string) ([]byte, german.Report) {
-	t.Helper()
-	data, err := fs.ReadFile(os.DirFS(dir), pair.file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != pair.digest {
-		t.Fatalf("CSV SHA-256 = %s, want %s", got, pair.digest)
-	}
-	report, err := german.Compare(bytes.NewReader(data), pair.counts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report.Summary != pair.summary || len(report.Collisions) != 0 {
-		t.Fatalf("summary = %+v, collisions = %d, want %+v", report.Summary, len(report.Collisions), pair.summary)
-	}
-	return data, report
-}
-
-func (pair pilotPair) checkGroups(t *testing.T, groups []german.Group, unchanged []pilotGroup) {
+func (pair pilotCase) checkGroups(t *testing.T, groups []german.Group, unchanged []pilotGroup) {
 	t.Helper()
 	var counts german.Expected
 	byCode := make(map[string]german.Group, len(groups))

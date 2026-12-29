@@ -1,6 +1,6 @@
 # Catalogue storage measurements
 
-The fixture generator extends [a synthetic release](../internal/release/testdata/first.json)
+The fixture generator extends [a synthetic release](../../../internal/release/testdata/first.json)
 with settlements under one country. Each additional settlement has two
 labels, a unique record locator and one dated link. Repeated strings
 compress well. A multilingual import with many source revisions may differ.
@@ -62,7 +62,7 @@ Filtering still visits the selected branch, including nonmatching children.
 
 ### German load trial
 
-Use the [December GeoNames conversion](GERMANY.md#input-versions-and-credits)
+Use the [December GeoNames conversion](../source-evaluation/evidence.md#input-versions-and-credits)
 and filter country code to DE. The following two inputs exercise different
 sizes of the same graph. These are capacity fixtures. Source hierarchy
 codes alone do not verify administrative membership.

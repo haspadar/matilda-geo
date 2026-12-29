@@ -11,8 +11,9 @@ import (
 )
 
 func TestExpanded(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
-	if err := run([]string{"-expanded"}, &out); err != nil {
+	if err := run([]string{"settlements", "-expanded"}, nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	var reports []settlements.Report

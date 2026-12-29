@@ -85,4 +85,4 @@ From the repository root with [Go](mise.toml) installed, run the same demo witho
 go run ./cmd/matilda-geo -demo
 ```
 
-[Contributing](CONTRIBUTING.md) · [Storage measurements](research/STORAGE.md) · [Deployment](DEPLOYMENT.md)
+[Contributing](CONTRIBUTING.md) · [Storage measurements](openspec/specs/catalogue-deployment/measurements.md) · [Deployment](DEPLOYMENT.md)

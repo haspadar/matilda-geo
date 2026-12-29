@@ -171,13 +171,52 @@ The offline example requires [Go and Task](CONTRIBUTING.md). Run it from the rep
 task catalogue:import COUNTRY=DE
 ```
 
-Only Germany (`DE`) is supported. Without `CONFIG` and `OUT`, the task runs
+Only Germany (`DE`) is supported. Without `CONFIG`, `SNAPSHOT_DIR` and `OUT`, the task runs
 the bundled offline sample. Each run creates a unique directory under `.reports/`
 containing `candidate.json` and prints the file path to standard error. The sample
-combines credited [municipal observations](research/municipalities/testdata/CREDITS.md)
+combines credited [municipal observations](cmd/catalogue-import/testdata/CREDITS.md)
 with [fictional review decisions and country reference](cmd/catalogue-import/testdata/review.json).
 It demonstrates reconciliation without fetching live data or preparing a
 maintained catalogue for serving.
+
+### Import a pinned German snapshot
+
+Prepare the [three pinned CSV inputs](CONTRIBUTING.md#prepare-pinned-german-inputs)
+and select their directory:
+
+```sh
+task catalogue:import COUNTRY=DE SNAPSHOT_DIR=/path/to/inputs OUT=/path/to/new.json
+```
+
+The equivalent Go command is:
+
+```sh
+go run ./cmd/catalogue-import -country DE -snapshot /path/to/inputs -out /path/to/new.json
+```
+
+Snapshot mode requires `earlier.csv`, `later.csv` and `populated.csv` and
+verifies their pinned hashes. Before writing, it validates the completed
+projection and verifies that the candidate digest matches the pinned
+nationwide release. It constructs the later nationwide pilot
+candidate through the shared importer, retaining reviewed historical records,
+municipalities, selected settlements and the twelve Berlin districts. The
+[qualification evidence](openspec/specs/german-import/evidence.md) describes
+selection, historical measurements and unresolved identity and membership.
+The embedded demo and deployed store remain separate from this candidate.
+
+Supply an unused output path whose parent directory exists. Relative snapshot
+and output paths resolve from the working directory. A
+successful command creates the candidate with mode `0600`, prints its path
+to stderr and leaves stdout empty. Existing files are preserved. `SNAPSHOT_DIR`
+and `CONFIG` select separate input modes and cannot be combined. Both require
+`OUT`. No mode publishes or activates a release.
+
+The [source reuse assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
+records unresolved attribution delivery and regional redistribution rights.
+Qualification remains isolated until those conditions and geographic evidence
+are resolved for the intended publication.
+
+### Import custom reviewed observations
 
 For prepared files, supply both a configuration and an unused output path.
 
@@ -209,14 +248,16 @@ fields are rejected. The selected country must match the configuration and
 review. Invalid custom input does not fall back to the sample. The bundled configuration is
 [`cmd/catalogue-import/testdata/DE.json`](cmd/catalogue-import/testdata/DE.json).
 
-Stdout is a JSON report with `confirmed`, `candidate`, `ambiguous`, `missing`,
-`collisions` and `ambiguous_codes` for codes with multiple records on one
-source side. The sample has two confirmed observations for `p002`, one
-candidate, one ambiguous decision, three missing decisions and no collisions.
-Only confirmed observations enter the candidate. Counts describe observations,
-not distinct municipalities or geographic coverage.
+Sample and custom modes write a reconciliation JSON report to stdout with
+`confirmed`, `candidate`, `ambiguous`, `missing`, `collisions` and
+`ambiguous_codes`. The candidate goes to the selected file and its path to
+stderr. The sample has two confirmed observations for `p002`, one candidate,
+one ambiguous decision, three missing decisions and no collisions. Only
+confirmed observations enter this custom-mode candidate. Counts describe
+source observations. Check the exit status even if a report is printed,
+because validation or writing can still fail.
 
-For another snapshot, follow the [CSV import procedure](research/IMPORT.md).
+For custom CSV input, follow the [projection format](openspec/specs/german-import/evidence.md#german-municipal-projection).
 Supply independently obtained counts of distinct source locators in
 `counts.gv100ad` and `counts.geonames`. Count mismatches, malformed input, mixed
 revisions, conflicting locators and invalid decisions fail the build.
@@ -225,8 +266,7 @@ every change, such as a shortened but valid name on an unreviewed row.
 The revision fields identify the source snapshots, not the CSV bytes.
 
 For custom input, the output directory must exist. Existing files are never replaced.
-Check the exit status even when a report is printed, as validation or writing
-can still fail.
+A nonzero exit indicates failed validation or writing.
 
 The review has `date` (cutoff), `system`, `country` and `decisions`.
 Country evidence supplies `id`, `iso` (`DE`), `name`, `language`, `source`,
@@ -239,11 +279,11 @@ while `ambiguous` requires at least two distinct IDs. Unreviewed observations
 are `missing`. Name or code agreement alone does not establish identity.
 Changed record evidence needs a new review decision.
 
-The candidate contains Germany and confirmed municipalities with names and
-AGS identifiers. Municipal name language remains unknown. It adds no
-settlements, districts, coordinates, administrative memberships or retirement
-history. Country context does not establish membership. Preserve the
-[source credits](research/municipalities/testdata/CREDITS.md) with derived material.
+A custom-mode candidate contains Germany and confirmed municipalities with
+names and AGS identifiers. Municipal name language remains unknown. Custom
+mode does not add settlements, districts, coordinates, administrative memberships
+or retirement history. Country context does not establish membership. Preserve the
+[source credits](cmd/catalogue-import/testdata/CREDITS.md) with derived material.
 
 The command leaves the active store untouched. Identical CSV and review
 inputs produce identical candidate bytes at another unused output path.
@@ -280,7 +320,7 @@ needs within the byte limit. Before using a
 large release, measure peak memory under the intended process or container
 limit while reloading with the previous catalogue still serving requests and
 concurrent `-check` calls. A successful cold start alone does not qualify a
-reload. See [Storage experiments](research/STORAGE.md) for measurement methods.
+reload. See [Storage experiments](openspec/specs/catalogue-deployment/measurements.md) for measurement methods.
 
 The HTTP projection accepts country, municipality, settlement and district
 roles and membership levels country and municipality for one selected system.
@@ -374,7 +414,7 @@ It checks only the selected artifact and the running service.
 In the restored copy, activate the recorded rollback ID, reload and run `-check`
 as above. Compare its HTTP version and required reads with the earlier release's
 expected results. The
-[pilot test](research/IMPORT.md#compare-two-isolated-http-releases) checks the
+[pilot test](openspec/specs/german-import/evidence.md) checks the
 restored data through both HTTP versions in process.
 
 Before rolling back the binary, use the current binary to activate a
