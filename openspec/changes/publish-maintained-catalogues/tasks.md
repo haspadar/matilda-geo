@@ -6,9 +6,9 @@
 
 ## 2. Geographic model
 
-- [ ] 2.1 Map regions, settlements, municipalities and districts to distinct roles with dated relationships.
-- [ ] 2.2 Define provenance, precision and missing values for coordinates, localized names and external IDs.
-- [ ] 2.3 Define compatibility tests for existing reads and any new API fields.
+- [x] 2.1 Map regions, settlements, municipalities and districts to distinct roles with dated relationships.
+- [x] 2.2 Define provenance, precision and missing values for coordinates, localized names and external IDs.
+- [x] 2.3 Define compatibility tests for existing reads and any new API fields.
 
 ## 3. Storage and releases
 
