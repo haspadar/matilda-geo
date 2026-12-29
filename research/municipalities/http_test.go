@@ -11,7 +11,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/haspadar/matilda-geo/internal/api"
 	"github.com/haspadar/matilda-geo/internal/catalogue"
 	"github.com/haspadar/matilda-geo/internal/projection"
 	"github.com/haspadar/matilda-geo/internal/release"
@@ -41,34 +40,32 @@ type pilotResponse struct {
 	Cursor     json.RawMessage `json:"next_cursor"`
 }
 
-func checkPilotHTTP(t *testing.T, dir string, in projection.Input) {
+func (s *pilotStore) checkHTTP(t *testing.T, in projection.Input) {
 	t.Helper()
 	raw, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "candidate.json")
+	path := filepath.Join(s.dir, "candidate.json")
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	version, err := release.Publish(dir, path)
+	version, err := release.Publish(s.dir, path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := release.Activate(dir, version); err != nil {
+	if err := release.Activate(s.dir, version); err != nil {
 		t.Fatal(err)
 	}
-	data, err := release.Load(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handler, err := api.New(data, pilotToken)
-	if err != nil {
-		t.Fatal(err)
-	}
+	s.reload(t, in.Date)
 	for _, prefix := range []string{"/v1", "/v2"} {
+		client := pilotClient{s.handler, version, in.Date, prefix}
+		if in.Date == lateCutoff {
+			client.checkVillage(t, kiliansrodaSearch)
+		} else {
+			s.pending = append(s.pending, client.startSearches(t)...)
+		}
 		t.Run(in.Date+prefix, func(t *testing.T) {
-			client := pilotClient{handler, version, in.Date, prefix}
 			client.checkCards(t)
 			client.checkMembership(t)
 			client.checkLists(t)
@@ -79,12 +76,18 @@ func checkPilotHTTP(t *testing.T, dir string, in projection.Input) {
 	}
 }
 
-func (c pilotClient) get(t *testing.T, path string) pilotResponse {
+func (c pilotClient) request(t *testing.T, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, c.prefix+path, nil)
 	req.Header.Set("Authorization", "Bearer "+pilotToken)
 	res := httptest.NewRecorder()
 	c.handler.ServeHTTP(res, req)
+	return res
+}
+
+func (c pilotClient) get(t *testing.T, path string) pilotResponse {
+	t.Helper()
+	res := c.request(t, path)
 	var got pilotResponse
 	if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &got) != nil ||
 		got.Version != c.version || got.Date != c.date {
@@ -206,35 +209,45 @@ func (c pilotClient) pages(t *testing.T, path string, limit int, incomplete bool
 	base := fmt.Sprintf("%s&limit=%d&version=%s", path, limit, c.version)
 	next := base
 	for {
-		page := c.get(t, next)
 		n := min(limit, len(want))
-		last := n == len(want)
-		if page.Items == nil || len(page.Items) != n || page.Complete == nil || *page.Complete != last ||
-			page.Incomplete == nil || *page.Incomplete != incomplete {
-			t.Fatalf("%s: unexpected page %+v, want %v, last=%t", next, page, want[:n], last)
-		}
-		for i, item := range page.Items {
-			if item.ID != want[i] {
-				t.Fatalf("%s: item %d = %s, want %s", next, i, item.ID, want[i])
-			}
-		}
-		if last {
-			end := "null"
-			if c.prefix == "/v1" {
-				end = `""`
-			}
-			if string(page.Cursor) != end {
-				t.Errorf("%s: final cursor %s, want %s", next, page.Cursor, end)
-			}
+		_, cursor := c.checkPage(t, next, incomplete, want[:n], n == len(want))
+		if cursor == "" {
 			return
 		}
-		var cursor string
-		if json.Unmarshal(page.Cursor, &cursor) != nil || cursor == "" {
-			t.Fatalf("%s: invalid continuation %s", next, page.Cursor)
-		}
-		next = base + "&cursor=" + url.QueryEscape(cursor)
+		next = base + cursor
 		want = want[n:]
 	}
+}
+
+func (c pilotClient) checkPage(t *testing.T, path string, incomplete bool, want []string, last bool) ([]catalogue.Place, string) {
+	t.Helper()
+	page := c.get(t, path)
+	if page.Items == nil || len(page.Items) != len(want) || page.Complete == nil || *page.Complete != last ||
+		page.Incomplete == nil || *page.Incomplete != incomplete {
+		t.Fatalf("%s: unexpected page %+v, want %v, last=%t", path, page, want, last)
+	}
+	ids := make([]string, len(page.Items))
+	for i, item := range page.Items {
+		ids[i] = item.ID
+	}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("%s: got IDs %v, want %v", path, ids, want)
+	}
+	if last {
+		end := "null"
+		if c.prefix == "/v1" {
+			end = `""`
+		}
+		if string(page.Cursor) != end {
+			t.Errorf("%s: final cursor %s, want %s", path, page.Cursor, end)
+		}
+		return page.Items, ""
+	}
+	var cursor string
+	if json.Unmarshal(page.Cursor, &cursor) != nil || cursor == "" {
+		t.Fatalf("%s: invalid continuation %s", path, page.Cursor)
+	}
+	return page.Items, "&cursor=" + url.QueryEscape(cursor)
 }
 
 func (c pilotClient) checkBerlin(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 const lateCutoff = "2026-12-03"
 
 func TestPilotHTTP(t *testing.T) {
-	dir := t.TempDir()
+	store := newPilotStore(t)
 	var earlier projection.Input
 	qualifyPilot(t, func(t *testing.T, pair pilotPair, data []byte, groups []german.Group) {
 		in := pair.importSelection(t, data, groups)
@@ -36,7 +36,7 @@ func TestPilotHTTP(t *testing.T) {
 		} else {
 			earlier = in
 		}
-		checkPilotHTTP(t, dir, in)
+		store.checkHTTP(t, in)
 	})
 }
 
