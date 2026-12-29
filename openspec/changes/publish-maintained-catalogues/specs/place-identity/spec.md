@@ -58,6 +58,11 @@ the release cutoff.
 - **WHEN** a complete WGS84 pair contains zero and no stated accuracy
 - **THEN** the point retains its purpose and unknown accuracy without estimating it from decimal places
 
+#### Scenario: The source gives an invalid accuracy
+
+- **WHEN** a horizontal accuracy in metres is negative or non-finite
+- **THEN** validation rejects the value instead of converting it to unknown or zero
+
 #### Scenario: A point cannot be represented
 
 - **WHEN** a coordinate is non-finite or outside the inclusive latitude or longitude range
