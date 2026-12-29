@@ -23,6 +23,13 @@ release SHALL be recoverable without renumbering places.
 - **WHEN** a source import stops before validation completes
 - **THEN** clients can still read the previous complete catalogue
 
+#### Scenario: Recover the pilot after switching releases
+
+- **WHEN** the operator reselects and reloads the earlier release
+- **THEN** both HTTP versions return its original IDs, roles and dated relationships
+- **AND** restoring the pre-rollback selector and manifests into an empty store reproduces the later release without reimport
+- **AND** the restored store still supports rollback to the earlier release
+
 ### Requirement: Preserve consumer references during adoption
 
 A country SHALL switch only after comparison of existing and proposed

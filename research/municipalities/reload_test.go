@@ -36,7 +36,7 @@ func newPilotStore(t *testing.T) *pilotStore {
 	return s
 }
 
-func (s *pilotStore) reload(t *testing.T, date string) {
+func (s *pilotStore) reloadBetweenPages(t *testing.T, date string) {
 	t.Helper()
 	if date == lateCutoff && len(s.pending) != 4 {
 		t.Fatal("expected pinned and implicit continuations for both API versions")
@@ -44,14 +44,19 @@ func (s *pilotStore) reload(t *testing.T, date string) {
 	for _, next := range s.pending {
 		next.client.checkVillage(t, next.path)
 	}
+	s.load(t)
+	for _, next := range s.pending {
+		next.checkUnavailable(t)
+	}
+}
+
+func (s *pilotStore) load(t *testing.T) {
+	t.Helper()
 	data, err := release.Load(s.dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.current = data
-	for _, next := range s.pending {
-		next.checkUnavailable(t)
-	}
 }
 
 func (c pilotClient) startSearches(t *testing.T) []pilotContinuation {
