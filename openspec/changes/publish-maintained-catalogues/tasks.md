@@ -44,5 +44,5 @@
 
 ## 8. Routine operation
 
-- [ ] 8.1 Schedule source refreshes and monitor freshness, coverage changes, conflicts and failed publications.
+- [ ] 8.1 Configure monthly and on-demand refreshes. Verify unchanged runs, alerts and preservation of the active release. Monitor freshness, coverage changes, conflicts and failed publications.
 - [ ] 8.2 Define retention and recovery targets. Rehearse restoring a known release from backup.

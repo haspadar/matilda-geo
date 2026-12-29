@@ -67,3 +67,25 @@ selection intact.
 
 - **WHEN** the input has an English label tagged EN and the client requests en
 - **THEN** the projection returns that label without fallback and the original observation retains its source spelling
+
+### Requirement: Refresh maintained catalogues monthly
+
+The importer SHALL check all configured sources once per calendar month,
+independently of application deployments. Operators SHALL be able to run
+the same refresh on demand through Task. Both paths SHALL use the same
+validation and publication rules.
+
+#### Scenario: An operator requests an early refresh
+
+- **WHEN** an operator runs a refresh between monthly checks
+- **THEN** the importer checks all configured sources and the next scheduled check stays in place
+
+#### Scenario: The check finds no changes
+
+- **WHEN** a refresh finds no changes to catalogue data or its supporting evidence
+- **THEN** the check records its completion without publishing a release or changing the active version
+
+#### Scenario: A refresh needs review
+
+- **WHEN** validation flags a suspicious coverage change or an unresolved conflict that blocks publication
+- **THEN** the importer alerts the operator with the reason and keeps the previous release active
