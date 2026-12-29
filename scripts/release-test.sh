@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Exercise local deployment gates without a network or a Docker engine.
+set -euo pipefail
+
+release=$(cd "$(dirname "$0")" && pwd)/release.sh
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+cat >"$tmp/bin/git" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$*" in
+    'rev-parse HEAD') printf '%s\n' "$HEAD_SHA" ;;
+    'branch --show-current') printf '%s\n' "$BRANCH" ;;
+    'status --porcelain') printf '%s' "$DIRTY" ;;
+    clone*) printf 'build\n' >>"$BOUNDARY"; exit 86 ;;
+    *) printf 'Unexpected git arguments: %s\n' "$*" >&2; exit 99 ;;
+esac
+FAKE
+cat >"$tmp/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 4 && $3 == --jq ]] || exit 99
+case "${2:-}" in
+    *'/actions/workflows/checks.yml/runs?'*)
+        status=completed conclusion=success
+        case "$CHECKS" in
+            success) ;;
+            failed) conclusion=failure ;;
+            pending) status=in_progress ;;
+            missing) printf '{"workflow_runs":[]}' | jq -r "$4"; exit ;;
+            unavailable) printf 'API unavailable\n' >&2; exit 1 ;;
+            *) exit 99 ;;
+        esac
+        printf '{"workflow_runs":[{"status":"%s","conclusion":"%s","head_sha":"%s"}]}' \
+            "$status" "$conclusion" "$CHECK_SHA" | jq -r "$4" ;;
+    */git/ref/heads/main) printf '{"object":{"sha":"%s"}}' "$REMOTE_SHA" | jq -r "$4" ;;
+    *) printf 'Unexpected gh arguments: %s\n' "$*" >&2; exit 99 ;;
+esac
+FAKE
+cat >"$tmp/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "${0##*/}" >>"$BOUNDARY"
+exit 99
+FAKE
+cp "$tmp/bin/ssh" "$tmp/bin/docker"
+chmod +x "$tmp/bin/"*
+export PATH="$tmp/bin:$PATH" BOUNDARY="$tmp/boundary"
+export HEAD_SHA=1111111111111111111111111111111111111111
+other=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+# Each row removes one prerequisite from an otherwise valid deployment.
+while IFS='|' read -r scenario message; do
+    export BRANCH=main DIRTY='' CHECKS=success CHECK_SHA="$HEAD_SHA" REMOTE_SHA="$HEAD_SHA" DEPLOY_HOST=catalogue
+    case "$scenario" in
+        failed|pending|missing|unavailable) CHECKS=$scenario ;;
+        wrong-check-sha) CHECK_SHA=$other ;;
+        wrong-upstream-sha) REMOTE_SHA=$other ;;
+        dirty) DIRTY='?? local-data' ;;
+        branch) BRANCH=topic ;;
+        invalid-alias) DEPLOY_HOST='catalogue extra' ;;
+        valid) ;;
+        *) exit 99 ;;
+    esac
+    : >"$BOUNDARY"
+    result=0
+    (cd "$tmp" && bash "$release" deploy) >"$tmp/output" 2>&1 || result=$?
+    if [[ $scenario == valid ]]; then
+        # A positive control proves that the fakes do not reject all inputs.
+        [[ $result == 86 && $(cat "$BOUNDARY") == build ]] || {
+            printf 'Valid prerequisites did not reach the build gate\n' >&2; exit 1;
+        }
+    else
+        if [[ $result != 1 || -s $BOUNDARY ]] || ! grep -Fxq "$message" "$tmp/output"; then
+            printf 'Unexpected result for %s (exit %s)\n' "$scenario" "$result" >&2
+            cat "$tmp/output" >&2
+            cat "$BOUNDARY" >&2
+            exit 1
+        fi
+    fi
+    printf 'PASS %s\n' "$scenario"
+done <<'CASES'
+failed|Expected successful push checks for the current upstream main revision
+pending|Expected successful push checks for the current upstream main revision
+missing|Expected successful push checks for the current upstream main revision
+unavailable|API unavailable
+wrong-check-sha|Expected successful push checks for the current upstream main revision
+wrong-upstream-sha|Expected successful push checks for the current upstream main revision
+dirty|Clean the checkout before deployment
+branch|Deploy from main only
+invalid-alias|Set DEPLOY_HOST to a single SSH alias
+valid|
+CASES

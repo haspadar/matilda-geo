@@ -2,7 +2,7 @@
 
 ## Set up your environment
 
-Install Git and a C compiler for Go's race detector. Use the versions of Go,
+Install Git, jq and a C compiler for Go's race detector. Use the versions of Go,
 Task, Gitleaks and ShellCheck listed in [mise.toml](mise.toml).
 
 If you use mise, review the configuration before trusting it. Run these commands

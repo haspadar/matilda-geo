@@ -35,7 +35,8 @@ tasks:
       - sh -n scripts/go-check.sh
       - bash -n scripts/release.sh
       - bash -n scripts/release-host.sh
-      - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/release.sh scripts/release-host.sh
+      - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh
+      - bash scripts/release-test.sh
       - .tools/actionlint-v1.7.12/actionlint
   hooks-install:
     cmds:

@@ -26,7 +26,8 @@ image and test anonymous rejection and authenticated catalogue reads.
 
 Switches SHALL be serialized. A failed replacement SHALL restore the
 previous service when available and report failure. Operators SHALL be
-able to restore the previous image without rebuilding it.
+able to restore the previous image without rebuilding it. Keep up to five
+verified releases, including the current image.
 
 #### Scenario: The replacement cannot serve requests
 

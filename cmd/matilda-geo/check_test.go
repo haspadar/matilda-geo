@@ -34,27 +34,8 @@ func TestCheckCatalogue(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet || r.RequestURI != "/v1/countries" || r.Header.Get("Authorization") != "Bearer "+token {
-					t.Error("unexpected request or credentials")
-				}
-				if tc.name == "truncated transfer" {
-					w.Header().Set("Content-Length", "1000")
-				}
-				if tc.status == http.StatusFound {
-					w.Header().Set("Location", "/redirected")
-				}
-				w.WriteHeader(tc.status)
-				if _, err := io.WriteString(w, tc.body); err != nil {
-					t.Error(err)
-				}
-			}))
-			defer server.Close()
-			addr, ok := server.Listener.Addr().(*net.TCPAddr)
-			if !ok {
-				t.Fatal("expected a TCP listener")
-			}
-			err := checkCatalogue(t.Context(), addr.Port, token)
+			port := serveProbe(t, token, tc.name, tc.status, tc.body)
+			err := checkCatalogue(t.Context(), port, token)
 			if (err == nil) != tc.healthy || (err != nil && strings.Contains(err.Error(), token)) {
 				t.Fatal("incorrect health result or disclosed credentials")
 			}
@@ -74,4 +55,29 @@ func TestCheckRequiresToken(t *testing.T) {
 	if err := checkCatalogue(t.Context(), 0, ""); err == nil || !strings.Contains(err.Error(), "missing bearer token") {
 		t.Fatal("expected a configuration error before connecting")
 	}
+}
+
+func serveProbe(t *testing.T, token, name string, status int, body string) int {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.RequestURI != "/v1/countries" || r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("unexpected request or credentials")
+		}
+		if name == "truncated transfer" {
+			w.Header().Set("Content-Length", "1000")
+		}
+		if status == http.StatusFound {
+			w.Header().Set("Location", "/redirected")
+		}
+		w.WriteHeader(status)
+		if _, err := io.WriteString(w, body); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(server.Close)
+	addr, ok := server.Listener.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatal("expected a TCP listener")
+	}
+	return addr.Port
 }
