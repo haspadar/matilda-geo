@@ -24,14 +24,23 @@ task tools
 task hooks-install
 ```
 
+`task tools` verifies the installed toolchain versions, installs the pinned Go
+analysis and OpenAPI tools into `.tools/`, and downloads module dependencies.
+
 The pre-commit hook checks staged changes for whitespace errors and secrets.
 Git needs Gitleaks on its `PATH`, even when you commit from an editor.
 
 ## Check your changes
 
-Run `task check` before opening a pull request. It checks secrets,
-infrastructure, Go formatting and lint rules, tests with the race detector,
-the build and known vulnerabilities.
+`task check` checks secrets, infrastructure, Go formatting and lint rules,
+tests with the race detector, the build and known vulnerabilities. It also
+validates [api/openapi.yaml](api/openapi.yaml) and checks compatibility with
+the base revision's contract when one exists. An unavailable base revision
+fails the check. Locally, the base is the merge base with `origin/main`;
+the remote-tracking ref must exist.
+
+`task contract` runs OpenAPI validation and compatibility checks separately.
+Both supported HTTP versions share this manually maintained contract.
 
 Run `task diagnose` for a separate report on code size and complexity.
 

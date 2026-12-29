@@ -6,11 +6,18 @@ dated administrative relationships. It serves the embedded German sample
 or worldwide catalogue. The service does not import live data or persist changes.
 Only the embedded catalogue version is available.
 
+The [OpenAPI 3.1 contract](api/openapi.yaml) describes all five GET operations,
+parameters, response schemas and error codes for `/v1` and `/v2`. The examples
+below use v2. Both versions use the same catalogue, filters, ordering and access
+policy. The path selects the HTTP version; the `version` query parameter selects
+the catalogue version. Unversioned and unsupported paths return 404 without a
+redirect after authentication.
+
 ## Start locally
 
-Set up Go as described in [Contributing](CONTRIBUTING.md). From the repository
-root, build and start the service, then make an authenticated GET request.
-The following commands use a POSIX shell and keep the token in one session.
+[Contributing](CONTRIBUTING.md) lists the required Go version. These POSIX shell
+commands build and start the service from the repository root, with the token
+kept in one session.
 
 ```sh
 mkdir -p .reports
@@ -21,68 +28,49 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 ```
 
-Wait for `Listening on http://127.0.0.1:8080` before sending the token.
-If the port is busy, choose a free port and update the URLs below.
+`Listening on http://127.0.0.1:8080` confirms the service is accepting requests.
 
 ```sh
 curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v1/countries'
+  'http://127.0.0.1:8080/v2/countries'
 ```
 
 The response contains `version: "de-demo-1"`, `reference_date: "2026-12-03"`
-and Germany (`id: "p001"`, `iso: "DE"`) in `items`.
-Keep the process running for the examples below, then stop it
-with `kill "$pid"` and clear the trap with `trap - EXIT`.
+and Germany (`id: "p001"`, `iso: "DE"`) in `items`. The final page has
+`complete: true` and `next_cursor: null`. The remaining examples use the same
+process; `kill "$pid"` stops it and `trap - EXIT` clears the cleanup trap.
 
 Without a port setting, the service uses 8080. Set `MATILDA_GEO_PORT` to
-change the default, or use `-port 8081` to override it explicitly. Update the
-request URLs to match the selected port. For remote deployment settings,
+change the default, or use `-port 8081` to override it explicitly; request URLs
+must use the selected port. For remote deployment settings,
 see [Deploying](DEPLOYMENT.md). The service binds only to IPv4
-loopback and provides plain HTTP for local use. All endpoints require a
-single `Authorization: Bearer <token>` header. Missing or invalid tokens
-prevent startup. Tokens must contain 32–128 ASCII letters or digits.
-Keep the generated token private.
+loopback and provides plain HTTP for local use. Every request, including each
+continuation page, requires a single `Authorization: Bearer <token>` header.
+A missing or invalid `MATILDA_GEO_TOKEN` prevents startup. Tokens must contain
+32–128 ASCII letters or digits and must remain private.
 
-## Read operations
+## Catalogue IDs and dated relationships
 
-All paths accept GET at `http://127.0.0.1:8080`, with optional `version=de-demo-1`
-and `lang`, a case-insensitive two-letter ASCII
-language code. Omitting `version` selects the available version. No other
-version is retained.
+Catalogue IDs are opaque and remain the references stored by an application.
+Names and external codes can change. Retired IDs remain readable and are not
+redirected to successors. Omitting `version` selects the available catalogue;
+no previous catalogue version is retained.
 
-| Path | Parameters | Result |
-| --- | --- | --- |
-| `/v1/countries` | `limit`, `cursor` | Active countries |
-| `/v1/places/{id}` | Only common parameters | Card including status, history, sources and successors |
-| `/v1/search` | Required `q`; optional `role`, `country`, `ancestor`, `date`, `limit`, `cursor` | Active places matching a recorded name prefix |
-| `/v1/places/{id}/membership` | Required `level`, `date` | Membership evidence at that level and date |
-| `/v1/places/{id}/descendants` | Required `date`; optional `depth`, `limit`, `cursor` | Confirmed descendants, excluding the root |
-
-Dates use `YYYY-MM-DD`. Search defaults to the reference date. Membership
-and descendants require an explicit date. Roles are `country`,
-`municipality` and `settlement`. Membership levels are `country` and
-`municipality`. `country` takes a country catalogue ID, not an ISO code.
-`ancestor` takes a country or municipality ID. Both filters follow confirmed
-paths on the date, rather than the contextual `country_id` field.
-`depth=1` means immediate children. Omit depth for all confirmed descendants.
-A supplied depth must be positive.
-Place and membership responses contain `version`, `reference_date` and
-`data`. Lists contain `version`, `reference_date`, `items`, `complete`,
-`coverage_incomplete` and `next_cursor`. Summaries expose `id`, `role` and
-`display`, with optional `iso`, `country_id`, confirmed `parents` and search
-`matches`. Save opaque catalogue IDs rather than names or external codes.
-Retired IDs remain readable and are not redirected to successors.
+Search defaults to the reference date. Membership and descendants require an
+explicit date. The `country` search filter takes a catalogue ID, not an ISO
+code. Country and ancestor filters follow confirmed paths on that date;
+the contextual `country_id` field does not prove a relationship.
 
 ## Names and sample evidence
 
 ```sh
 curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v1/search?q=muen&lang=ru&limit=1'
+  'http://127.0.0.1:8080/v2/search?q=muen&lang=ru&limit=1'
 curl --fail-with-body --silent --show-error \
   -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v1/places/p009/membership?level=municipality&date=2026-01-01'
+  'http://127.0.0.1:8080/v2/places/p009/membership?level=municipality&date=2026-01-01'
 ```
 
 Search returns Munich municipality `p002` displayed as `Мюнхен`, matching
@@ -95,55 +83,63 @@ ID breaks ties. Each active place appears once with its matching spellings.
 language, `requested_lang` records a supplied request, and `fallback` signals
 use of the canonical German label. Aliases do not replace missing labels.
 Search uses December 2026 names even when `date` scopes older relationships.
-See [the offline name trial](research/NAMES.md) for historical name observations.
+Historical name observations are in [the offline name trial](research/NAMES.md).
 The membership example confirms Linda in Mellingen (`parent_id: "p004"`)
 using direct regional evidence. Status is `confirmed`, `insufficient_evidence`
-or `conflict`. Only confirmed results have `parent_id`. Applicable evidence
-is in `claims`, while `other_claims` preserves other observations,
-source-parent statements and inferences without treating them as proof.
-Intervals include `from` and exclude `until`. Without a known start, they do
-not prove dates before `observed`. Open-ended intervals stop supporting dates
-at the reference date. Snapshots support only their observation date.
-Köttendorf (`p010`) is confirmed on `2025-06-01` and `2026-01-01`, but returns
-`insufficient_evidence` on `2025-11-01`. Observations do not prove continuity.
-
-`country_id: "p001"` records German sample context, not a confirmed path.
-Munich's shared Wikidata item supplies names for both roles but does not
-prove municipal membership for settlement `p003`. Country-filtered search
-can omit places found without that filter. `/v1/places/p005` returns retired
-Mechelroda municipality and successor `p004`. Descendants follow confirmed
-links and preserve their parent links. See [the identity model](research/MODEL.md)
-for the distinction between identity, observations and effective dates.
+or `conflict`. Only confirmed results have `parent_id`; observations and
+inferences in `other_claims` do not establish membership. Snapshots support
+their observation date only. Observations do not prove continuity.
+Country-filtered search can omit places found without that filter.
+`/v2/places/p005` returns retired Mechelroda municipality and successor `p004`.
+Descendants follow confirmed links and preserve their parent links.
+[The identity model](research/MODEL.md) explains observations and effective dates.
 
 ## Pagination and failures
 
-`limit` defaults to 20 and accepts 1–100. Copy `next_cursor` into `cursor`
-on the same path with all other query parameters unchanged, including
-`version`, `lang` and `limit`. Keep omitted parameters omitted. Each opaque
-cursor expires after 15 minutes and is invalidated by a service restart.
-Restart from the first page with the same version if it remains available.
-`complete: true` ends pagination. `coverage_incomplete: true` separately
-warns of gaps or disputes. Even complete results cover only this sample.
-Never treat a failed page as completion or delete references because of it.
+`limit` defaults to 20 and accepts 1–100. A continuation uses `next_cursor`
+as `cursor` on the same path with all other query parameters unchanged,
+including `version`, `lang` and `limit`. Omitted parameters stay omitted.
+Cursors cannot be transferred between HTTP versions, operations or queries.
+Each cursor expires after 15 minutes. A service restart invalidates existing
+cursors with `invalid_cursor`; an expired cursor returns `expired_cursor`.
+Either condition requires discarding the partial list and restarting without
+a cursor, with the same catalogue version if it remains available.
 
-Handler errors are JSON objects such as `{"error":"invalid_request"}`.
-| HTTP status | Error codes | Client action |
-| --- | --- | --- |
-| 400 | `invalid_request`, `invalid_cursor` | Correct input or restart pagination |
-| 401 | `unauthorized` | Supply the configured Bearer token |
-| 404 | `not_found`, `unknown_place` | Check the path or referenced ID |
-| 405 | `method_not_allowed` | Use GET |
-| 409 | `hierarchy_cycle` | Treat traversal as failed |
-| 410 | `expired_cursor`, `version_unavailable` | Restart pagination or explicitly choose an available version |
-| 503 | `temporary_failure` | Retry without treating failure as an empty result |
+The embedded data stays unchanged during a process lifetime. Countries and
+descendants are ordered by ID; search uses the ranking above, with ID breaking
+ties. Unchanged queries therefore page through a stable result without gaps
+or duplicates. On v2, `next_cursor: null` and `complete: true` end pagination;
+an empty result has `items: []`. `coverage_incomplete: true` separately warns
+of gaps or disputes, even on a final page. Complete results cover only this
+sample. Failed pages do not mean completion or justify deleting saved IDs.
 
-A restart makes old cursors `invalid_cursor`. Unknown, duplicate or blank
-parameters are rejected. Raw queries are limited to 4096 bytes without a
-cursor and 4608 with one. Cursors are limited to 512 bytes. The Go HTTP server uses a 16 KiB
-header budget with additional parsing space. It may reject oversized or
-malformed requests before routing, for example with HTTP 431 and plain text.
-API responses use JSON and `Cache-Control: no-store`. The [API requirements](openspec/specs/catalogue-api/spec.md)
-define behavior independently of this transport.
+V2 application errors use `application/problem+json`, for example:
+
+```json
+{"type":"about:blank","title":"Bad Request","status":400,"code":"invalid_request"}
+```
+
+`title` is the HTTP status text and `status` matches the response status.
+Clients distinguish causes by `code`. Invalid input requires correction;
+`unauthorized` requires the configured token. `unknown_place` identifies a
+missing saved ID. `hierarchy_cycle` means traversal failed; `temporary_failure`
+can be retried without treating it as an empty result. Catalogue replacement
+is handled below. The OpenAPI contract lists all statuses, codes and limits.
+
+API responses use `Cache-Control: no-store`. The Go HTTP server can reject
+oversized or malformed requests before routing, such as HTTP 431 with plain
+text; such responses do not follow the application error schema.
+
+## Migrating from v1 to v2
+
+V1 remains supported with the same five operations and behavior. Its application
+errors retain `{"error":"invalid_request"}` and its final `next_cursor` remains
+an empty string. V2 changes those errors to problem details and the final cursor
+to `null`; catalogue IDs, data, filters, status codes and error codes stay the same.
+
+A client switches request paths from `/v1/` to `/v2/`, reads failures from `code`
+and accepts `null` at the end of pagination. Any partial v1 list and its cursor
+are discarded before starting the v2 list. Saved place IDs remain valid.
 
 ## Migrating saved references
 
