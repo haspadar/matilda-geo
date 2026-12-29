@@ -76,7 +76,7 @@ func (in Input) records() (map[string]*catalogue.Record, error) {
 			return nil, fmt.Errorf("invalid place ID %q", p.ID)
 		}
 		switch p.Role {
-		case geography.Country, geography.Municipality, geography.Settlement:
+		case geography.Country, geography.Municipality, geography.Settlement, geography.District:
 		default:
 			return nil, fmt.Errorf("unsupported role %q for %q", p.Role, p.ID)
 		}

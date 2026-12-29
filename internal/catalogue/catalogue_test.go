@@ -36,6 +36,8 @@ func record(id, role, text string) catalogue.Record {
 func TestRejectedQueries(t *testing.T) {
 	c := catalogue.New([]catalogue.Record{record("a", "settlement", "Iff")}, nil)
 	for _, q := range []catalogue.Query{
+		{Operation: "export", ID: "a", Scope: "all"}, {Operation: "export", ID: "a", Role: "region"},
+		{Operation: "export", ID: "a", Date: catalogue.ReferenceDate}, {Operation: "export", ID: "a", Depth: 1},
 		{}, {Operation: "place", ID: "A"}, {Operation: "place", ID: strings.Repeat("a", 65)},
 		{Operation: "countries", Lang: "é"}, {Operation: "descendants", ID: "a", Depth: -1, Date: catalogue.ReferenceDate},
 		{Operation: "descendants", ID: "a"}, {Operation: "membership", ID: "a", Level: "district", Date: catalogue.ReferenceDate},
@@ -48,6 +50,7 @@ func TestRejectedQueries(t *testing.T) {
 		}
 	}
 	for _, q := range []catalogue.Query{
+		{Operation: "export", ID: "b"},
 		{Operation: "place", ID: "b"}, {Operation: "search", Q: "I", Country: "b"}, {Operation: "search", Q: "I", Ancestor: "b"},
 	} {
 		if _, err := c.Read(q); !errors.Is(err, catalogue.ErrUnknown) {

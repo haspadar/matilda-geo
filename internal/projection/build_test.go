@@ -221,3 +221,18 @@ func TestCountryDisplayLimit(t *testing.T) {
 		t.Fatal("accepted an 8193-byte country display")
 	}
 }
+
+func TestDistrictIsALeaf(t *testing.T) {
+	in := sample()
+	in.Places[1].Role = geography.Municipality
+	in.Places = append(in.Places, projection.Place{ID: "d", Role: geography.District})
+	district := observation("d", "East")
+	district.Relationships = []geography.Relationship{{Kind: "membership", System: in.System, Level: "municipality", Target: "b"}}
+	in.Observations = append(in.Observations, district)
+	got := read(t, in, catalogue.Query{Operation: "export", ID: "b", Scope: "descendants"})
+	if len(got.Items) != 1 || got.Items[0].ID != "d" || got.Items[0].Role != "district" {
+		t.Fatal(got)
+	}
+	in.Observations[1].Relationships = []geography.Relationship{{Kind: "membership", System: in.System, Level: "district", Target: "d"}}
+	reject(t, in)
+}

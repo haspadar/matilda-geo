@@ -3,7 +3,6 @@ package catalogue
 
 import (
 	"errors"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -34,6 +33,7 @@ type Catalogue struct {
 	records                map[string]Record
 	ids                    []string
 	evidence               map[relationship][]Claim
+	snapshot               graph
 }
 
 // New copies the embedded records. The first label is the canonical one.
@@ -60,17 +60,43 @@ func NewRelease(version, date string, records []Record, claims []Claim) *Catalog
 		record.Successors = slices.Clone(record.Successors)
 		c.records[record.ID] = record
 	}
-	c.ids = slices.Sorted(maps.Keys(c.records))
 	for _, claim := range claims {
 		key := relationship{claim.Child, claim.Level}
 		c.evidence[key] = append(c.evidence[key], claim)
 	}
+	c.snapshot = c.on(date)
+	c.prepareSharedReads()
 	return c
 }
 
+// Districts are leaves. Keep their resolved links in the export snapshot
+// only, so historical reads cannot see even a gap caused by a district.
+func (c *Catalogue) prepareSharedReads() {
+	for key := range c.evidence {
+		if c.isDistrict(key.child) {
+			delete(c.evidence, key)
+		}
+	}
+	for id, record := range c.records {
+		if record.Role == "district" {
+			continue
+		}
+		c.ids = append(c.ids, id)
+		if len(record.Successors) > 0 {
+			record.Successors = slices.DeleteFunc(record.Successors, c.isDistrict)
+			c.records[id] = record
+		}
+	}
+	slices.Sort(c.ids)
+}
+
+func (c *Catalogue) isDistrict(id string) bool {
+	return c.records[id].Role == "district"
+}
+
 type Query struct {
-	Operation, ID, Lang, Date, Level, Q, Role, Country, Ancestor string
-	Depth                                                        int
+	Operation, ID, Lang, Date, Level, Q, Role, Country, Ancestor, Scope string
+	Depth                                                               int
 }
 
 // Detail limits single-record responses to the two catalogue read models.
@@ -111,6 +137,9 @@ func (c *Catalogue) Read(q Query) (Result, error) {
 		q.Date = c.referenceDate
 	}
 	q.Lang = strings.ToLower(q.Lang)
+	if q.Operation == "export" {
+		return c.export(q)
+	}
 	if q.Operation == "membership" {
 		key := relationship{q.ID, q.Level}
 		return Result{Detail: key.resolve(c.evidence[key], q.Date, c.referenceDate)}, nil
@@ -158,6 +187,8 @@ func (c *Catalogue) validate(q Query) error {
 		return ErrInvalid
 	}
 	switch q.Operation {
+	case "export":
+		return c.validateExport(q)
 	case "countries":
 		return nil
 	case "membership":
@@ -178,6 +209,13 @@ func (c *Catalogue) validate(q Query) error {
 }
 
 func (c *Catalogue) checkID(id string) error {
+	if c.isDistrict(id) {
+		return ErrUnknown
+	}
+	return c.checkReleaseID(id)
+}
+
+func (c *Catalogue) checkReleaseID(id string) error {
 	if !identifier.MatchString(id) {
 		return ErrInvalid
 	}
