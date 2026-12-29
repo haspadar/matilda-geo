@@ -132,3 +132,30 @@ func BenchmarkReload(b *testing.B) {
 		previous = next
 	}
 }
+
+// Keep the selected branch fixed while the rest of the country grows.
+func BenchmarkDistrictExport(b *testing.B) {
+	for _, count := range []int{2000, 22000} {
+		b.Run(fmt.Sprint(count), func(b *testing.B) {
+			in := synthetic(b, count)
+			in.Places[1].Role = geography.Municipality
+			for i := 2; i < 14; i++ {
+				in.Places[i].Role = geography.District
+				in.Observations[i].Relationships = []geography.Relationship{
+					{Kind: "membership", Target: "s", Level: "municipality", System: in.System},
+				}
+			}
+			c, err := projection.Build("bench", in)
+			if err != nil {
+				b.Fatal(err)
+			}
+			q := catalogue.Query{Operation: "export", ID: "s", Scope: "descendants", Role: "district", Lang: "de"}
+			for b.Loop() {
+				r, err := c.Read(q)
+				if err != nil || len(r.Items) != 12 || r.Incomplete {
+					b.Fatal("unexpected district selection", err)
+				}
+			}
+		})
+	}
+}

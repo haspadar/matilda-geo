@@ -45,12 +45,15 @@ func TestDepthPreservesOnlyTraversedParents(t *testing.T) {
 	}
 }
 
-func TestCycleBelowRootFailsBothTraversals(t *testing.T) {
+func TestCycleBelowRootFailsTraversals(t *testing.T) {
 	c := catalogue.New(records(), []catalogue.Claim{
 		edge("m", "de", "country"), edge("m", "n", "municipality"), edge("n", "m", "municipality"),
 	})
+	checkIDs(t, read(t, c, catalogue.Query{Operation: "export", ID: "de", Scope: "node"}), "de")
+	checkIDs(t, read(t, c, catalogue.Query{Operation: "export", ID: "x", Scope: "subtree"}), "x")
 	for _, q := range []catalogue.Query{
 		{Operation: "descendants", ID: "de", Date: catalogue.ReferenceDate}, {Operation: "search", Q: "oak", Country: "de"},
+		{Operation: "export", ID: "de", Scope: "subtree", Role: "district"},
 	} {
 		got, err := c.Read(q)
 		if !errors.Is(err, catalogue.ErrCycle) || got.Items != nil {

@@ -104,7 +104,8 @@ func TestAccessBeforeDispatch(t *testing.T) {
 	if w.Header().Get("Allow") != "GET" {
 		t.Fatal("missing Allow")
 	}
-	for _, path := range []string{"/v1/places/p001/other", "/countries", "/v3/countries"} {
+	for _, path := range []string{"/v1/places/p001/other", "/countries", "/v3/countries",
+		"/v1/places/p001/export", "/places/p001/export", "/v3/places/p001/export"} {
 		checkError(t, request(t, h, "GET", path, bearer), 404, "not_found")
 	}
 	if len(r.queries) != 0 {
@@ -203,6 +204,9 @@ func TestRejectedParameters(t *testing.T) {
 		checkError(t, w, 400, "invalid_request")
 	}
 	checkError(t, request(t, h, "GET", "/v1/countries?version=old", bearer), 410, "version_unavailable")
+	longCursor := "?cursor=" + strings.Repeat("x", 513)
+	checkProblem(t, request(t, h, "GET", "/v2/places/p004/export"+longCursor, bearer), 400, "invalid_request")
+	checkProblem(t, request(t, h, "GET", "/v2/places/p004"+longCursor, bearer), 400, "invalid_cursor")
 	for _, cursor := range []string{"bad", "1.2.x", strings.Repeat("x", 513)} {
 		checkError(t, request(t, h, "GET", "/v1/countries?cursor="+cursor, bearer), 400, "invalid_cursor")
 	}

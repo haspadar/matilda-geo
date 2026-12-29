@@ -44,7 +44,7 @@ func routes() []endpoint {
 			endpoint{http.MethodGet, prefix + "/places/{id}/descendants", "descendants", []string{"depth", "date", "limit", "cursor"}},
 		)
 	}
-	return all
+	return append(all, endpoint{http.MethodGet, "/v2/places/{id}/export", "export", []string{"scope", "role"}})
 }
 
 func (e endpoint) match(path string) (string, bool) {
@@ -81,14 +81,14 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	if !utf8.ValidString(u.Path) || strings.Contains(strings.ToLower(u.RawPath), "%2f") {
 		return request{}, catalogue.ErrInvalid
 	}
-	values, err := parameters(u.RawQuery, e.fields)
+	values, err := e.parameters(u.RawQuery)
 	if err != nil {
 		return request{}, err
 	}
 	query := catalogue.Query{
 		Operation: e.operation, ID: id, Lang: strings.ToLower(values.Get("lang")), Date: values.Get("date"),
 		Level: values.Get("level"), Q: values.Get("q"), Role: values.Get("role"), Country: values.Get("country"),
-		Ancestor: values.Get("ancestor"),
+		Ancestor: values.Get("ancestor"), Scope: values.Get("scope"),
 	}
 	if values.Has("depth") {
 		query.Depth, err = positive(values.Get("depth"))
@@ -111,7 +111,7 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	}, nil
 }
 
-func parameters(raw string, fields []string) (url.Values, error) {
+func (e endpoint) parameters(raw string) (url.Values, error) {
 	if len(raw) > 4608 {
 		return nil, catalogue.ErrInvalid
 	}
@@ -122,10 +122,11 @@ func parameters(raw string, fields []string) (url.Values, error) {
 	if !values.Has("cursor") && len(raw) > 4096 {
 		return nil, catalogue.ErrInvalid
 	}
-	if len(values.Get("cursor")) > 512 {
+	// Existing routes report oversized cursors before validating allowed fields.
+	if e.operation != "export" && len(values.Get("cursor")) > 512 {
 		return nil, errInvalidCursor
 	}
-	if !validFields(values, fields) {
+	if !validFields(values, e.fields) {
 		return nil, catalogue.ErrInvalid
 	}
 	if values.Has("lang") && !language.MatchString(values.Get("lang")) {

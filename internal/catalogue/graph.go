@@ -72,9 +72,12 @@ func (g graph) walk(root string, depth int) (scope, error) {
 		for _, child := range g.gaps[id] {
 			s.gaps[child] = true
 		}
+		for _, child := range g.children[id] {
+			s.parents[child] = nil
+		}
 	}
-	for child, parents := range g.parents {
-		for _, p := range parents {
+	for child := range s.parents {
+		for _, p := range g.parents[child] {
 			if expanded[p.ID] {
 				s.parents[child] = append(s.parents[child], p)
 			}

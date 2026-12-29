@@ -171,8 +171,14 @@ with stable IDs, observations and any corrections. The publisher must compare
 IDs across releases, preserve retired places and prevent ID reuse. The loader
 validates each release independently.
 
-The HTTP projection currently accepts country, municipality and settlement
+The HTTP projection accepts country, municipality, settlement and district
 roles and membership levels country and municipality for one selected system.
+Districts are additional leaf places in the same input, with membership claims
+to a municipality or country. They are exposed only by the
+[v2 place export](INTEGRATION.md#export-a-place-selection). The five shared
+operations retain their country, municipality and settlement role set.
+Before rolling back to a binary that predates district support, select a
+release without districts.
 `Date` is the evidence cutoff and HTTP `reference_date`. All evidence is
 validated, including future and replaced observations. Direct observations
 available by that cutoff supply names and membership claims. Names are
