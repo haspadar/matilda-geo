@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Verify Task argument handling at the shell boundary, including inherited variables.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Catalogue import check failed on line $LINENO" >&2' ERR
+# Nested Task invocations emit Actions annotations on stdout for expected failures.
+# Keep the outer CI runner's annotations separate from the importer's JSON stream.
+unset GITHUB_ACTIONS
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 export IMPORT_COUNTRY=DE IMPORT_CONFIG='' IMPORT_OUT=''
