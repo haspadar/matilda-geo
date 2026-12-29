@@ -33,7 +33,7 @@
 
 ## 6. Consumer mapping
 
-- [ ] 6.1 Build a private mapping from existing references to catalogue IDs with evidence and review states.
+- [x] 6.1 Build a private mapping from existing references to catalogue IDs with evidence and review states.
 - [ ] 6.2 Resolve namesakes, duplicate nodes, changed parents and distinct geographic roles without automatic name-only matches.
 - [ ] 6.3 Verify existing public IDs, slugs, localized names and dependent records against the mapping.
 
