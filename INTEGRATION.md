@@ -2,7 +2,7 @@
 
 The matilda-geo API is intended for applications that select places, save
 their identities and read administrative hierarchies. It is not implemented.
-The [proposed contract](openspec/changes/design-catalogue-api/specs/catalogue-api/spec.md)
+The [proposed contract](openspec/specs/catalogue-api/spec.md)
 defines behavior only; transport, addresses, authentication and request and
 response formats remain undecided. There is no service to connect to yet.
 
