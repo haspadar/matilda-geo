@@ -17,3 +17,8 @@ current base. Major upgrades SHALL require separate review.
 
 - **WHEN** a supported build tool is updated in its version manifest
 - **THEN** the local and CI checks use the updated pin
+
+#### Scenario: An image scanner update is proposed
+
+- **WHEN** a pull request changes the release scanner
+- **THEN** the required check scans a built catalogue image using the release scanner

@@ -50,3 +50,18 @@ jobs:
             exit 0
           fi
           exit "$status"
+      - name: Test release scanner changes against the catalogue image
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE_SHA" HEAD -- scripts/scan-image.sh deploy/Dockerfile; then
+            exit 0
+          else
+            test "$?" -eq 1
+          fi
+          context=$(mktemp -d)
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$context/matilda-geo" ./cmd/matilda-geo
+          docker build --quiet --iidfile "$RUNNER_TEMP/image.id" -f deploy/Dockerfile "$context"
+          docker image save -o "$RUNNER_TEMP/image.tar" "$(cat "$RUNNER_TEMP/image.id")"
+          bash scripts/scan-image.sh "$RUNNER_TEMP/image.tar"
