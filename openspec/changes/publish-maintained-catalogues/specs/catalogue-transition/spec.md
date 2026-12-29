@@ -57,3 +57,13 @@ selection intact.
 
 - **WHEN** a stored release is truncated or its content changes
 - **THEN** activation fails and a running reader keeps its last valid release
+
+#### Scenario: An active country would exceed the health probe budget
+
+- **WHEN** the canonical label, projected language and ISO code together exceed 8,192 UTF-8 bytes for an active country
+- **THEN** publication fails before the oversized country page can be selected
+
+#### Scenario: A source uses uppercase language codes
+
+- **WHEN** the input has an English label tagged EN and the client requests en
+- **THEN** the projection returns that label without fallback and the original observation retains its source spelling

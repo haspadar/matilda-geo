@@ -3,6 +3,7 @@ package projection_test
 import (
 	"encoding/json/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
@@ -191,5 +192,32 @@ func TestCorrectionRequiresExplicitIndex(t *testing.T) {
 				t.Fatalf("first observation was not corrected: %+v", result)
 			}
 		})
+	}
+}
+
+func TestLanguageCase(t *testing.T) {
+	in := sample()
+	in.Observations[0].Names = append(in.Observations[0].Names, geography.Name{Text: "Alfa", Language: "EN", Role: "label"})
+	result := read(t, in, catalogue.Query{Operation: "countries", Lang: "en"})
+	want := catalogue.Display{Text: "Alfa", Lang: "en", RequestedLang: "en"}
+	if len(result.Items) != 1 || result.Items[0].Display != want || in.Observations[0].Names[1].Language != "EN" {
+		t.Fatalf("unexpected display or mutated input: %+v, %+v", result, in.Observations[0].Names)
+	}
+}
+
+func TestCountryDisplayLimit(t *testing.T) {
+	in := sample()
+	label := strings.Repeat("Ü", 4094)
+	in.Observations[0].Names = []geography.Name{
+		{Text: "Alias", Role: "alias"},
+		{Text: label, Language: "de", Role: "label"},
+	}
+	result := read(t, in, catalogue.Query{Operation: "countries"})
+	if len(result.Items) != 1 || result.Items[0].Display.Text != label {
+		t.Fatal("expected an 8192-byte display including language and ISO")
+	}
+	in.Observations[0].Names[1].Text += "x"
+	if c, err := projection.Build("v", in); c != nil || err == nil {
+		t.Fatal("accepted an 8193-byte country display")
 	}
 }

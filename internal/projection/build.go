@@ -14,6 +14,10 @@ import (
 
 var identifier = regexp.MustCompile("^[a-z0-9-]{1,64}$")
 
+// The 1 MiB health check reads 20 countries. Even with 6x JSON escaping,
+// this leaves room for metadata and two parents per country.
+const maxCountryDisplayBytes = 8192
+
 // Build validates all evidence, including superseded and future observations.
 // Only direct observations available by Date contribute to the public view.
 // Labels and aliases are release-wide, in input order. Point and external
@@ -38,15 +42,20 @@ func Build(version string, input Input) (*catalogue.Catalogue, error) {
 		r := records[o.Subject]
 		r.Sources = append(r.Sources, o.Evidence.Source)
 		for _, name := range o.Names {
-			r.Names = append(r.Names, catalogue.Name{Text: name.Text, Lang: name.Language, Role: name.Role})
+			r.Names = append(r.Names, catalogue.Name{Text: name.Text, Lang: strings.ToLower(name.Language), Role: name.Role})
 		}
 		claims = appendClaims(claims, o, input.System)
 	}
 	rows := make([]catalogue.Record, 0, len(records))
 	for _, p := range input.Places {
 		r := records[p.ID]
-		if !slices.ContainsFunc(r.Names, func(n catalogue.Name) bool { return n.Role == "label" }) {
+		i := slices.IndexFunc(r.Names, func(n catalogue.Name) bool { return n.Role == "label" })
+		if i < 0 {
 			return nil, fmt.Errorf("place %q has no direct label by %s", p.ID, input.Date)
+		}
+		label := r.Names[i]
+		if p.Role == geography.Country && p.Status != "retired" && len(label.Text)+len(label.Lang)+len(p.ISO) > maxCountryDisplayBytes {
+			return nil, fmt.Errorf("country %q display exceeds %d bytes", p.ID, maxCountryDisplayBytes)
 		}
 		rows = append(rows, *r)
 	}

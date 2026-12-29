@@ -266,8 +266,9 @@ components:
         Repeat the same path and parameters, including omissions. Every
         request requires authentication. A release switch returns 410
         version_unavailable for a valid previous continuation even when
-        version was omitted. An unavailable explicit version takes precedence
-        over cursor validation. Otherwise a restart, tampering or a different
+        version was omitted. After query syntax and size checks, including the
+        512-byte cursor limit, an unavailable explicit version takes precedence
+        over cursor authentication. Otherwise a restart, tampering or a different
         HTTP version returns 400 invalid_cursor. Expiry returns 410 expired_cursor.
         Discard partial results and restart from page one in each case.
       schema: { type: string, minLength: 1, maxLength: 512 }

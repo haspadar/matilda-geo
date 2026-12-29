@@ -167,14 +167,19 @@ Its structure follows [projection.Input and Correction](internal/projection/inpu
 [Evidence](internal/geography/evidence.go) and
 [Relationship](internal/geography/membership.go). JSON member names match the Go
 fields exactly. Unknown members are rejected. Each input is a complete release
-with stable IDs, observations and any corrections, rather than a delta.
+with stable IDs, observations and any corrections. The publisher must compare
+IDs across releases, preserve retired places and prevent ID reuse. The loader
+validates each release independently.
 
 The HTTP projection currently accepts country, municipality and settlement
 roles and membership levels country and municipality for one selected system.
 `Date` is the evidence cutoff and HTTP `reference_date`. All evidence is
 validated, including future and replaced observations. Direct observations
 available by that cutoff supply names and membership claims. Names are
-release-wide. The request date selects relationships. Coordinates and external
+release-wide. The projection lowercases language codes. For an active
+country the first label, its language and the ISO code together must fit
+in 8,192 UTF-8 bytes so the default country page fits the health probe.
+The request date selects relationships. Coordinates and external
 IDs remain in the stored input and are not exposed through HTTP. A correction
 replaces an entire observation at its zero-based `Index` from `Recorded` onward and
 it must preserve the subject. Each index can be corrected once per input.
