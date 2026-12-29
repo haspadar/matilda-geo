@@ -16,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
+	"github.com/haspadar/matilda-geo/internal/release"
 	"github.com/haspadar/matilda-geo/internal/sample"
 )
 
@@ -270,4 +271,48 @@ func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.Respons
 		t.Fatal(err)
 	}
 	return value
+}
+
+func TestStoredReleaseContract(t *testing.T) {
+	dir := t.TempDir()
+	version, err := release.Publish(dir, "../release/testdata/first.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = release.Activate(dir, version); err != nil {
+		t.Fatal(err)
+	}
+	data, err := release.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("x", 32)
+	h, err := NewLive(func() *catalogue.Catalogue { return data }, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := loadContract(t)
+	for _, prefix := range []string{"/v1", "/v2"} {
+		for _, tc := range []struct{ route, id, query string }{
+			{"/countries", "", ""},
+			{"/places/{id}", "s", ""},
+			{"/places/{id}/membership", "s", "&level=country&date=2026-01-01"},
+			{"/places/{id}/descendants", "c", "&date=2026-01-01"},
+			{"/search", "", "&q=south"},
+		} {
+			path := prefix + tc.route
+			target := strings.Replace(path, "{id}", tc.id, 1) + "?version=" + version + tc.query
+			req := httptest.NewRequest(http.MethodGet, target, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			body := doc.validate(t, contractCase{path: path, status: 200}, w)
+			if body["version"] != version || body["reference_date"] != "2026-01-01" {
+				t.Fatalf("%s returned stale metadata: %v", path, body)
+			}
+			if items, ok := body["items"].([]any); ok && len(items) != 1 {
+				t.Fatalf("%s: %v", path, items)
+			}
+		}
+	}
 }

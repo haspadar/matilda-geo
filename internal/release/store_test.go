@@ -115,7 +115,12 @@ func TestCorruptRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range [][]byte{good, good[:len(good)-1], []byte("broken")} {
+	valid, err := root.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{good, valid[:len(valid)-1], []byte("broken"),
+		bytes.Join([][]byte{valid, good}, nil), bytes.Join([][]byte{valid, {0}}, nil)} {
 		if err = root.WriteFile(path, bad, 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -132,5 +137,23 @@ func TestCorruptRelease(t *testing.T) {
 	}
 	if _, err = release.Load(dir); err == nil {
 		t.Fatal("startup silently fell back")
+	}
+}
+
+func TestInputFileBounds(t *testing.T) {
+	dir := t.TempDir()
+	input := writeInput(t, dir, fixture(t))
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink("input.json", link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := release.Publish(dir, link); err == nil {
+		t.Fatal("followed input symlink")
+	}
+	if err := os.Truncate(input, (16<<20)+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := release.Publish(dir, input); err == nil || !strings.Contains(err.Error(), "bounded regular file") {
+		t.Fatalf("expected size rejection before decoding, got %v", err)
 	}
 }
