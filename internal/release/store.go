@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	maxInput      = 48 << 20
-	maxCompressed = maxInput + 1<<20
+	MaxInputBytes = 48 << 20
+	maxCompressed = MaxInputBytes + 1<<20
 	selected      = "active"
 )
 
@@ -40,7 +40,7 @@ func Publish(dir, inputPath string) (string, error) {
 		var input projection.Input
 		digest := sha256.New()
 		w := gzip.NewWriter(dst)
-		err := readFile(filepath.Dir(inputPath), filepath.Base(inputPath), maxInput, func(src io.Reader) error {
+		err := readFile(filepath.Dir(inputPath), filepath.Base(inputPath), MaxInputBytes, func(src io.Reader) error {
 			return decode(io.TeeReader(src, io.MultiWriter(digest, w)), &input)
 		})
 		if err = errors.Join(err, w.Close()); err != nil {
@@ -138,7 +138,7 @@ func readArtifact(dir, version string, input *projection.Input) error {
 
 func checkPayload(src io.Reader, version string, input *projection.Input) error {
 	digest := sha256.New()
-	raw := &io.LimitedReader{R: src, N: maxInput + 1}
+	raw := &io.LimitedReader{R: src, N: MaxInputBytes + 1}
 	if input != nil {
 		if err := decode(io.TeeReader(raw, digest), input); err != nil {
 			return err
