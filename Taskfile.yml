@@ -7,17 +7,14 @@ tasks:
     silent: true
     requires:
       vars: [COUNTRY]
-    env:
-      IMPORT_COUNTRY: '{{.COUNTRY}}'
-      IMPORT_CONFIG: '{{.CONFIG | default ""}}'
-      IMPORT_OUT: '{{.OUT | default ""}}'
     cmds:
-      - |
-        if [ -z "$IMPORT_CONFIG" ] && [ -z "$IMPORT_OUT" ]; then
-          go run ./cmd/catalogue-import -country "$IMPORT_COUNTRY" -sample
-        else
-          go run ./cmd/catalogue-import -country "$IMPORT_COUNTRY" -config "$IMPORT_CONFIG" -out "$IMPORT_OUT"
-        fi
+      - >-
+        go run ./cmd/catalogue-import -country {{.COUNTRY | shellQuote}}
+        {{if or .CONFIG .OUT}}
+        -config {{.CONFIG | default "" | shellQuote}} -out {{.OUT | default "" | shellQuote}}
+        {{else}}
+        -sample
+        {{end}}
   tools:
     cmds:
       - |
@@ -73,6 +70,8 @@ tasks:
       - bash -n scripts/demo-ci.sh
       - shellcheck scripts/demo-image.sh scripts/demo-ci.sh
       - shellcheck .githooks/pre-commit scripts/go-check.sh scripts/openapi-check.sh scripts/openapi-check-test.sh scripts/release.sh scripts/release-host.sh scripts/release-test.sh scripts/scan-image.sh
+      - shellcheck scripts/catalogue-import-test.sh
+      - bash scripts/catalogue-import-test.sh
       - bash scripts/release-test.sh
       - task: code:actionlint
   hooks-install:
