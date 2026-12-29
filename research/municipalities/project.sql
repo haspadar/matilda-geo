@@ -45,3 +45,11 @@ COPY (
     FROM later WHERE code IN ('09162000', '16071056', '16071038', '16071055', '06415000')
     ORDER BY code, source, locator
 ) TO 'sample.csv' (HEADER);
+
+-- Keep every populated-place row for the coverage and exclusion checks.
+COPY (
+    SELECT "0" AS locator, "7" AS feature, "1" AS name, "4" AS latitude, "5" AS longitude
+    FROM read_parquet('03_12_2026.parquet')
+    WHERE "8" = 'DE' AND "6" = 'P'
+    ORDER BY "0"
+) TO 'populated.csv' (HEADER);
