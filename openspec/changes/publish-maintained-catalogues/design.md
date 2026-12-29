@@ -217,3 +217,9 @@ result through the release store and HTTP. They never supply production
 code or a prebuilt national manifest. Source comparisons remain available
 through a single offline comparison command. Keep active operating procedures
 in the guides and historical findings with their OpenSpec evidence.
+
+## Distribution boundary
+
+Keep the complete comparison snapshot isolated. Build a separately pinned distribution from the same projections, omitting regional membership observations whose reuse terms remain unconfirmed. Keep the names and identities and preserve the original dates of evidence. Carry source credits in the manifest so concurrent requests and offline exports retain the credits of their own release.
+
+Approve exact distribution IDs before transport. Keep the read-only store outside the image and serialize code and data promotions. Validate the candidate before activation, check the selected version over HTTP and restore the previous selection on failure. Refuse an incompatible image rollback. The standalone demo retains its bundled sample. Consumer matching remains a separate decision.
