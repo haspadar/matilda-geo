@@ -151,8 +151,9 @@ health() {
     docker exec "$name" /matilda-geo -check >/dev/null
 }
 ready() {
-    local attempt
-    for ((attempt=0; attempt<15; attempt++)); do
+    local attempt attempts=15
+    [[ -z $catalogue_version ]] || attempts=30
+    for ((attempt=0; attempt<attempts; attempt++)); do
         if health "$1"; then return 0; fi
         sleep 1
     done
@@ -238,7 +239,7 @@ if [[ $1 == catalogue-deploy || $1 == catalogue-rollback ]]; then
         incoming="$state/${2##*/}"
         target_version=$3
         is_approved "$target_version" || fail 'Catalogue release is not approved for distribution'
-        [[ -f $incoming && ! -L $incoming && $(stat -c %s "$incoming") -le 51380224 ]] || fail 'Invalid uploaded catalogue artifact'
+        [[ -f $incoming && ! -L $incoming && $(stat -c %s "$incoming") -le $((129 << 20)) ]] || fail 'Invalid uploaded catalogue artifact'
         mkdir -p "$store"
         chmod 755 "$store"
         if [[ -e $store/$target_version.json.gz || -L $store/$target_version.json.gz ]]; then

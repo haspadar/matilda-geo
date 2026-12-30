@@ -125,7 +125,7 @@ The 2026-12-30 trial compared the scan in `25b12c9` with the sorted name index i
 `5d55f5f` on native Linux arm64. The German distribution used 38,049,952
 bytes of JSON. The offline international candidate used 111,519,112 bytes.
 Only the experimental builds raised the input limit to 112 MiB via a Go
-build overlay. The server still accepts at most 48 MiB.
+build overlay. At the time of this trial, the standard server accepted at most 48 MiB.
 
 Load each catalogue with `release.Load`. Warm up each query once, then
 average five `Catalogue.Read` calls per process. The table gives medians
@@ -154,3 +154,34 @@ Median startup rose from 933 to 1,198 ms and median reload from 1,039 to
 1,142 ms. Container peaks ranged from 484–522 MiB before indexing and
 490–500 MiB afterwards. No search failed or triggered an OOM event.
 These timings include polling and can vary with host load.
+
+### Native amd64 release capacity
+
+On 2026-12-30 the standard 128 MiB build loaded the
+[combined candidate](../source-evaluation/evidence.md#combined-candidate)
+in an isolated Linux amd64 store. The 111,519,112-byte input occupied
+10,395,939 bytes as a single gzip member. Keep a second copy with one
+newline appended and retain the German distribution for rollback.
+Publish each file and check that its ID matches the original bytes.
+
+Use the external store profile (768 MiB, no swap, 480 MiB Go soft limit)
+with a 1.5 CPU quota. In each fresh container, start with the international
+candidate, then switch to the second copy, the first copy, Germany, the
+first copy and Germany. Replace the selector atomically, send SIGHUP and
+poll the countries endpoint for the expected version. Run a concurrent
+readiness probe and require a successful `-check` after every switch.
+
+| Search load during switches | Runs | Peak container memory | International to international reload |
+| --- | ---: | ---: | ---: |
+| One client, `berlin`, settlements | 3 | 486–516 MiB | 7.76–11.14 s |
+| Four clients, `a`, all roles | 1 | 497 MiB | 18.58–18.59 s |
+
+Clients paused 60 ms between requests. All 989 Berlin searches and 1,099
+single-letter searches returned nonempty results with the old or new
+version. No container reported an OOM event. A separate run used
+`-activate` and the Docker health check with the same binary. Startup,
+switching to the second copy and returning to Germany passed readiness.
+
+The trial covers these data and request patterns. A different manifest
+within the byte limit can require more memory. The deployment allowlist
+still excludes both international versions.

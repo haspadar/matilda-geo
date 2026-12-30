@@ -64,9 +64,11 @@ target code had a country and at least one settlement candidate; this is a
 selection check, not proof of complete settlement coverage or dated membership.
 The serialized JSON was 111,519,112 bytes (about 106.4 MiB), SHA-256
 `a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d`.
-The server's uncompressed release limit remains 48 MiB. The candidate is
-for internal evaluation and cannot be installed under that limit or the
-current deployment allowlist. [Build instructions](../../../DEPLOYMENT.md#build-a-combined-international-candidate)
+The candidate fits the server's [128 MiB uncompressed release limit](../../../DEPLOYMENT.md#operate-a-local-catalogue-store).
+It remains for internal evaluation and is not approved by the current
+deployment allowlist. The capacity increase does not authorize its installation
+or distribution. Local `-publish` does not enforce that allowlist.
+[Build instructions](../../../DEPLOYMENT.md#build-a-combined-international-candidate)
 provide the offline command.
 
 Its reference date is 28 December 2026. German evidence keeps its original

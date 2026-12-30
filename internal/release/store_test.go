@@ -158,11 +158,26 @@ func TestInputFileBounds(t *testing.T) {
 	if _, err := release.Publish(dir, link); err == nil {
 		t.Fatal("followed input symlink")
 	}
-	if err := os.Truncate(input, (48<<20)+1); err != nil {
+	if err := os.Truncate(input, (128<<20)+1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := release.Publish(dir, input); err == nil || !strings.Contains(err.Error(), "bounded regular file") {
 		t.Fatalf("expected size rejection before decoding, got %v", err)
+	}
+}
+
+func TestOversizedArtifact(t *testing.T) {
+	dir := t.TempDir()
+	id := "r1-" + strings.Repeat("a", 64)
+	path := filepath.Join(dir, id+".json.gz")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, (129<<20)+1); err != nil {
+		t.Fatal(err)
+	}
+	if err := release.Activate(dir, id); err == nil || !strings.Contains(err.Error(), "bounded regular file") {
+		t.Fatalf("expected size rejection before gzip decoding, got %v", err)
 	}
 }
 
