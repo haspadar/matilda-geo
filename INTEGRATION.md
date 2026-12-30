@@ -24,7 +24,8 @@ curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
 
 Country IDs are lowercase country codes (`de`), state IDs are `csc-state-<source-id>`,
 and place IDs are `csc-<source-id>`. Local additions use `local-` IDs.
-Store IDs, not names; a removed ID returns `404 unknown_location`.
+A missing ID returns `404 unknown_location`. Map saved German IDs from the previous
+source to CSC records before switching a consumer. Names alone are ambiguous.
 `country_id` and `state_id` give context; `parent_id` identifies the direct parent.
 
 ```fish
@@ -58,10 +59,10 @@ Pass `next_cursor` as `cursor` on the same path with all other parameters unchan
 including omitted parameters. Cursors expire after 15 minutes; restarts invalidate
 them. On `invalid_cursor` or `expired_cursor`, discard the partial list and restart.
 
-Only the active catalogue version is available. Pin the first response's `version`
-when reading multiple pages. A reload can return `410 version_unavailable` for an
-old version or continuation: discard partial results and restart without `version`,
-keeping saved IDs.
+Each cursor already pins the catalogue version. If the first request omitted
+`version`, omit it on subsequent pages too. To pin an independent query, pass
+the earlier response's `version` from its first request onward. On
+`410 version_unavailable`, discard partial results and restart without `version`.
 
 Application errors use `application/problem+json` with `type`, `title`, `status`
 and `code`. Handle `code` rather than matching error text. The

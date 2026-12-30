@@ -193,4 +193,4 @@ Failed reloads preserve the in-memory catalogue; invalid configured stores fail
 startup without falling back to the sample. Activation alone does not reload.
 For rollback, activate the previous ID, send SIGHUP and check again.
 [Capacity measurements](openspec/specs/catalogue-deployment/measurements.md)
-describe memory qualification under reload load.
+describe memory qualification during reloads.
