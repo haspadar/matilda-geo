@@ -145,13 +145,16 @@ enter a validated candidate. Selection SHALL remain separate.
 
 ### Requirement: Select import sources by country
 
-One catalogue import command SHALL select a supported country profile or
-the explicit combined mode before reading observations. Combined mode
-requires both source directories and excludes a country selector. Source adapters SHALL define source-specific parsing
-and identifier rules. Shared processing SHALL validate and reconcile the
-observations and build a candidate independently of country. The bundled
-example SHALL be identified as sample data. Custom inputs SHALL NOT silently
-fall back to the sample. Imports SHALL NOT publish or activate releases.
+The shared command SHALL select one country profile or combined mode
+before reading inputs. Adapters SHALL own parsing and identifier rules.
+Shared processing SHALL validate and reconcile observations independently
+of country. The command SHALL identify samples explicitly and SHALL NOT
+fall back to a sample for custom inputs, publish or activate releases.
+
+#### Scenario: An operator chooses combined mode
+
+- **WHEN** the operator supplies the CSC directory
+- **THEN** the command requires the German snapshot directory and a new output path and rejects a country selector
 
 #### Scenario: An operator chooses an unsupported country
 
