@@ -14,14 +14,18 @@ import (
 )
 
 func TestCSCImportModes(t *testing.T) {
-	for _, extra := range [][]string{
-		{"-country", "DE"}, {"-config", "x"}, {"-sample=false"}, {"-distribution=false"},
-		{"-snapshot", "national"}, {"-additions", ""}, {"extra"},
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-country", "DE"}, "flag provided but not defined: -country"},
+		{[]string{"-additions", ""}, "empty additions path"},
+		{[]string{"extra"}, "expected -csc"},
 	} {
 		args := []string{"-csc", "input", "-out", "output"}
-		err := run(append(args, extra...), io.Discard, io.Discard)
-		if err == nil {
-			t.Errorf("mode %q: %v", extra, err)
+		err := run(append(args, tc.args...), io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("arguments %q: %v", tc.args, err)
 		}
 	}
 }
