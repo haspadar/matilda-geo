@@ -206,8 +206,12 @@ clear_stage() {
     if [[ -n $staging ]]; then rm -rf -- "$staging"; staging=''; fi
 }
 
-if exists; then
+# Listing distinguishes an absent container from a failed inspect. Inspection
+# failures must never be treated as permission to initialize a sample service.
+known_container=$(docker container ls --all --no-trunc --filter "name=^/$name$" --format '{{.ID}}') || fail 'Cannot list current service containers'
+if [[ -n $known_container ]]; then
     current_info=$(inspect) || fail 'Cannot read current service metadata'
+    [[ $(jq -er '.[0].Id' <<<"$current_info") == "$known_container" ]] || fail 'Current service changed during preflight'
     jq -e --arg owner "$owner" '.[0].Config.Labels[$owner] == "true"' <<<"$current_info" >/dev/null || fail 'Container name belongs to an unmanaged container'
     store_attached=$(jq -r '.[0] | any(.Mounts[]?; .Destination == "/catalogue") or any(.Config.Env[]?; startswith("MATILDA_GEO_STORE="))' <<<"$current_info") || fail 'Cannot inspect current catalogue configuration'
     if [[ -z $catalogue_version && $store_attached == true ]]; then
@@ -346,13 +350,16 @@ fi
 # Reject port changes and unrelated listeners before stopping any service.
 listeners=$(sudo -n ss -H -ltnp "sport = :$port") || fail 'Cannot inspect listener'
 if exists; then
-    current_info=$(inspect)
+    [[ -n $known_container ]] || fail 'Current service appeared after preflight'
+    current_info=$(inspect) || fail 'Cannot reread current service metadata'
+    [[ $(jq -er '.[0].Id' <<<"$current_info") == "$known_container" ]] || fail 'Current service changed after preflight'
     jq -e --arg port "$port" '.[0].Config.Cmd == ["-port", $port]' <<<"$current_info" >/dev/null || fail 'Refusing to change the existing service port'
     if [[ -n $listeners ]]; then
         current_pid=$(jq -er '.[0].State.Pid | select(. > 0)' <<<"$current_info") || fail 'Port is occupied'
         [[ $(printf '%s\n' "$listeners" | wc -l) -eq 1 && $listeners == *"127.0.0.1:$port"* && $listeners == *"pid=$current_pid,"* ]] || fail 'Port belongs to another listener'
     fi
 else
+    [[ -z $known_container ]] || fail 'Current service disappeared after preflight'
     [[ -z $listeners ]] || fail 'Port is already occupied'
 fi
 if (( ${#releases[@]} > 0 )); then

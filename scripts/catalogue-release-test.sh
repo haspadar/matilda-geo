@@ -32,6 +32,7 @@ case "$1 $2" in
     'image inspect')
         jq -n --arg id "$CAT_IMAGE" --arg sha "$CAT_SHA" '[{Id:$id,Os:"linux",Architecture:"amd64",Config:{User:"65532:65532",Entrypoint:["/matilda-geo"],Healthcheck:{Test:["CMD","/matilda-geo","-check"]},Labels:{"org.opencontainers.image.revision":$sha}}}]'; exit ;;
     'image tag'|'image rm') exit ;;
+    'container ls') if [[ -f $runtime/info ]]; then jq -r '.[0].Id' "$runtime/info"; fi; exit ;;
     'container inspect')
         if [[ -f $CAT_WORK/reject-inspect ]]; then
             count=$(cat "$CAT_WORK/reject-inspect")
@@ -85,7 +86,7 @@ fi
 pid=$!
 printf '%s' "$pid" >"$runtime/pid"
 jq -n --arg id "$CAT_IMAGE" --arg port "$CAT_PORT" --arg store "$store" --arg limit "$limit" --argjson memory "$memory" --argjson pid "$pid" \
-    '[{Image:$id,State:{Running:true,Health:{Status:"healthy"},Pid:$pid},Config:{User:"65532:65532",Entrypoint:["/matilda-geo"],Cmd:["-port",$port],Labels:{"io.matilda-geo.release":"true"},Env:(if $store != "" then ["MATILDA_GEO_STORE=/catalogue","GOMEMLIMIT="+$limit] else [] end)},HostConfig:{NetworkMode:"host",ReadonlyRootfs:true,RestartPolicy:{Name:"unless-stopped"},CapDrop:["ALL"],SecurityOpt:["no-new-privileges"],PidsLimit:64,Memory:$memory,MemorySwap:$memory},Mounts:(if $store != "" then [{Type:"bind",Source:$store,Destination:"/catalogue",RW:false}] else [] end)}]' >"$runtime/info"
+    '[{Id:"test-container",Image:$id,State:{Running:true,Health:{Status:"healthy"},Pid:$pid},Config:{User:"65532:65532",Entrypoint:["/matilda-geo"],Cmd:["-port",$port],Labels:{"io.matilda-geo.release":"true"},Env:(if $store != "" then ["MATILDA_GEO_STORE=/catalogue","GOMEMLIMIT="+$limit] else [] end)},HostConfig:{NetworkMode:"host",ReadonlyRootfs:true,RestartPolicy:{Name:"unless-stopped"},CapDrop:["ALL"],SecurityOpt:["no-new-privileges"],PidsLimit:64,Memory:$memory,MemorySwap:$memory},Mounts:(if $store != "" then [{Type:"bind",Source:$store,Destination:"/catalogue",RW:false}] else [] end)}]' >"$runtime/info"
 FAKE
 cat >"$work/bin/sudo" <<'FAKE'
 #!/usr/bin/env bash
@@ -177,7 +178,7 @@ printf 'PASS post-commit failure preserved selection and history agreement\n'
 mv "$work/state/catalogue-history" "$work/saved-history"
 mv "$work/state/catalogue/active" "$work/saved-active"
 pid_before=$(cat "$work/runtime/pid")
-printf '1' >"$work/reject-inspect"
+printf '0' >"$work/reject-inspect"
 if host deploy "$CAT_IMAGE" "$CAT_SHA" >"$work/error" 2>&1; then exit 1; fi
 [[ $(cat "$work/runtime/pid") == "$pid_before" ]]
 grep -Fq 'Cannot read current service metadata' "$work/error"
