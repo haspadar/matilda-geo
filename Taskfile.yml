@@ -12,7 +12,7 @@ tasks:
         go run ./cmd/catalogue-import
         {{if ne .CSC_DIR nil}}-csc {{.CSC_DIR | shellQuote}}{{end}}
         {{if ne .COUNTRY nil}}-country {{.COUNTRY | shellQuote}}{{end}}
-        {{if eq .DISTRIBUTION "true"}}-distribution{{end}}
+        {{if eq .DISTRIBUTION "true"}}-distribution{{else if and (ne .CSC_DIR nil) (eq .DISTRIBUTION "false")}}-distribution=false{{end}}
         {{if or (ne .CSC_DIR nil) (ne .CONFIG nil) (ne .SNAPSHOT_DIR nil) (ne .OUT nil)}}
         {{if ne .CONFIG nil}}-config {{.CONFIG | shellQuote}}{{end}}
         {{if ne .SNAPSHOT_DIR nil}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}

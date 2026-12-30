@@ -58,11 +58,13 @@ if grep -Eq '/internal/(german|importer|csc|international)(/|$)' <<<"$deps"; the
 fi
 
 # A combined offline candidate cannot be mistaken for an approved distribution.
-if task catalogue:import CSC_DIR="$dir" SNAPSHOT_DIR="$dir" OUT="$dir/mixed" DISTRIBUTION=true >"$dir/report" 2>"$dir/error"; then
-    exit 1
-fi
-grep -Fq 'combined offline import' "$dir/error"
-test ! -e "$dir/mixed"
+for distribution in true false; do
+    if task catalogue:import CSC_DIR="$dir" SNAPSHOT_DIR="$dir" OUT="$dir/mixed" DISTRIBUTION="$distribution" >"$dir/report" 2>"$dir/error"; then
+        exit 1
+    fi
+    grep -Fq 'combined offline import' "$dir/error"
+    test ! -e "$dir/mixed"
+done
 
 adapters=$(go list -deps ./internal/importer)
 if grep -Eq '/internal/(german|csc|international)(/|$)' <<<"$adapters"; then
@@ -77,7 +79,9 @@ if [[ -n ${NATIONAL_INPUT_DIR:-} ]]; then
 fi
 
 if [[ -n ${NATIONAL_INPUT_DIR:-} && -n ${CSC_INPUT_DIR:-} ]]; then
-    task catalogue:import CSC_DIR="$CSC_INPUT_DIR" SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/combined.json" >"$dir/report"
+    task catalogue:import CSC_DIR="$CSC_INPUT_DIR" SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/combined.json" >"$dir/report" 2>"$dir/status"
     echo "a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d  $dir/combined.json" | shasum -a 256 -c -
-    grep -Fq '"countries_without_settlements":[]' "$dir/report"
+    grep -Fq 'Offline only: 111519112 bytes (release limit 50331648). Not approved for installation.' "$dir/status"
+    jq -e '.countries_without_settlements == [] and (.csc |
+        .included + (.excluded | add) + .coverage.german_city_rows == .coverage.target_city_rows)' "$dir/report" >/dev/null
 fi

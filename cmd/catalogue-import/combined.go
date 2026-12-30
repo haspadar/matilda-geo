@@ -34,6 +34,10 @@ func combine(flags *flag.FlagSet, dir, national, out string, output, status io.W
 	if err = errors.Join(err, root.Close()); err != nil {
 		return err
 	}
+	return saveCombined(out, raw, report, output, status)
+}
+
+func saveCombined(out string, raw []byte, report international.CombinedReport, output, status io.Writer) error {
 	const warning = "Offline only: %d bytes (release limit %d). Not approved for installation.\n"
 	if _, err := fmt.Fprintf(status, warning, len(raw), release.MaxInputBytes); err != nil {
 		return err
