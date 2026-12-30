@@ -1,0 +1,4 @@
+- [ ] 1. Import a deterministic single-source snapshot with country flags and parent links.
+- [ ] 2. Serve current locations, typed filters and stable pages through v1 only.
+- [ ] 3. Migrate probes, OpenAPI compatibility checks, fixtures and documentation.
+- [ ] 4. Verify full-size storage, load, reload, country filters and Berlin hierarchy.
