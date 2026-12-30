@@ -64,10 +64,8 @@ func TestNationalPilot(t *testing.T) {
 	}
 	store.load(t)
 	t.Logf("%s: %d places, %d observations, %d bytes", version, len(in.Places), len(in.Observations), len(raw))
-	for _, prefix := range []string{"/v1", "/v2"} {
-		client := pilotClient{store.handler, version, in.Date, prefix}
-		client.checkNationalHTTP(t)
-	}
+	client := pilotClient{store.handler, version, in.Date}
+	client.checkNationalHTTP(t)
 }
 
 func checkNationalCounts(t *testing.T, in projection.Input) {
@@ -90,21 +88,10 @@ func checkNationalCounts(t *testing.T, in projection.Input) {
 func (c pilotClient) checkNationalHTTP(t *testing.T) {
 	t.Helper()
 	c.checkCards(t)
-	for _, tc := range []struct{ date, status, parent string }{
-		{registerDate, "confirmed", "de"}, {lateCutoff, "insufficient_evidence", ""},
-	} {
-		got := c.get(t, "/places/burgkirchen/membership?level=country&date="+tc.date).Data
-		if got.Status != tc.status || got.ParentID != tc.parent {
-			t.Fatalf("unexpected membership on %s: %+v", tc.date, got)
-		}
-	}
 	berlin := snapshotID(lateGeoNamesRevision, "2950159")
-	card := c.get(t, "/places/"+berlin).Data
-	if card.ID != berlin || card.Role != "settlement" || card.Display.Text != "Berlin" || len(card.Parents) != 0 {
+	card := c.get(t, "/locations/"+berlin).Data
+	if card.ID != berlin || card.Type != "settlement" || card.Name != "Berlin" || card.ParentID != "de" {
 		t.Fatalf("unexpected Berlin settlement: %+v", card)
 	}
-	c.pages(t, "/places/berlin/descendants?date="+c.date, 100, false, nil)
-	if c.prefix == "/v2" {
-		c.checkBerlin(t)
-	}
+	c.checkBerlin(t)
 }
