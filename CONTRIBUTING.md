@@ -71,6 +71,23 @@ accepts exactly two ASCII letters, case-insensitively. Regional tags such as
 `de-DE` fail. It retains source spellings and uses the German label if the
 requested label is missing. See [name evidence](openspec/specs/localized-names/spec.md#pinned-name-evidence).
 
+## Compare an international snapshot
+
+Download the three [pinned CSC inputs](openspec/specs/source-evaluation/evidence.md#international-source)
+into a separate directory. Keep `countries.json`, `states.json` and
+`json-cities.json.gz` under their original names. From the repository root:
+
+```sh
+go run ./cmd/catalogue-compare csc -input /path/to/inputs
+```
+
+The command checks the input files and [target list](openspec/specs/source-evaluation/coverage.csv)
+against their pinned hashes and prints a JSON report. `missing_codes` lists
+absent country records. `codes_without_cities` lists present countries with
+no city rows, including `MO` in this snapshot. `target_city_rows` includes
+all source types and the German comparison rows. The command leaves the
+catalogue store untouched.
+
 ## Prepare pinned German inputs
 
 DuckDB is required for this projection only (checked with version 2.0.1).

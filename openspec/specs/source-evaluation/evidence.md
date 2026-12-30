@@ -9,6 +9,36 @@ The [input preparation](../../../CONTRIBUTING.md#prepare-pinned-german-inputs) r
 the input checks. Input qualification does not establish reviewed place
 identities or a publishable release.
 
+## International source
+
+[Countries States Cities (CSC)](https://github.com/dr5hn/countries-states-cities-database/releases/tag/v6.6.0-export.2)
+is the primary international input. The [offline comparison](../../../CONTRIBUTING.md#compare-an-international-snapshot)
+uses the 28 December 2026 release. The complete city asset includes native
+names, translations, coordinates, population, timezone and Wikidata IDs where
+available. The nested country export omits fields needed for selection.
+Keep the original files together, including records outside the target list.
+
+| Input | SHA-256 |
+| --- | --- |
+| [Countries](https://raw.githubusercontent.com/dr5hn/countries-states-cities-database/v6.6.0-export.2/json/countries.json) | `0a8337ab54e640d30ad0c63eff9badaf0ee7277baaf5fcadf5debadfba7cdbd7` |
+| [States](https://raw.githubusercontent.com/dr5hn/countries-states-cities-database/v6.6.0-export.2/json/states.json) | `7c07631c7b3cc43122ebc3945a6197f24868239821ca52be927e3888a257d273` |
+| [Cities, compressed](https://github.com/dr5hn/countries-states-cities-database/releases/download/v6.6.0-export.2/json-cities.json.gz) | `b6edce759687feadc5c510d22adaa8d2812a34270434288045afac9f8c9f0259` |
+
+The snapshot covers all 224 [target codes](coverage.csv). Of 250 country
+and 5,327 state records, 224 and 5,270 are in scope. Macao has a country
+record only. The 178,543 in-scope city rows include 7,601 German rows
+for comparison with the national profile. Three more rows belong to EH
+and lack state IDs. Of the in-scope rows, 164,442 report positive population,
+15 report zero and 14,086 omit it. No population cutoff applies at intake.
+
+CSC [types](https://github.com/dr5hn/countries-states-cities-database/blob/v6.6.0-export.2/TYPE_FIELD.md)
+vary by country. For example, Toktogul and Toktogul District have separate
+IDs and populations. An administrative centre and its district must remain
+distinct. Check release migrations and compare IDs within each entity type
+before updating the pins. Review deletions, splits and merges against the
+previous snapshot before retiring a public ID. The release date alone
+does not establish the date of a boundary change.
+
 ## Munich as a test case
 
 In GeoNames, compare [Munich (2867714)](https://www.geonames.org/2867714/munich.html)
@@ -42,6 +72,7 @@ correction delay has been established.
 
 | Source and terms | API responses | Standalone exports |
 | --- | --- | --- |
+| [CSC terms and notices](https://github.com/dr5hn/countries-states-cities-database/tree/v6.6.0-export.2#license-and-attribution) | Offline comparison only so far. Review attribution and public use of a derived database under [ODbL §§4.2–4.6](https://opendatacommons.org/licenses/odbl/1-0/) before serving results. | Assess share-alike and machine-readable access obligations. Check the [source register](https://github.com/dr5hn/countries-states-cities-database/blob/v6.6.0-export.2/.github/licenses/SOURCES.txt) for unresolved redistribution terms and required notices. |
 | [GeoNames dump](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Provide credit, a license link and an indication of changes through a suitable attribution method. | Preserve those notices with the distributed data, including conversion credit where applicable. |
 | Wikidata structured data [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) | No attribution condition under CC0. Linked external material has separate terms. | CC0 applies to structured data, not every linked document or page text. |
 | OSM [ODbL](https://www.openstreetmap.org/copyright) | Attribution and license notice apply. Obligations for a combined database and its API use remain unresolved. | Attribution, share-alike and database access obligations require assessment for the actual combined export. |
