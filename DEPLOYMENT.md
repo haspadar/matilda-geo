@@ -473,8 +473,10 @@ expanding to at most 128 MiB. Start with the fictional [release fixture](interna
 Its structure follows [projection.Input and Correction](internal/projection/input.go),
 [Observation and its value types](internal/geography/model.go),
 [Evidence](internal/geography/evidence.go) and
-[Relationship](internal/geography/membership.go). JSON member names match the Go
-fields exactly. Unknown members are rejected. Each input is a complete release
+[Relationship](internal/geography/membership.go). JSON member names follow Go
+field names unless a JSON tag specifies another name; `Locations` entries use
+[Location's JSON tags](internal/catalogue/location.go), such as `country_id`.
+Unknown members are rejected. Each input is a complete release
 with IDs, current locations or legacy observations and corrections. The publisher
 must compare IDs across releases and prevent ID reuse. The loader
 validates each release independently.
@@ -491,6 +493,11 @@ The current API reads `Locations` directly when provided. Its fields follow
 German evidence format and converts it to current locations at the release cutoff.
 Retired German records are omitted; supported parent links become direct
 `parent_id` values. Historical observations remain stored input, not API operations.
+
+Publication rejects unavailable parents and cyclic parent chains. It also checks
+the default country page: the JSON array of its first 20 items in ID order must
+fit within 1 MiB minus 1 KiB, reserving 1 KiB for the response wrapper so the
+health probe can read the complete response.
 
 These POSIX shell commands publish and select the fixture from the repository root
 
