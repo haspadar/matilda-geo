@@ -86,16 +86,14 @@ func BenchmarkReads(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	for _, q := range []catalogue.Query{
-		{Operation: "countries"}, {Operation: "place", ID: "s"},
-		{Operation: "membership", ID: "s", Level: "country", Date: in.Date},
-		{Operation: "descendants", ID: "c", Date: in.Date},
-		{Operation: "search", Q: "south s09999"}, {Operation: "search", Q: "south"},
+	for name, q := range map[string]catalogue.Filter{
+		"countries": {Type: "country", Limit: 20}, "detail": {ID: "s", Limit: 1},
+		"exact": {Q: "south s09999", Limit: 20}, "broad": {Q: "south", Limit: 20},
 	} {
-		b.Run(q.Operation+q.Q, func(b *testing.B) {
+		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
-				result, err := c.Read(q)
-				if err != nil || (result.Detail == nil && len(result.Items) == 0) {
+				result, err := c.Browse(q)
+				if err != nil || len(result.Items) == 0 {
 					b.Fatal("missing result", err)
 				}
 			}
@@ -134,7 +132,7 @@ func BenchmarkReload(b *testing.B) {
 }
 
 // Keep the selected branch fixed while the rest of the country grows.
-func BenchmarkDistrictExport(b *testing.B) {
+func BenchmarkDistrictList(b *testing.B) {
 	for _, count := range []int{2000, 22000} {
 		b.Run(fmt.Sprint(count), func(b *testing.B) {
 			in := synthetic(b, count)
@@ -149,10 +147,10 @@ func BenchmarkDistrictExport(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			q := catalogue.Query{Operation: "export", ID: "s", Scope: "descendants", Role: "district", Lang: "de"}
+			q := catalogue.Filter{ParentID: "s", Type: "district", Lang: "de", Limit: 20}
 			for b.Loop() {
-				r, err := c.Read(q)
-				if err != nil || len(r.Items) != 12 || r.Incomplete {
+				r, err := c.Browse(q)
+				if err != nil || len(r.Items) != 12 || r.More {
 					b.Fatal("unexpected district selection", err)
 				}
 			}

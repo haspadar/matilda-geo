@@ -66,15 +66,6 @@ func (s *pilotStore) checkRecovered(t *testing.T, want pilotRelease) {
 	t.Helper()
 	s.verifySelection(t, want)
 	s.load(t)
-	for _, prefix := range []string{"/v1", "/v2"} {
-		t.Run(want.date+prefix, func(t *testing.T) {
-			client := pilotClient{s.handler, want.version, want.date, prefix}
-			client.checkSnapshot(t)
-			got := client.get(t, "/places/kiliansroda/membership?level=country&date=2024-12-31").Data
-			if got.ID != "kiliansroda" || got.Level != "country" || got.Date != "2024-12-31" ||
-				got.Status != "confirmed" || got.ParentID != "de" {
-				t.Errorf("expected Kiliansroda in Germany on 2024-12-31, got %+v", got)
-			}
-		})
-	}
+	client := pilotClient{s.handler, want.version, want.date}
+	client.checkBerlin(t)
 }

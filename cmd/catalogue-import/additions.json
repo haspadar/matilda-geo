@@ -1,0 +1,14 @@
+{
+  "add": [
+    {"id":"local-amsterdam-centrum","name":"Centrum","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-noord","name":"Noord","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-oost","name":"Oost","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-zuid","name":"Zuid","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-west","name":"West","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-nieuw-west","name":"Nieuw-West","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"},
+    {"id":"local-amsterdam-westpoort","name":"Westpoort","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"}
+  ],
+  "override": [
+    {"id":"csc-77341","aliases":["Zuidoost"]}
+  ]
+}

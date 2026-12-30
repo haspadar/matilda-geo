@@ -2,7 +2,6 @@ package projection_test
 
 import (
 	"encoding/json/v2"
-	"slices"
 	"strings"
 	"testing"
 
@@ -33,13 +32,14 @@ func sample() projection.Input {
 	}
 }
 
-func read(t *testing.T, input projection.Input, q catalogue.Query) catalogue.Result {
+func read(t *testing.T, input projection.Input, q catalogue.Filter) catalogue.Page {
 	t.Helper()
 	c, err := projection.Build("v", input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := c.Read(q)
+	q.Limit = 100
+	result, err := c.Browse(q)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,50 +51,31 @@ func TestCorrectionCutoff(t *testing.T) {
 	const tomorrow = "2024-03-01"
 	replacement := observation("b", "Bay")
 	replacement.Names[0].Language = "en"
-	replacement.Evidence.Source = "audit"
 	in.Corrections = []projection.Correction{{Index: new(1), Recorded: tomorrow, Replacement: replacement}}
-	q := catalogue.Query{Operation: "place", ID: "b"}
-	for _, tc := range []struct{ cutoff, text, lang, source string }{
-		{tomorrow, "Bay", "en", "audit"},
-		{day, "Beta", "", "registry"},
-	} {
+	for _, tc := range []struct{ cutoff, text string }{{tomorrow, "Bay"}, {day, "Beta"}} {
 		in.Date = tc.cutoff
-		card, ok := read(t, in, q).Detail.(catalogue.Card)
-		if !ok || card.Display.Text != tc.text || card.Display.Lang != tc.lang || !slices.Equal(card.Sources, []string{tc.source}) {
-			t.Errorf("on %s got %+v", tc.cutoff, card)
+		result := read(t, in, catalogue.Filter{ID: "b"})
+		if len(result.Items) != 1 || result.Items[0].Name != tc.text {
+			t.Errorf("on %s got %+v", tc.cutoff, result)
 		}
 	}
 }
 
-func TestDirectMembership(t *testing.T) {
+func TestOnlyAvailableDirectEvidence(t *testing.T) {
 	in := sample()
-	in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Country})
-	in.Observations = append(in.Observations, observation("c", "Cedar"))
-	edge := geography.Relationship{Kind: "membership", System: in.System, Level: "country", Target: "a"}
-	in.Observations[1].Relationships = []geography.Relationship{edge,
-		{Kind: "source_parent", Target: "c"}, {Kind: "succession", Target: "c"},
-		{Kind: "membership", System: "other", Level: "country", Target: "c"}}
-	edge.Target = "c"
 	other := observation("b", "Hidden")
-	other.Relationships = []geography.Relationship{edge}
+	other.Relationships = []geography.Relationship{{Kind: "source_parent", Target: "a"}}
 	other.Evidence.Basis = "candidate"
 	in.Observations = append(in.Observations, other)
 	other.Evidence.Basis = "direct"
 	other.Evidence.Observed = "2024-03-01"
-	other.Evidence.Support, other.Evidence.From = "interval", day
 	in.Observations = append(in.Observations, other)
-	q := catalogue.Query{Operation: "membership", ID: "b", Date: day, Level: "country"}
-	m, ok := read(t, in, q).Detail.(catalogue.Membership)
-	if !ok || m.ParentID != "a" || len(m.Claims) != 1 || len(m.OtherClaims) != 0 {
-		t.Fatalf("unexpected evidence: %+v", m)
-	}
-	if result := read(t, in, catalogue.Query{Operation: "search", Q: "Hidden"}); len(result.Items) != 0 {
-		t.Fatalf("premature name: %+v", result)
+	if result := read(t, in, catalogue.Filter{Q: "Hidden"}); len(result.Items) != 0 {
+		t.Fatal(result)
 	}
 	in.Date = other.Evidence.Observed
-	m, ok = read(t, in, q).Detail.(catalogue.Membership)
-	if !ok || m.Status != "conflict" || len(m.Claims) != 2 || m.Claims[1].From != day {
-		t.Fatalf("lost conflict: %+v", m)
+	if result := read(t, in, catalogue.Filter{Q: "Hidden"}); len(result.Items) != 1 || result.Items[0].ID != "b" {
+		t.Fatal(result)
 	}
 }
 
@@ -105,8 +86,8 @@ func TestAttributionLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Attribution() != in.Attribution {
-		t.Fatal("attribution changed")
+	if c.Version() != "v" || c.ReferenceDate() != day || c.Attribution() != in.Attribution {
+		t.Fatal("release metadata changed")
 	}
 }
 
@@ -126,6 +107,7 @@ func TestInvalidRelease(t *testing.T) {
 		"invalid status":        func(in *input) { in.Places[1].Status = "pending" },
 		"no active country":     func(in *input) { in.Places[0].Status = "retired" },
 		"wrong country role":    func(in *input) { in.Places[0].CountryID = "b" },
+		"duplicate successor":   func(in *input) { in.Places[1].Successors = []string{"a", "a"} },
 		"unknown successor":     func(in *input) { in.Places[1].Successors = []string{"c"} },
 		"only alias":            func(in *input) { in.Observations[1].Names[0].Role = "alias" },
 		"superseded evidence": func(in *input) {
@@ -181,29 +163,6 @@ func reject(t *testing.T, in projection.Input) {
 	}
 }
 
-func TestRetirementKeepsReferences(t *testing.T) {
-	in := sample()
-	in.Places[1].Status = "retired"
-	in.Places[1].History = []string{"Merged"}
-	in.Places[1].Successors = []string{"c"}
-	in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Settlement})
-	in.Observations = append(in.Observations, observation("c", "Bay"))
-	c, err := projection.Build("v", in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	in.Places[1].History[0], in.Places[1].Successors[0] = "changed", "a"
-	result, err := c.Read(catalogue.Query{Operation: "place", ID: "b"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	card, ok := result.Detail.(catalogue.Card)
-	if !ok || card.Status != "retired" || card.CountryID != "a" || !slices.Equal(card.History, []string{"Merged"}) ||
-		!slices.Equal(card.Successors, []string{"c"}) || len(card.Parents) != 0 {
-		t.Fatalf("unexpected retirement: %+v", card)
-	}
-}
-
 func TestCorrectionRequiresExplicitIndex(t *testing.T) {
 	for name, raw := range map[string]string{
 		"omitted": `{}`,
@@ -223,8 +182,8 @@ func TestCorrectionRequiresExplicitIndex(t *testing.T) {
 				reject(t, in)
 				return
 			}
-			result := read(t, in, catalogue.Query{Operation: "countries"})
-			if len(result.Items) != 1 || result.Items[0].Display.Text != "Atlas" {
+			result := read(t, in, catalogue.Filter{Type: "country"})
+			if len(result.Items) != 1 || result.Items[0].Name != "Atlas" {
 				t.Fatalf("first observation was not corrected: %+v", result)
 			}
 		})
@@ -234,9 +193,8 @@ func TestCorrectionRequiresExplicitIndex(t *testing.T) {
 func TestLanguageCase(t *testing.T) {
 	in := sample()
 	in.Observations[0].Names = append(in.Observations[0].Names, geography.Name{Text: "Alfa", Language: "EN", Role: "label"})
-	result := read(t, in, catalogue.Query{Operation: "countries", Lang: "en"})
-	want := catalogue.Display{Text: "Alfa", Lang: "en", RequestedLang: "en"}
-	if len(result.Items) != 1 || result.Items[0].Display != want || in.Observations[0].Names[1].Language != "EN" {
+	result := read(t, in, catalogue.Filter{Type: "country", Lang: "en"})
+	if len(result.Items) != 1 || result.Items[0].Name != "Alfa" || in.Observations[0].Names[1].Language != "EN" {
 		t.Fatalf("unexpected display or mutated input: %+v, %+v", result, in.Observations[0].Names)
 	}
 }
@@ -248,8 +206,8 @@ func TestCountryDisplayLimit(t *testing.T) {
 		{Text: "Alias", Role: "alias"},
 		{Text: label, Language: "de", Role: "label"},
 	}
-	result := read(t, in, catalogue.Query{Operation: "countries"})
-	if len(result.Items) != 1 || result.Items[0].Display.Text != label {
+	result := read(t, in, catalogue.Filter{Type: "country"})
+	if len(result.Items) != 1 || result.Items[0].Name != label {
 		t.Fatal("expected an 8192-byte display including language and ISO")
 	}
 	in.Observations[0].Names[1].Text += "x"
@@ -265,10 +223,76 @@ func TestDistrictIsALeaf(t *testing.T) {
 	district := observation("d", "East")
 	district.Relationships = []geography.Relationship{{Kind: "membership", System: in.System, Level: "municipality", Target: "b"}}
 	in.Observations = append(in.Observations, district)
-	got := read(t, in, catalogue.Query{Operation: "export", ID: "b", Scope: "descendants"})
-	if len(got.Items) != 1 || got.Items[0].ID != "d" || got.Items[0].Role != "district" {
+	got := read(t, in, catalogue.Filter{ParentID: "b"})
+	if len(got.Items) != 1 || got.Items[0].ID != "d" || got.Items[0].Type != "district" {
 		t.Fatal(got)
 	}
 	in.Observations[1].Relationships = []geography.Relationship{{Kind: "membership", System: in.System, Level: "district", Target: "d"}}
 	reject(t, in)
+}
+
+func TestSnapshotFormat(t *testing.T) {
+	type input = projection.Input
+	current := input{System: "csc", Date: "2026-12-28", Attribution: "CSC", Locations: []catalogue.Location{
+		{ID: "de", ISO: "DE", Type: "country", Name: "Germany", Flag: "🇩🇪"},
+	}}
+	page := read(t, current, catalogue.Filter{Type: "country"})
+	if len(page.Items) != 1 || page.Items[0].Flag != "🇩🇪" {
+		t.Fatal(page)
+	}
+	for name, change := range map[string]func(*input){
+		"empty":               func(in *input) { in.Locations = nil },
+		"mixed places":        func(in *input) { in.Places = sample().Places },
+		"mixed observations":  func(in *input) { in.Observations = sample().Observations },
+		"mixed corrections":   func(in *input) { in.Corrections = []projection.Correction{{}} },
+		"missing attribution": func(in *input) { in.Attribution = "" },
+		"other date":          func(in *input) { in.Date = day },
+		"other system":        func(in *input) { in.System = "civil" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := current
+			change(&in)
+			reject(t, in)
+		})
+	}
+}
+
+func TestCountryProbeBudget(t *testing.T) {
+	legacy := sample()
+	legacy.Observations[0].Names = append(legacy.Observations[0].Names, geography.Name{Role: "alias", Text: strings.Repeat("a", 1<<20)})
+	// Escaped JSON takes six bytes per ampersand. Only the combined page exceeds the probe budget.
+	text := strings.Repeat("&", 90000)
+	current := projection.Input{System: "csc", Date: "2026-12-28", Attribution: "CSC", Locations: []catalogue.Location{
+		{ID: "at", ISO: "AT", Type: "country", Name: "Austria", Capital: text},
+		{ID: "de", ISO: "DE", Type: "country", Name: "Germany", Capital: text},
+	}}
+	for name, in := range map[string]projection.Input{"legacy alias": legacy, "escaped country page": current} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := projection.Build("v", in); err == nil {
+				t.Fatal("accepted oversized country page")
+			}
+		})
+	}
+}
+
+func TestLegacyParentIntegrity(t *testing.T) {
+	t.Run("retired country", func(t *testing.T) {
+		in := sample()
+		in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Country, Status: "retired"})
+		in.Observations = append(in.Observations, observation("c", "Former"))
+		in.Places[1].CountryID = "c"
+		reject(t, in)
+	})
+	t.Run("municipal cycle", func(t *testing.T) {
+		in := sample()
+		in.Places[1].Role = geography.Municipality
+		in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Municipality, CountryID: "a"})
+		in.Observations = append(in.Observations, observation("c", "Gamma"))
+		for i, target := range []string{"c", "b"} {
+			in.Observations[i+1].Relationships = []geography.Relationship{
+				{Kind: "membership", System: in.System, Level: "municipality", Target: target},
+			}
+		}
+		reject(t, in)
+	})
 }

@@ -9,8 +9,7 @@ import (
 )
 
 type responseWriter struct {
-	w  http.ResponseWriter
-	v2 bool
+	w http.ResponseWriter
 }
 
 func (out responseWriter) readError(err error) {
@@ -21,11 +20,9 @@ func (out responseWriter) readError(err error) {
 	case errors.Is(err, errNotFound):
 		out.failure(http.StatusNotFound, "not_found")
 	case errors.Is(err, catalogue.ErrUnknown):
-		out.failure(http.StatusNotFound, "unknown_place")
+		out.failure(http.StatusNotFound, "unknown_location")
 	case errors.Is(err, catalogue.ErrInvalid):
 		out.failure(http.StatusBadRequest, "invalid_request")
-	case errors.Is(err, catalogue.ErrCycle):
-		out.failure(http.StatusConflict, "hierarchy_cycle")
 	case errors.Is(err, errVersion):
 		out.failure(http.StatusGone, "version_unavailable")
 	case errors.Is(err, errExpired):
@@ -45,24 +42,17 @@ type problem struct {
 }
 
 func (out responseWriter) failure(status int, code string) {
-	var body any = map[string]string{"error": code}
-	if out.v2 {
-		out.w.Header().Set("Content-Type", "application/problem+json")
-		body = problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code}
-	}
-	out.send(status, body)
+	out.w.Header().Set("Content-Type", "application/problem+json")
+	out.send(status, problem{Type: "about:blank", Title: http.StatusText(status), Status: status, Code: code})
 }
 
 func (out responseWriter) send(status int, body any) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		status = http.StatusServiceUnavailable
-		if out.v2 {
-			out.w.Header().Set("Content-Type", "application/problem+json")
-			data = []byte(`{"type":"about:blank","title":"Service Unavailable","status":503,"code":"temporary_failure"}`)
-		} else {
-			data = []byte(`{"error":"temporary_failure"}`)
-		}
+		out.w.Header().Del("Catalogue-Attribution")
+		out.w.Header().Set("Content-Type", "application/problem+json")
+		data = []byte(`{"type":"about:blank","title":"Service Unavailable","status":503,"code":"temporary_failure"}`)
 	}
 	out.w.WriteHeader(status)
 	if _, err := out.w.Write(data); err != nil {

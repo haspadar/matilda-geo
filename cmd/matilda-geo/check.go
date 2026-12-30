@@ -68,8 +68,8 @@ func (o options) checkCatalogue(ctx context.Context, token, version string) erro
 		return errors.New("cannot read catalogue response")
 	}
 	var page struct {
-		Version string            `json:"version"`
-		Items   []catalogue.Place `json:"items"`
+		Version string               `json:"version"`
+		Items   []catalogue.Location `json:"items"`
 	}
 	if json.Unmarshal(body, &page) != nil || page.Version != version || len(page.Items) == 0 || page.Items[0].ID == "" {
 		return errors.New("invalid country list")

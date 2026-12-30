@@ -1,280 +1,103 @@
-# Integrating with matilda-geo
+# Integrating with Matilda Geo
 
-The HTTP API lets applications select places, store catalogue IDs and read
-dated administrative relationships. Without `MATILDA_GEO_STORE`, it serves the
-embedded German sample `de-demo-1`, with reference date `2026-12-03`. This is not
-a complete German or worldwide catalogue. With that variable set, it serves the
-selected external release. Coverage and reference date depend on its input.
-The service does not fetch live data. Operators manage releases through the
-[deployment tasks](DEPLOYMENT.md#deploy-a-reviewed-catalogue) or a
-[local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
-
-The [OpenAPI 3.1 contract](api/openapi.yaml) describes the five GET operations
-shared by `/v1` and `/v2` and the v2-only place export, including parameters,
-response schemas and error codes. The examples below use v2. The shared
-operations use the same catalogue, filters, ordering and access policy in both
-versions. The path selects the HTTP version. The `version` query parameter selects
-the catalogue version. Unversioned and unsupported paths return 404 without a
-redirect after authentication.
+Read current places, store their IDs and browse direct parent links. The [OpenAPI contract](api/openapi.yaml) defines the three GET operations under `/v1`: countries, locations and location details.
 
 ## Start locally
 
-The [local demo](README.md#quick-start) accepts anonymous requests for the
-embedded sample only. For that mode, omit the Authorization header from the
-examples below. The following setup runs the standard authenticated server.
-
-[Contributing](CONTRIBUTING.md) lists the required Go version. These POSIX shell
-commands build and start the service from the repository root, with the token
-kept in one session.
+The [Docker demo](README.md) accepts anonymous requests for its embedded German sample. The standard server requires a token, including when serving the sample. From the repository root with [Go installed](CONTRIBUTING.md):
 
 ```sh
 mkdir -p .reports
 go build -o .reports/matilda-geo ./cmd/matilda-geo
+```
+
+In a POSIX shell, start the server with a token kept in the same session:
+
+```sh
 export MATILDA_GEO_TOKEN="$(openssl rand -hex 32)"
 .reports/matilda-geo &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 ```
 
-`Listening on http://127.0.0.1:8080` confirms the service is accepting requests.
+`MATILDA_GEO_PORT` sets the port; `-port` overrides it. The default is 8080 on IPv4 loopback, using plain HTTP. Tokens contain 32–128 ASCII letters or digits. Every standard-server request requires one `Authorization: Bearer <token>` header. A missing or invalid token prevents startup.
+
+Without `MATILDA_GEO_STORE`, the standard server serves the embedded sample. With it, the server reads the active external release. [Deployment](DEPLOYMENT.md) describes release selection and reloads. Coverage depends on that release; the API does not expose historical relationships.
+
+## Query locations
+
+For an authenticated service, set `MATILDA_GEO_URL` to its base URL and obtain `MATILDA_GEO_TOKEN` through a protected channel. For the demo, use `http://127.0.0.1:8080` and omit the Authorization header.
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v2/countries'
+curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  "$MATILDA_GEO_URL/v1/locations?q=munich&lang=ru" \
+  | jq -c '.items[] | {id, type, name}'
 ```
 
-The response contains `version: "de-demo-1"`, `reference_date: "2026-12-03"`
-and Germany (`id: "p001"`, `iso: "DE"`) in `items` when `MATILDA_GEO_STORE` is unset.
-The final page has
-`complete: true` and `next_cursor: null`. The remaining examples use the same
-process; `kill "$pid"` stops it and `trap - EXIT` clears the cleanup trap.
+The demo returns `p002` (municipality) and `p003` (settlement), both named `Мюнхен`. These sample IDs differ from the reviewed German distribution and CSC candidate IDs.
 
-Without a port setting, the service uses 8080. Set `MATILDA_GEO_PORT` to
-change the default, or use `-port 8081` to override it explicitly; request URLs
-must use the selected port. For remote deployment settings,
-see [Deploying](DEPLOYMENT.md). The standard server binds only to IPv4
-loopback and provides plain HTTP for local use. Every request, including each
-continuation page, requires a single `Authorization: Bearer <token>` header.
-A missing or invalid `MATILDA_GEO_TOKEN` prevents startup. Tokens must contain
-32–128 ASCII letters or digits and must remain private.
+`q` matches name prefixes across names, native names, translations and aliases. Matching normalizes Unicode and ignores case; it does not remove accents, generate transliterations or correct spelling. All lists use ascending ID order. `lang` changes `name` when a translation exists; otherwise the canonical name remains. It does not change matching or ordering.
 
-## Catalogue IDs and dated relationships
-
-Catalogue IDs are opaque and remain the references stored by an application.
-Names and external codes can change. Retired IDs remain readable and are not
-redirected to successors. Omitting `version` selects the active catalogue.
-Only the active release is available through HTTP, even when older releases
-remain in the operator's store. Each request reads one immutable release.
-
-Search defaults to the reference date. Membership and descendants require an
-explicit date. The `country` search filter takes a catalogue ID, not an ISO
-code. Country and ancestor filters follow confirmed paths on that date;
-the contextual `country_id` field does not prove a relationship.
+The location filters `country_id`, `state_id`, `parent_id` and `type` combine by intersection. `parent_id` selects direct children, not all descendants. Types retain source distinctions such as `city`, `town`, `village`, `section` and `state`; `type_local` preserves a source-specific label when available. Available types depend on the release.
 
 ## Reviewed German catalogue
 
-The maintained distribution is separate from the embedded demo. Its country ID
-is `de`, Berlin municipality is `berlin`, and its reference date is `2026-12-03`.
+The maintained German distribution is separate from the embedded demo and CSC
+evaluation candidate. Its country ID is `de` and Berlin municipality is `berlin`.
 Municipal identities come from the pinned GV100AD register; selected populated
-places and Berlin's twelve districts come from GeoNames. Reviewed localised
-names include Wikidata observations. The [source assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
-records input credits and reuse limits.
-
-The distribution excludes regional membership observations whose reuse terms
-remain unconfirmed. Place identity and a populated place's `country_id` do not
-prove an administrative link. A municipality's country membership observed in
-GV100AD is confirmed on `2026-11-30`; it does not establish membership on the
-release's reference date. For example, an unfiltered search can find places
-that a default-date `country=de` search omits. Use a supported observation date
-when that relationship is required.
-
-For an authenticated deployment, set `MATILDA_GEO_URL` to the operator-provided
-base URL and obtain `MATILDA_GEO_TOKEN` through a protected secret channel.
-These requests require curl and jq. They show selected response fields:
+places and Berlin districts come from GeoNames, with reviewed localized names.
+The [source assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
+records credits and reuse limits. The API exposes its current projection:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  "$MATILDA_GEO_URL/v2/search?q=berlin&role=municipality&country=de&date=2026-11-30&limit=1" \
-  | jq -c '.items[] | {id, role, name: .display.text}'
+  "$MATILDA_GEO_URL/v1/locations/berlin"
+curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  "$MATILDA_GEO_URL/v1/locations?parent_id=berlin&type=district"
 ```
 
-```json
-{"id":"berlin","role":"municipality","name":"Berlin, Stadt"}
-```
+## CSC IDs and Amsterdam
 
-Berlin's district links are observed on `2026-12-03`, so they are available
-in the reference-date export. The root is included by `scope=subtree` even
-with `role=district`. The separate Berlin settlement has a different ID.
-Districts are exposed only through v2 export:
+The offline CSC candidate uses lowercase ISO country IDs (`nl`), state IDs `csc-state-<source-id>`, place IDs `csc-<source-id>` and local additions prefixed `local-`. Germany also comes from CSC. IDs identify records; names and translations are not keys. Rebuilds retain these source IDs, but a missing saved ID returns `404 unknown_location`.
+
+These requests describe a separately loaded CSC evaluation catalogue, not the public demo or reviewed German service. The candidate is [not approved for installation](DEPLOYMENT.md#build-an-offline-csc-candidate).
 
 ```sh
 curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  "$MATILDA_GEO_URL/v2/places/berlin/export?scope=subtree&role=district" \
-  | jq -c '{root_id, districts: ([.items[] | select(.role == "district")] | length)}'
+  "$MATILDA_GEO_URL/v1/locations/csc-77340" \
+  | jq -c '.data | {id, type, name, country_id, state_id, parent_id}'
 ```
 
 ```json
-{"root_id":"berlin","districts":12}
+{"id":"csc-77340","type":"city","name":"Amsterdam","country_id":"nl","state_id":"csc-state-2612","parent_id":"csc-state-2612"}
 ```
 
-Successful v1 and v2 responses for an attributed release carry its source
-credits in `Catalogue-Attribution`. The v2 export also embeds the same text
-in `attribution`, so a saved download retains its notices. Preserve the credit,
-license links and modification notice when redistributing derived data.
-Unattributed releases, including the demo, omit this header and export field.
-Attribution belongs to the release used by that request, including during reload.
-
-## Names and sample evidence
-
-These IDs, names and dates describe the embedded sample. An external release
-can contain different places and evidence.
+List its direct children:
 
 ```sh
-curl --fail-with-body --silent --show-error \
-  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v2/search?q=muen&lang=ru&limit=1'
-curl --fail-with-body --silent --show-error \
-  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v2/places/p009/membership?level=municipality&date=2026-01-01'
+curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  "$MATILDA_GEO_URL/v1/locations?parent_id=csc-77340" \
+  | jq -c '.items[] | {id, name}'
 ```
 
-Search returns Munich municipality `p002` displayed as `Мюнхен`, matching
-English alias `Muenchen`. The next page contains separate settlement `p003`.
-Search trims outer whitespace, normalizes Unicode and ignores case. It does
-not generate transliterations, remove accents or correct spelling. Exact
-labels rank before exact aliases, then label prefixes and alias prefixes.
-ID breaks ties. Each active place appears once with its matching spellings.
-`lang` changes display, not matching or ranking. `display.lang` is the actual
-language, `requested_lang` records a supplied request, and `fallback` signals
-use of the canonical German label. Aliases do not replace missing labels.
-Search uses December 2026 names even when `date` scopes older relationships.
-Historical name observations are in [the pinned name evidence](openspec/specs/localized-names/spec.md#pinned-name-evidence).
-The membership example confirms Linda in Mellingen (`parent_id: "p004"`)
-using direct regional evidence. Status is `confirmed`, `insufficient_evidence`
-or `conflict`. Only confirmed results have `parent_id`; observations and
-inferences in `other_claims` do not establish membership. Snapshots support
-their observation date only. Observations do not prove continuity.
-Country-filtered search can omit places found without that filter.
-`/v2/places/p005` returns retired Mechelroda municipality and successor `p004`.
-Descendants follow confirmed links and preserve their parent links.
-[Dated settlement evidence](openspec/specs/settlement-comparison/evidence.md#regional-evidence)
-explains the observed relationships and their effective dates.
+Amsterdam is `csc-77340`. Its children include the bundled local sections and CSC's `csc-77341` (Amsterdam-Zuidoost), with the added alias `Zuidoost`. The [local change file](cmd/catalogue-import/additions.json) is the source for these additions. `country_id` and `state_id` provide context; `parent_id` identifies the immediate parent.
 
-## Export a place selection
+Optional fields include coordinates, population and its year, timezone, native name, translations, aliases and Wikidata ID. Countries can also include ISO codes, flag, capital, currency and phone code. Missing source values are omitted, not synthesized. In the CSC import, translations equal to the canonical name are removed after local changes; a missing translation falls back to `name`.
 
-`GET /v2/places/{id}/export` returns one JSON document at the active release's
-`reference_date`. It accepts the same Bearer token, `lang` fallback and
-`version` pin as other operations. It has no v1 counterpart.
-
-| Parameter | Selection |
-| --- | --- |
-| `scope=node` (default) | The requested place |
-| `scope=subtree` | The root, regardless of role, and its matching confirmed descendants |
-| `scope=descendants` | All confirmed descendants, excluding the requested place |
-| `role` | Optional `country`, `municipality`, `settlement` or `district` filter applied after traversal |
-
-This example downloads settlements below Mellingen from the embedded sample
-
-```sh
-curl --fail-with-body --silent --show-error \
-  -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
-  'http://127.0.0.1:8080/v2/places/p004/export?scope=descendants&role=settlement&lang=en&version=de-demo-1'
-```
-
-The document contains `version`, `reference_date`, `root_id`,
-`coverage_incomplete` and `items`, plus `attribution` when the release provides
-credits. Items appear once in ID order and retain all
-confirmed `parents`, including parents outside the selection. Role filtering
-does not skip intermediate places during traversal. A selection with no role
-match returns `items: []` for `node` and `descendants`. An unknown root returns
-`404 unknown_place`.
-Unresolved child links set `coverage_incomplete: true` during traversal.
-A reachable cycle returns `409 hierarchy_cycle`.
-
-The response contains the entire selection, including more than 100 places,
-without `next_cursor` or `complete`. The `date`, `depth`, `limit` and `cursor`
-parameters return `400 invalid_request`.
-
-Districts are additional leaf places available only through export, with
-confirmed membership links to a municipality or country. The shared five
-operations do not expose districts or accept `role=district`. Availability
-depends on the release. The embedded sample has no districts.
-
-For a municipality with both settlements and districts, use
-`scope=subtree&role=district` for the municipality and its districts or
-`scope=descendants&role=district` for just the districts. Identify the root
-by `root_id`, as it may appear anywhere in ID order.
+Successful responses from attributed releases carry `Catalogue-Attribution`. Preserve its source credits, license links and modification notice when redistributing data. The demo omits this header.
 
 ## Pagination and failures
 
-For countries, search and descendants, `limit` defaults to 20 and accepts
-1–100. A continuation uses `next_cursor`
-as `cursor` on the same path with all other query parameters unchanged,
-including `version`, `lang` and `limit`. Omitted parameters stay omitted.
-Cursors cannot be transferred between HTTP versions, operations or queries.
-Each cursor expires after 15 minutes. A service restart invalidates existing
-cursors with `invalid_cursor`; an expired cursor returns `expired_cursor`.
-Either condition requires discarding the partial list and restarting without
-a cursor, with the same catalogue version if it remains available.
+List responses contain `version`, `items` and `next_cursor`. Detail responses contain `version` and `data`. Empty lists use `items: []`; the final page has `next_cursor: null`. `limit` defaults to 20 and accepts 1–100.
 
-In store mode, activating and reloading another release makes a continuation
-from the previous release return `410 version_unavailable`, including when the
-query omitted `version`. The service does not continue against stored historical
-releases. The recovery procedure is in [Migrating saved references](#migrating-saved-references).
+Continue with `next_cursor` as `cursor` on the same path, keeping all other parameters unchanged, including omitted parameters. Cursors expire after 15 minutes. A restart invalidates them. On `invalid_cursor` or `expired_cursor`, discard the partial list and restart without a cursor.
 
-Countries and descendants are ordered by ID; search uses the ranking above, with ID breaking
-ties. Queries against an unchanged release page through a stable result without gaps
-or duplicates. On v2, `next_cursor: null` and `complete: true` end pagination;
-an empty result has `items: []`. `coverage_incomplete: true` separately warns
-of gaps or disputes, even on a final page. Completion does not imply full
-geographic coverage. Failed pages do not justify deleting saved IDs.
+`version` pins the active catalogue, not the API format. Only the active release is available through HTTP. A reload can make a pinned request or old continuation return `410 version_unavailable`. Discard the partial list and cursor, retain saved IDs, and start again without `version`; pin the returned version from the first request when starting a new paginated list.
 
-V2 application errors use `application/problem+json`, for example:
+Application failures use `application/problem+json`:
 
 ```json
 {"type":"about:blank","title":"Bad Request","status":400,"code":"invalid_request"}
 ```
 
-`title` is the HTTP status text and `status` matches the response status.
-Clients distinguish causes by `code`. Invalid input requires correction;
-`unauthorized` requires the configured token. `unknown_place` identifies a
-missing saved ID. `hierarchy_cycle` means traversal failed; `temporary_failure`
-can be retried without treating it as an empty result. Catalogue replacement
-is handled below. The OpenAPI contract lists all statuses, codes and limits.
-
-API responses use `Cache-Control: no-store`. The Go HTTP server can reject
-oversized or malformed requests before routing, such as HTTP 431 with plain
-text; such responses do not follow the application error schema.
-
-## Migrating from v1 to v2
-
-V1 remains supported with the five shared operations and behavior. Export is
-available only in v2. V1 application errors retain `{"error":"invalid_request"}` and its final `next_cursor` remains
-an empty string. V2 changes those errors to problem details and the final cursor
-to `null`; catalogue IDs, data, filters, status codes and error codes stay the same.
-
-A client switches request paths from `/v1/` to `/v2/`, reads failures from `code`
-and accepts `null` at the end of pagination. Any partial v1 list and its cursor
-are discarded before starting the v2 list. Saved place IDs remain valid.
-
-## Migrating saved references
-
-A client keeps place IDs across releases and refreshes labels, status and
-dated memberships by ID. A retired place remains readable with any known
-successors. An unknown ID returns `unknown_place`.
-
-On `410 version_unavailable`, the client discards the partial list, version
-and cursor while retaining saved IDs. A request without `version` returns
-the available version. The client pins it on the first page of the new list
-and every continuation. Adding `version` midway invalidates the cursor.
-
-The migration test starts with simulated HTTP responses dated `2025-06-01`
-and switches to the embedded `de-demo-1` handler (`2026-12-03`). Linda keeps
-ID `p009` when its municipality changes from `p005` on `2025-12-31` to
-`p004` on `2026-01-01`. The retired municipality `p005` lists `p004` as its
-successor. A separate fictional example covers a name change.
-
-```sh
-go test ./internal/api -run '^TestCatalogueMigration$' -count=1
-```
+Use `code` to distinguish invalid input, unauthorized access, unknown IDs, unavailable versions and temporary failures. The [contract](api/openapi.yaml) lists all codes and limits. Unsupported paths return 404 after authentication. Responses use `Cache-Control: no-store`. The HTTP server may reject malformed or oversized requests before routing with a plain-text response.

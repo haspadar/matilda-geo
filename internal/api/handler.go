@@ -13,12 +13,12 @@ import (
 )
 
 type Reader interface {
-	Read(catalogue.Query) (catalogue.Result, error)
+	Browse(catalogue.Filter) (catalogue.Page, error)
 }
 
 type snapshot struct {
-	reader                              Reader
-	version, referenceDate, attribution string
+	reader               Reader
+	version, attribution string
 }
 
 type handler struct {
@@ -44,7 +44,7 @@ func NewDemo() (http.Handler, error) {
 }
 
 func catalogueSnapshot(data *catalogue.Catalogue) snapshot {
-	return snapshot{data, data.Version(), data.ReferenceDate(), data.Attribution()}
+	return snapshot{data, data.Version(), data.Attribution()}
 }
 
 func New(reader Reader, token string) (http.Handler, error) {
@@ -57,7 +57,7 @@ func New(reader Reader, token string) (http.Handler, error) {
 		}
 		return NewLive(func() *catalogue.Catalogue { return data }, token)
 	}
-	return newHandler(func() snapshot { return snapshot{reader, catalogue.Version, catalogue.ReferenceDate, ""} }, token)
+	return newHandler(func() snapshot { return snapshot{reader, catalogue.Version, ""} }, token)
 }
 
 // NewLive selects one immutable release per authenticated request.
@@ -94,8 +94,7 @@ func (h *handler) authenticated(headers []string) bool {
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	v2 := r.URL.Path == "/v2" || strings.HasPrefix(r.URL.Path, "/v2/")
-	out := responseWriter{w: w, v2: v2}
+	out := responseWriter{w: w}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if !h.demo && !h.authenticated(r.Header.Values("Authorization")) {
@@ -109,7 +108,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := h.current()
-	response, err := h.read(req, v2, data)
+	response, err := h.read(req, data)
 	if err != nil {
 		out.readError(err)
 		return
@@ -121,30 +120,17 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type page struct {
-	Version       string            `json:"version"`
-	ReferenceDate string            `json:"reference_date"`
-	Items         []catalogue.Place `json:"items"`
-	Complete      bool              `json:"complete"`
-	Incomplete    bool              `json:"coverage_incomplete"`
-	NextCursor    *string           `json:"next_cursor"`
-}
-
-type placeExport struct {
-	Attribution   string            `json:"attribution,omitempty"`
-	Version       string            `json:"version"`
-	ReferenceDate string            `json:"reference_date"`
-	RootID        string            `json:"root_id"`
-	Incomplete    bool              `json:"coverage_incomplete"`
-	Items         []catalogue.Place `json:"items"`
+	Version    string               `json:"version"`
+	Items      []catalogue.Location `json:"items"`
+	NextCursor *string              `json:"next_cursor"`
 }
 
 type detail struct {
-	Version       string           `json:"version"`
-	ReferenceDate string           `json:"reference_date"`
-	Data          catalogue.Detail `json:"data"`
+	Version string             `json:"version"`
+	Data    catalogue.Location `json:"data"`
 }
 
-func (h *handler) read(req request, v2 bool, data snapshot) (any, error) {
+func (h *handler) read(req request, data snapshot) (any, error) {
 	if data.reader == nil {
 		return nil, errors.New("no active catalogue")
 	}
@@ -152,41 +138,26 @@ func (h *handler) read(req request, v2 bool, data snapshot) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := data.reader.Read(req.query)
+	req.filter.Offset = offset
+	result, err := data.reader.Browse(req.filter)
 	if err != nil {
 		return nil, err
 	}
-	if req.query.Operation == "place" || req.query.Operation == "membership" {
-		if result.Detail == nil {
+	if req.filter.ID != "" {
+		if len(result.Items) != 1 {
 			return nil, errors.New("missing catalogue detail")
 		}
-		return detail{Version: data.version, ReferenceDate: data.referenceDate, Data: result.Detail}, nil
+		return detail{Version: data.version, Data: result.Items[0]}, nil
+	}
+	if offset != 0 && len(result.Items) == 0 {
+		return nil, errInvalidCursor
 	}
 	if result.Items == nil {
-		result.Items = []catalogue.Place{}
+		result.Items = []catalogue.Location{}
 	}
-	if req.query.Operation == "export" {
-		return placeExport{
-			Version: data.version, ReferenceDate: data.referenceDate, RootID: req.query.ID,
-			Attribution: data.attribution, Incomplete: result.Incomplete, Items: result.Items,
-		}, nil
-	}
-	return h.paginate(req, v2, data, result, offset)
-}
-
-func (h *handler) paginate(req request, v2 bool, data snapshot, result catalogue.Result, offset int) (page, error) {
-	if offset < 0 || (offset != 0 && offset >= len(result.Items)) {
-		return page{}, errInvalidCursor
-	}
-	end := offset + min(req.limit, len(result.Items)-offset)
-	response := page{
-		Version: data.version, ReferenceDate: data.referenceDate,
-		Items: result.Items[offset:end], Complete: end == len(result.Items), Incomplete: result.Incomplete,
-	}
-	if !response.Complete {
-		response.NextCursor = new(h.cursors.encode(req.binding, data.version, end))
-	} else if !v2 {
-		response.NextCursor = new(string)
+	response := page{Version: data.version, Items: result.Items}
+	if result.More {
+		response.NextCursor = new(h.cursors.encode(req.binding, data.version, offset+len(result.Items)))
 	}
 	return response, nil
 }

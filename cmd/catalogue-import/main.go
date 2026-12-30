@@ -42,7 +42,8 @@ func selectProfile(country string) (countryProfile, error) {
 func run(args []string, output, status io.Writer) error {
 	flags := flag.NewFlagSet("catalogue-import", flag.ContinueOnError)
 	flags.SetOutput(status)
-	international := flags.String("csc", "", "pinned CSC directory for a combined offline candidate")
+	source := flags.String("csc", "", "pinned CSC directory")
+	additions := flags.String("additions", "", "use this local change file instead of the bundled additions")
 	country := flags.String("country", "", "ISO country code")
 	config := flags.String("config", "", "snapshot configuration file")
 	dir := flags.String("snapshot", "", "directory of pinned source projections")
@@ -53,7 +54,10 @@ func run(args []string, output, status io.Writer) error {
 		return err
 	}
 	if selected(flags, "csc") {
-		return combine(flags, *international, *dir, *out, output, status)
+		return buildCSC(flags, *source, *additions, *out, output, status)
+	}
+	if selected(flags, "additions") {
+		return errors.New("-additions requires -csc")
 	}
 	if flags.NArg() != 0 || *country == "" {
 		return errors.New("expected -country CODE and -sample, -config FILE -out FILE or -snapshot DIR -out FILE")

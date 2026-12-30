@@ -13,14 +13,14 @@ addresses when they adopt a maintained catalogue.
 - Extend the identity model and persist dated observations and release history.
 - Publish a reproducible pilot release before expanding country coverage.
 - Define the target of 224 countries and territories independently of publication and consumer adoption.
-- Use Countries States Cities as the primary international source and keep the German national profile.
+- Use Countries States Cities (CSC) for the entire offline candidate. Keep the installed German release separate.
 - Compare consumer results in parallel and switch one country at a time.
 
 ## Impact
 
 The service owns geographic facts and their provenance. Consumer-specific
 URLs, content, ranking and source mappings remain with the consumer.
-The transition preserves both published HTTP versions. Germany is the first
+The current API serves one release through /v1. Germany is the first
 pilot, using two dated pairs of GV100AD and GeoNames ADM4 observations and
 Destatis change records. The [pilot design](design.md#german-pilot) records
 the inventory-based selection, evidence and acceptance gates.

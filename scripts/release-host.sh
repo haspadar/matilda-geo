@@ -144,7 +144,13 @@ health() {
     body=$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
         curl -q --config - --noproxy '*' -fsS --max-time 3 "$url") || return 1
     if [[ -n $catalogue_version ]]; then
-        jq -e --arg version "$catalogue_version" '.version == $version and any(.items[]; .iso == "DE" and .id == "de")' <<<"$body" >/dev/null || return 1
+        jq -e --arg version "$catalogue_version" '.version == $version and (.items | length > 0)' <<<"$body" >/dev/null || return 1
+        # The installed German release and older images list Germany on page one.
+        if ! jq -e 'any(.items[]; .iso == "DE" and .id == "de")' <<<"$body" >/dev/null; then
+            body=$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
+                curl -q --config - --noproxy '*' -fsS --max-time 3 "${url%/countries}/locations/de") || return 1
+            jq -e --arg version "$catalogue_version" '.version == $version and .data.id == "de" and .data.iso == "DE"' <<<"$body" >/dev/null || return 1
+        fi
     else
         jq -e '.items | type == "array" and any(.[]; .iso == "DE" and .id == "p001")' <<<"$body" >/dev/null || return 1
     fi

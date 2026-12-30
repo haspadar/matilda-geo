@@ -18,7 +18,7 @@ port. Only after both platforms pass does it promote the multi-platform tags
 `ghcr.io/haspadar/matilda-geo:sha-<commit>` and `latest`. To retry publication,
 run Publish demo on the checked main revision.
 
-The [quick start](README.md#quick-start) uses this image. In demo mode the server accepts only the
+The [quick start](README.md) uses this image. In demo mode the server accepts only the
 embedded sample and rejects both `MATILDA_GEO_STORE` and `MATILDA_GEO_TOKEN`,
 even when empty. The deployment tasks below build the authenticated
 [server image](deploy/Dockerfile) separately.
@@ -222,11 +222,10 @@ task catalogue:import COUNTRY=DE SNAPSHOT_DIR=/path/to/inputs DISTRIBUTION=true 
 ```
 
 This mode omits regional observations with unconfirmed reuse conditions and
-embeds source credits. It preserves national identities, names and the original
-evidence dates. It validates the projection and requires the separately pinned
-distribution digest; it does not turn snapshot relationships into continuous
-ones. See [Reviewed German catalogue](INTEGRATION.md#reviewed-german-catalogue)
-for country-filter dates and Berlin's export.
+embeds source credits. It preserves national identities and names in the stored
+input. It validates the projection and requires the separately pinned
+distribution digest. The current API projects these inputs to current locations
+and direct parent links; it does not expose their historical observations.
 
 Supply an unused output path whose parent directory exists. Relative snapshot
 and output paths resolve from the working directory. A successful command
@@ -238,29 +237,54 @@ Task values. No import mode publishes or activates a release.
 The [source reuse assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
 records credits and the exclusions that distinguish distribution from comparison.
 
-### Build a combined international candidate
+### Build an offline CSC candidate
 
-Prepare the [pinned CSC files](CONTRIBUTING.md#compare-an-international-snapshot)
-and the [German snapshot inputs](CONTRIBUTING.md#prepare-pinned-german-inputs)
-in separate directories. From the repository root, with Go and Task installed:
+Prepare the [pinned CSC files](CONTRIBUTING.md#compare-an-international-snapshot).
+From the repository root, with Go and Task installed:
 
 ```sh
-task catalogue:import CSC_DIR=/path/to/csc SNAPSHOT_DIR=/path/to/german-inputs OUT=/path/to/combined.json
+task catalogue:import CSC_DIR=/path/to/csc OUT=/path/to/current.json
 ```
 
-This mode accepts only `CSC_DIR`, `SNAPSHOT_DIR` and `OUT`; omit `COUNTRY`,
-`CONFIG` and `DISTRIBUTION`. It builds the verified German distribution first,
-then adds the international selection. It runs offline, preserves existing
-output files and requires an unused output path in an existing directory.
-It writes a JSON report to stdout and an installation warning to stderr.
+This mode reads only CSC for all 224 target countries and territories, including
+Germany. It needs no German national inputs. Historical, abandoned and destroyed
+places are excluded; other source types and available location fields are retained.
+The [bundled changes](cmd/catalogue-import/additions.json) add Amsterdam sections
+and the `Zuidoost` alias. To replace that entire change file:
 
-The result is for internal evaluation only. It fits the server's
-[release size limits](#operate-a-local-catalogue-store), but is not approved by
-the deployment allowlist. The capacity increase does not authorize installing
-or serving it through the deployment tasks.
-The [candidate evidence](openspec/specs/source-evaluation/evidence.md#combined-candidate)
-records the measured artifact, selection rules, relationship dates and
-publication blockers. No import mode publishes or activates it.
+```sh
+task catalogue:import CSC_DIR=/path/to/csc ADDITIONS=/path/to/additions.json OUT=/path/to/current.json
+```
+
+`ADDITIONS` is optional and replaces the bundled file; it does not extend it.
+The JSON object supports `add`, `override` and `exclude` arrays. For example:
+
+```json
+{
+  "add": [{"id":"local-amsterdam-centrum","name":"Centrum","type":"section","type_local":"stadsdeel","parent_id":77340,"country_code":"NL"}],
+  "override": [{"id":"csc-77341","aliases":["Zuidoost"]}],
+  "exclude": []
+}
+```
+
+Additions require a unique `local-` ID, name, type, uppercase country code and
+an existing parent. A numeric parent is a CSC place ID; a string is a full
+catalogue ID, including another local addition. State context is inherited.
+Overrides target existing source IDs and can replace a name or paired
+coordinates and merge aliases or translations. For countries, only aliases
+and translations can change. `exclude` contains existing non-country source
+IDs; exclude their dependants too if they would otherwise lose a parent.
+Unknown fields, null values, repeated targets, broken links, cycles and
+conflicting local siblings fail validation. Translations equal to `name`
+are omitted after merging all changes.
+
+Use an unused output path in an existing directory. CSC mode accepts only
+`CSC_DIR`, `OUT` and optional `ADDITIONS`; omit `COUNTRY`, `CONFIG`,
+`SNAPSHOT_DIR` and `DISTRIBUTION`. It runs offline, verifies pinned inputs,
+writes a JSON report to stdout and an installation warning to stderr.
+The result is a private evaluation candidate, not approved for installation.
+It neither publishes nor activates a release. The maintained German distribution
+and public demo remain separate.
 
 ## Deploy a reviewed catalogue
 
@@ -449,10 +473,12 @@ expanding to at most 128 MiB. Start with the fictional [release fixture](interna
 Its structure follows [projection.Input and Correction](internal/projection/input.go),
 [Observation and its value types](internal/geography/model.go),
 [Evidence](internal/geography/evidence.go) and
-[Relationship](internal/geography/membership.go). JSON member names match the Go
-fields exactly. Unknown members are rejected. Each input is a complete release
-with stable IDs, observations and any corrections. The publisher must compare
-IDs across releases, preserve retired places and prevent ID reuse. The loader
+[Relationship](internal/geography/membership.go). JSON member names follow Go
+field names unless a JSON tag specifies another name; `Locations` entries use
+[Location's JSON tags](internal/catalogue/location.go), such as `country_id`.
+Unknown members are rejected. Each input is a complete release
+with IDs, current locations or legacy observations and corrections. The publisher
+must compare IDs across releases and prevent ID reuse. The loader
 validates each release independently.
 
 Record counts, names and relationships determine how much RAM a release
@@ -462,22 +488,16 @@ limit while reloading with the previous catalogue still serving requests and
 concurrent `-check` calls. A successful cold start alone does not qualify a
 reload. See [Storage experiments](openspec/specs/catalogue-deployment/measurements.md) for measurement methods.
 
-The HTTP projection accepts country, municipality, settlement and district
-roles and membership levels country and municipality for one selected system.
-Districts are additional leaf places in the same input, with membership claims
-to a municipality or country. They are exposed only by the
-[v2 place export](INTEGRATION.md#export-a-place-selection). The five shared
-operations retain their country, municipality and settlement role set.
-`Date` is the evidence cutoff and HTTP `reference_date`. All evidence is
-validated, including future and replaced observations. Direct observations
-available by that cutoff supply names and membership claims. Names are
-release-wide. The projection lowercases language codes. For an active
-country the first label, its language and the ISO code together must fit
-in 8,192 UTF-8 bytes so the default country page fits the health probe.
-The request date selects relationships. Coordinates and external
-IDs remain in the stored input and are not exposed through HTTP. A correction
-replaces an entire observation at its zero-based `Index` from `Recorded` onward and
-it must preserve the subject. Each index can be corrected once per input.
+The current API reads `Locations` directly when provided. Its fields follow
+[Location](internal/catalogue/location.go). The loader also accepts the existing
+German evidence format and converts it to current locations at the release cutoff.
+Retired German records are omitted; supported parent links become direct
+`parent_id` values. Historical observations remain stored input, not API operations.
+
+Publication rejects unavailable parents and cyclic parent chains. It also checks
+the default country page: the JSON array of its first 20 items in ID order must
+fit within 1 MiB minus 1 KiB, reserving 1 KiB for the response wrapper so the
+health probe can read the complete response.
 
 These POSIX shell commands publish and select the fixture from the repository root
 
@@ -533,7 +553,7 @@ For catalogue rollback, run `-activate <previous-version>`, send SIGHUP and
 run `-check` in the same way. Restart also loads the on-disk selection, but
 invalidates existing cursors. A live switch makes continuations from the old
 release return `410 version_unavailable`. Clients follow
-[the migration procedure](INTEGRATION.md#migrating-saved-references).
+[the pagination recovery procedure](INTEGRATION.md#pagination-and-failures).
 
 The store has no automatic retention or source refresh. Keep required release
 IDs and back up the complete store before cleanup. Pause publication, activation
@@ -549,7 +569,7 @@ restored `active` value with the recorded selected ID. Start a separate server
 with `MATILDA_GEO_STORE` pointing to the restored directory and an unused
 loopback `MATILDA_GEO_PORT`, then run `-check` with that server's store, token
 and port. Verify the HTTP response version against the recorded ID and check
-the required place IDs, names and dated relationships.
+the required place IDs, names and parent links.
 
 A successful `-check` can still leave you without a usable rollback release.
 It checks only the selected artifact and the running service.
@@ -557,7 +577,7 @@ In the restored copy, activate the recorded rollback ID, reload and run `-check`
 as above. Compare its HTTP version and required reads with the earlier release's
 expected results. The
 [pilot test](openspec/specs/german-import/evidence.md) checks the
-restored data through both HTTP versions in process.
+restored data through the current HTTP API in process.
 
 Before rolling back the binary, use the current binary to activate a
 compatible release. Versions predating the 128 MiB limit require at most

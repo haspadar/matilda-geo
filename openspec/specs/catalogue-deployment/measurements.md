@@ -185,3 +185,14 @@ switching to the second copy and returning to Germany passed readiness.
 The trial covers these data and request patterns. A different manifest
 within the byte limit can require more memory. The deployment allowlist
 still excludes both international versions.
+
+### Current CSC snapshot on Linux arm64
+
+On 2026-12-30 the [current candidate](../source-evaluation/evidence.md#current-csc-candidate)
+loaded in 3.05 s under the same 768 MiB limit without swap and with
+`GOMEMLIMIT=480MiB`. Switching to a copy with one extra newline and back
+took 5.34 s and 5.74 s. One client queried `/v1/locations?q=berlin&country_id=de`
+every 60 ms between responses. All 158 reads returned matches from either
+the previous or selected version. Container memory peaked at 694,360 KiB
+with no OOM events. Before removing redundant translations, the first
+reload triggered an OOM kill. This single trial covers local capacity only.

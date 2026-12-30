@@ -42,9 +42,8 @@ func checkActive(t *testing.T, dir, version, label string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := c.Read(catalogue.Query{Operation: "place", ID: "s"})
-	card, ok := result.Detail.(catalogue.Card)
-	if err != nil || c.Version() != version || !ok || card.ID != "s" || card.Display.Text != label {
+	result, err := c.Browse(catalogue.Filter{ID: "s", Limit: 1})
+	if err != nil || c.Version() != version || len(result.Items) != 1 || result.Items[0].ID != "s" || result.Items[0].Name != label {
 		t.Fatalf("release %q: %+v, %v", c.Version(), result, err)
 	}
 }

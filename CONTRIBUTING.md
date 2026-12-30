@@ -40,7 +40,7 @@ fails the check. Locally, the base is the merge base with `origin/main`;
 the remote-tracking ref must exist.
 
 `task contract` runs OpenAPI validation and compatibility checks separately.
-Both supported HTTP versions share this manually maintained contract.
+The `/v1` operations use this manually maintained contract.
 
 Run `task diagnose` for a separate report on code size and complexity.
 
@@ -90,10 +90,10 @@ distinguish missing, zero and positive values. The command leaves the
 catalogue store untouched. Set `CSC_INPUT_DIR` to the absolute input
 directory to include this snapshot in the CLI tests.
 
-To build an internal combined candidate, follow
-[Deployment](DEPLOYMENT.md#build-a-combined-international-candidate).
-Set both `CSC_INPUT_DIR` and `NATIONAL_INPUT_DIR` to the absolute pinned-input
-directories to include the combined import in the CLI checks.
+To build the offline CSC candidate with local additions, follow
+[Deployment](DEPLOYMENT.md#build-an-offline-csc-candidate).
+Set `CSC_INPUT_DIR` to the absolute pinned-input directory to include the CSC
+import in the CLI checks. This import needs no German national inputs.
 
 ## Prepare pinned German inputs
 
@@ -133,7 +133,7 @@ checks above.
 
 Use an absolute input directory. `TestPilotInputs` checks both municipal CSV
 hashes, counts, summaries and selected source records. `TestPilotHTTP` builds
-both reviewed release selections and checks HTTP versions, pagination,
+both reviewed release selections and checks the current API, pagination,
 catalogue replacement and recovery in temporary stores. `TestNationalPilot`
 checks all three CSV hashes, the nationwide comparison and the distribution
 without regional observations, including its credits and pinned release ID. Their
