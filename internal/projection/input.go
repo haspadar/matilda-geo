@@ -10,6 +10,7 @@ type Input struct {
 	Places       []Place
 	Observations []geography.Observation
 	Corrections  []Correction
+	Attribution  string `json:",omitempty"`
 }
 
 // Place holds release-wide metadata. Empty status means active.

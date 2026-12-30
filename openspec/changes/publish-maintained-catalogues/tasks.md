@@ -36,6 +36,7 @@
 - [x] 6.1 Build a private mapping from existing references to catalogue IDs with evidence and review states.
 - [x] 6.1a Expand the isolated German pilot to nationwide municipalities and selected populated places. Rebuild the private candidate inventory against the expanded release.
 - [x] 6.1b Move nationwide construction into the shared importer, consolidate source comparisons and retire the research directory. Verify output parity, attribution, both dated releases and recovery.
+- [x] 6.1c Build a reviewed distribution with source credits and independent data activation and rollback. Verify the selected release and dated reads through the service before consumer matching.
 - [ ] 6.2 Resolve namesakes, duplicate nodes, changed parents and distinct geographic roles without automatic name-only matches.
 - [ ] 6.3 Verify existing public IDs, slugs, localized names and dependent records against the mapping.
 

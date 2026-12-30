@@ -19,6 +19,27 @@ func TestNationalPilot(t *testing.T) {
 	if !filepath.IsAbs(dir) {
 		t.Fatal("NATIONAL_INPUT_DIR must be an absolute path")
 	}
+	t.Run("distribution", func(t *testing.T) {
+		raw, err := BuildDistribution(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var in projection.Input
+		if err := json.Unmarshal(raw, &in); err != nil {
+			t.Fatal(err)
+		}
+		checkNationalCounts(t, in)
+		if in.Attribution == "" {
+			t.Fatal("missing source credits")
+		}
+		for _, o := range in.Observations {
+			switch o.Evidence.Source {
+			case "gv100ad", "geonames", "wikidata":
+			default:
+				t.Fatalf("unapproved observation for %q from %q", o.Subject, o.Evidence.Source)
+			}
+		}
+	})
 	raw, err := Build(dir)
 	if err != nil {
 		t.Fatal(err)

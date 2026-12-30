@@ -237,3 +237,17 @@ modes. Source comparisons SHALL remain independently reproducible.
 
 - **WHEN** a projection is missing or altered, modes conflict or the output already exists
 - **THEN** the command fails without replacing a file or falling back to the sample
+
+### Requirement: Serve reviewed data independently of application releases
+
+The deployment SHALL accept only approved distribution versions, preserve the active catalogue across compatible image upgrades and support rollback independently of code. The distribution SHALL omit unapproved regional observations and retain all national identities.
+
+#### Scenario: A client saves data
+
+- **WHEN** a client reads an attributed distribution through v1 or v2
+- **THEN** each successful catalogue response carries Catalogue-Attribution from the selected snapshot and the v2 export also includes the same attribution in its body
+
+#### Scenario: A promotion fails
+
+- **WHEN** an unapproved, corrupt or incompatible release is proposed or the HTTP selection cannot be confirmed
+- **THEN** the deployment rejects it or restores the previous working selection and reports the failure

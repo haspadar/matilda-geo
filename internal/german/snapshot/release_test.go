@@ -18,7 +18,7 @@ func TestPilotHTTP(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkPilotCodes(t, in)
-			if err := enrich(&in, earlier); err != nil {
+			if err := enrich(&in, earlier, false); err != nil {
 				t.Fatal(err)
 			}
 			published := store.checkHTTP(t, in)

@@ -1,11 +1,13 @@
 # Deploying matilda-geo
 
-This guide is for the operator running the embedded demonstration catalogue on
+This guide is for the operator running the authenticated service on
 a Linux amd64 Docker host. The service listens only on `127.0.0.1` at the configured port and
 requires a Bearer token. See [Integration](INTEGRATION.md) for the catalogue's
 coverage and API behavior; use the deployment port for deployed requests.
-The Docker release tasks use the embedded sample. External catalogue operation
-is described in [Operate a local catalogue store](#operate-a-local-catalogue-store).
+A first image deployment serves the embedded sample. Install the
+[reviewed German distribution](#deploy-a-reviewed-catalogue) separately; later
+image upgrades preserve the selected catalogue. The public demo image always
+serves its embedded sample.
 
 ## Public demo image
 
@@ -57,7 +59,7 @@ Edit the ignored `.env.deploy` before running release tasks:
 Use only unquoted `KEY=value` entries, blank lines and separate comment lines
 starting with `#`. Do not repeat keys, add inline comments or use shell syntax;
 the file is parsed as data. Explicit environment values take precedence over
-file values. `deploy`, `status`, `history` and `rollback` all require the host
+file values. Image and catalogue tasks all require the host
 and port; invalid or missing settings stop the task before SSH. Never commit
 target configuration or credentials.
 
@@ -95,11 +97,15 @@ It builds a Linux amd64 image and scans the saved image with digest-pinned
 Trivy. Scanner failures, missing Go binary coverage and HIGH or CRITICAL
 findings stop deployment. The task runs the image on an isolated network
 and checks authenticated readiness before transfer.
+The same scanned image also runs the [catalogue image check](scripts/catalogue-image-test.sh)
+with a read-only store and the external-store memory profile. Using two fixture
+releases, it verifies denied writes, readiness and SIGHUP reloads A → B → A.
+This check does not qualify the nationwide input data.
 It transfers the same image over SSH without a registry and validates its ID,
 revision label and runtime configuration on the target.
 
-To build and scan the committed image without contacting the target, run
-`task image`. This task does not require main or successful CI and does not
+To build, scan and run both sample and read-only-store image checks without
+contacting the target, run `task image`. This task does not require main or successful CI and does not
 replace the deployment gates.
 
 ## Verify and retain releases
@@ -112,7 +118,9 @@ task history
 Status checks Docker health, the running image against release history, security settings
 and the process owning the loopback listener. It verifies anonymous HTTP 401
 and an authenticated country response containing Germany. Success reports the
-Git SHA and image ID without displaying the token. History lists retained Git
+Git SHA, image ID and selected catalogue ID without displaying the token.
+In store mode it also checks the read-only mount, resource profile and HTTP
+version against the selected on-disk release. History lists retained Git
 SHAs and image IDs, newest first; it does not perform live health checks.
 When `DEPLOY_DOMAIN` is set, status also displays `https://<domain>` without
 contacting that address. This setting does not configure DNS, TLS or a reverse
@@ -126,10 +134,11 @@ do not print it, put it in command arguments or include it in logs. Docker
 access can expose container credentials and must remain restricted.
 
 The container uses an unprivileged user, a read-only filesystem, dropped
-capabilities, no-new-privileges, a 256 MiB memory limit and a 64-process limit.
-The Docker release sets `GOMEMLIMIT=180MiB`, a soft Go runtime memory limit
-within the container's hard limit. This setting does not apply when running
-the binary directly.
+capabilities, no-new-privileges and a 64-process limit. The embedded-sample
+profile has a 256 MiB memory limit and `GOMEMLIMIT=180MiB`. The external-store
+profile uses a 768 MiB memory limit, a matching memory-plus-swap limit
+(no additional swap allowance) and `GOMEMLIMIT=480MiB`. These settings do not
+apply when running the binary directly.
 Docker restarts it unless explicitly stopped. Release history retains up to
 five distinct successful images using content-addressed tags. Promotion drops
 obsolete release tags, not unrelated images. Do not remove retained images or
@@ -142,7 +151,9 @@ task rollback
 task status
 ```
 
-Rollback requires a preceding retained release. It restores that image without
+Image rollback requires a preceding retained release. It first validates the
+selected catalogue with the target image and refuses incompatible combinations
+before replacing the running container. It restores that image without
 rebuilding or consulting CI, checks it, then removes the former current image
 from history. Repeated rollbacks move further back; they do not toggle between
 two releases. Deploying the current healthy image again preserves history and
@@ -158,9 +169,10 @@ Docker service state and container logs without dumping container environment
 variables or the credential file. A cleanup error after successful promotion
 can also return failure; use status and history to establish which image won.
 
-There is no persistent catalogue database in this deployment. Preserve the
-credential and release history separately from application images; rollback
-restores the application image, not lost host state. Restarting invalidates
+Catalogue files and their selection are persistent host state outside the image.
+Preserve them, the credential and both release histories separately from
+application images; image rollback preserves the selected catalogue and does
+not restore lost host state. See [Catalogue backup and recovery](#catalogue-backup-and-recovery). Restarting invalidates
 pagination cursors as described in [Integration](INTEGRATION.md#pagination-and-failures).
 
 ## Import a catalogue candidate
@@ -195,28 +207,126 @@ go run ./cmd/catalogue-import -country DE -snapshot /path/to/inputs -out /path/t
 ```
 
 Snapshot mode requires `earlier.csv`, `later.csv` and `populated.csv` and
-verifies their pinned hashes. Before writing, it validates the completed
-projection and verifies that the candidate digest matches the pinned
-nationwide release. It constructs the later nationwide pilot
-candidate through the shared importer, retaining reviewed historical records,
-municipalities, selected settlements and the twelve Berlin districts. The
-[qualification evidence](openspec/specs/german-import/evidence.md) describes
+verifies their pinned hashes. The command above constructs the full comparison
+candidate, retaining reviewed historical records, municipalities, selected
+settlements, the twelve Berlin districts and regional membership observations.
+It is for isolated evaluation and is not approved for deployment.
+The [qualification evidence](openspec/specs/german-import/evidence.md) describes
 selection, historical measurements and unresolved identity and membership.
-The embedded demo and deployed store remain separate from this candidate.
+
+Build the approved distribution from the same inputs with:
+
+```sh
+task catalogue:import COUNTRY=DE SNAPSHOT_DIR=/path/to/inputs DISTRIBUTION=true OUT=/path/to/distribution.json
+```
+
+This mode omits regional observations with unconfirmed reuse conditions and
+embeds source credits. It preserves national identities, names and the original
+evidence dates. It validates the projection and requires the separately pinned
+distribution digest; it does not turn snapshot relationships into continuous
+ones. See [Reviewed German catalogue](INTEGRATION.md#reviewed-german-catalogue)
+for country-filter dates and Berlin's export.
 
 Supply an unused output path whose parent directory exists. Relative snapshot
-and output paths resolve from the working directory. A
-successful command creates the candidate with mode `0600`, prints its path
-to stderr and leaves stdout empty. Existing files are preserved. `SNAPSHOT_DIR`
-and `CONFIG` select separate input modes and cannot be combined. Both require
-`OUT`. No mode publishes or activates a release.
-
+and output paths resolve from the working directory. A successful command
+creates the candidate with mode `0600`, prints its path to stderr and leaves
+stdout empty. Existing files are preserved. `SNAPSHOT_DIR` and `CONFIG` select
+separate input modes and cannot be combined. Both require `OUT`.
+`DISTRIBUTION=true` requires `SNAPSHOT_DIR`; only `true` and `false` are valid
+Task values. No import mode publishes or activates a release.
 The [source reuse assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
-records unresolved attribution delivery and regional redistribution rights.
-Qualification remains isolated until those conditions and geographic evidence
-are resolved for the intended publication.
+records credits and the exclusions that distinguish distribution from comparison.
 
-### Import custom reviewed observations
+## Deploy a reviewed catalogue
+
+First deploy a compatible service image with `task deploy`. From a clean
+checkout of the checked upstream `main`, build the distribution above, keeping
+its output outside the checkout, then run:
+
+```sh
+task catalogue:deploy FILE=/absolute/path/to/distribution.json
+task catalogue:status
+task catalogue:history
+```
+
+Catalogue deployment requires successful Checks for the exact main push,
+just like image deployment. It validates and compresses the input locally and
+accepts only exact release IDs listed in
+[deploy/catalogue-releases.txt](deploy/catalogue-releases.txt). The full comparison
+candidate is not approved. Adding another data release requires a reviewed
+approval change; source inputs alone do not authorize deployment.
+
+The task transfers the validated artifact over SSH and validates it using the
+running service image in an isolated staging directory before changing the
+selection. On first installation it restarts the container with the read-only
+store mount. Subsequent data changes activate the release and send SIGHUP,
+without rebuilding or replacing the image. Health checks verify the HTTP
+version against the selection before committing catalogue history. Image and
+data switches share the same target lock. Later image upgrades retain the
+store and first validate compatibility with the selected release.
+
+The target stores immutable compressed artifacts and `active` under
+`$HOME/.local/share/matilda-geo/catalogue/`, mounted read-only at `/catalogue`.
+The enclosing state directory is `0700`; the store is `0755`, and its artifacts
+and selector are `0644` so the unprivileged container can read them.
+`catalogue-history` beside the store is `0600` and retains up to five distinct
+successful selections, newest first. Artifacts are not automatically deleted
+when they leave history. Do not edit the selector or history manually.
+
+`task catalogue:status` performs the same live checks as `task status`.
+`task catalogue:history` lists retained catalogue IDs and does not check live health.
+After switching, also verify the required place reads using the authenticated
+[real-catalogue example](INTEGRATION.md#reviewed-german-catalogue).
+
+```sh
+task catalogue:rollback
+task catalogue:status
+```
+
+Catalogue rollback requires a preceding retained data release and a clean
+checkout of upstream `main` with successful Checks for its exact push revision.
+It restores that selection without changing the image, checks HTTP readiness
+and removes the former current ID from catalogue history. Repeated rollbacks move back
+through history. Both deployment and data rollback reject a release that the
+running image cannot validate.
+
+If a data switch fails after activation, the task attempts to restore and
+verify the previous selection and leaves committed history unchanged. A failed
+first installation attempts to restore the previous sample service. A failed
+restoration requires repair; check status and both histories before proceeding.
+A cleanup error after committed promotion may also return failure, so establish
+the actual selected version before retrying. Reloads make old continuations
+return `410 version_unavailable`; restarts also invalidate cursors.
+
+## Catalogue backup and recovery
+
+There is no backup or restore Task command. Pause image deployments, catalogue
+deployments, activation and cleanup, and hold the target's shared
+`$HOME/.local/share/matilda-geo/lock` while taking a consistent copy. Preserve the
+complete `catalogue/` directory, `catalogue-history`, `history` and `token.env`
+with their permissions. Record selected and rollback catalogue IDs and required
+image IDs separately. Keep retained Docker images available; their IDs in
+`history` are not an image backup. Protect backup credentials as secrets.
+
+Rehearse catalogue recovery into an isolated directory without changing the
+live selection. Restore the complete store and compare `active` with the
+recorded selected ID. Start a compatible binary or container on an unused
+loopback port, using the restored store and a separately protected token, then
+run `-check` with the same store, port and token. Compare the HTTP version and
+required place reads with the recorded expectations. In that isolated copy,
+activate the retained rollback ID, reload and repeat the checks. The
+[local-store procedure](#operate-a-local-catalogue-store) gives the binary
+commands. Reimporting inputs is not a substitute for restoring exact artifacts.
+
+For live recovery, keep all writers paused under the same lock, stop the
+container, restore the store, selector and catalogue history together, and
+preserve the credential and compatible image history. Restore permissions,
+restart the retained compatible container, then release the lock while keeping
+all writers paused. Run `task status` and the target place reads before reopening
+deployment access; status acquires the same lock itself. Image rollback alone
+cannot repair a lost store.
+
+## Import custom reviewed observations
 
 For prepared files, supply both a configuration and an unused output path.
 
@@ -292,9 +402,8 @@ Resolve outstanding cases before replacing an existing catalogue.
 
 ## Operate a local catalogue store
 
-This mode runs the binary directly on a trusted local filesystem. The Docker
-tasks do not configure `MATILDA_GEO_STORE`, mount a store or publish catalogue
-releases. Use the binary built in [Start locally](INTEGRATION.md#start-locally),
+This mode runs the binary directly on a trusted local filesystem. For managed
+Docker operation, use [Deploy a reviewed catalogue](#deploy-a-reviewed-catalogue). Use the binary built in [Start locally](INTEGRATION.md#start-locally),
 with `MATILDA_GEO_TOKEN` configured for serving and checking. Publication and
 selection do not require a token or start an HTTP listener.
 

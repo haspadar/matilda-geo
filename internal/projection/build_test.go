@@ -98,19 +98,36 @@ func TestDirectMembership(t *testing.T) {
 	}
 }
 
+func TestAttributionLimit(t *testing.T) {
+	in := sample()
+	in.Attribution = strings.Repeat("~", 2048)
+	c, err := projection.Build("v", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Attribution() != in.Attribution {
+		t.Fatal("attribution changed")
+	}
+}
+
 func TestInvalidRelease(t *testing.T) {
 	type input = projection.Input
 	for name, change := range map[string]func(*input){
-		"invalid date":       func(in *input) { in.Date = "2023-02-29" },
-		"blank system":       func(in *input) { in.System = " " },
-		"invalid ID":         func(in *input) { in.Places[0].ID = "A"; in.Observations[0].Subject = "A"; in.Places[1].CountryID = "A" },
-		"duplicate ID":       func(in *input) { in.Places = append(in.Places, in.Places[1]) },
-		"unsupported role":   func(in *input) { in.Places[1].Role = geography.Region },
-		"invalid status":     func(in *input) { in.Places[1].Status = "pending" },
-		"no active country":  func(in *input) { in.Places[0].Status = "retired" },
-		"wrong country role": func(in *input) { in.Places[0].CountryID = "b" },
-		"unknown successor":  func(in *input) { in.Places[1].Successors = []string{"c"} },
-		"only alias":         func(in *input) { in.Observations[1].Names[0].Role = "alias" },
+		"oversized attribution": func(in *input) { in.Attribution = strings.Repeat("x", 2049) },
+		"header injection":      func(in *input) { in.Attribution = "Source\r\nX-Test: value" },
+		"control character":     func(in *input) { in.Attribution = "a\tb" },
+		"non-ASCII attribution": func(in *input) { in.Attribution = "©" },
+		"padded attribution":    func(in *input) { in.Attribution = " Source" },
+		"invalid date":          func(in *input) { in.Date = "2023-02-29" },
+		"blank system":          func(in *input) { in.System = " " },
+		"invalid ID":            func(in *input) { in.Places[0].ID = "A"; in.Observations[0].Subject = "A"; in.Places[1].CountryID = "A" },
+		"duplicate ID":          func(in *input) { in.Places = append(in.Places, in.Places[1]) },
+		"unsupported role":      func(in *input) { in.Places[1].Role = geography.Region },
+		"invalid status":        func(in *input) { in.Places[1].Status = "pending" },
+		"no active country":     func(in *input) { in.Places[0].Status = "retired" },
+		"wrong country role":    func(in *input) { in.Places[0].CountryID = "b" },
+		"unknown successor":     func(in *input) { in.Places[1].Successors = []string{"c"} },
+		"only alias":            func(in *input) { in.Observations[1].Names[0].Role = "alias" },
 		"superseded evidence": func(in *input) {
 			in.Observations[1].Evidence.Source = ""
 			in.Corrections = []projection.Correction{{Index: new(1), Recorded: day, Replacement: observation("b", "Bay")}}

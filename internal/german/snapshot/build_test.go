@@ -53,7 +53,7 @@ func TestRegisterKeepsReviewedIdentities(t *testing.T) {
 
 func TestCandidateRejectsInvalidProjection(t *testing.T) {
 	t.Parallel()
-	if raw, err := candidate(projection.Input{}); err == nil || raw != nil {
+	if raw, err := candidate(projection.Input{}, comparisonID); err == nil || raw != nil {
 		t.Fatalf("invalid projection: got %d bytes, %v", len(raw), err)
 	}
 }
@@ -70,7 +70,7 @@ func TestCandidateRejectsChangedRelease(t *testing.T) {
 			Names: []geography.Name{{Text: "Deutschland", Role: "label"}},
 		}},
 	}
-	if raw, err := candidate(in); raw != nil || err == nil || !strings.Contains(err.Error(), "national release = r1-") {
+	if raw, err := candidate(in, comparisonID); raw != nil || err == nil || !strings.Contains(err.Error(), "national release = r1-") {
 		t.Fatalf("expected release mismatch, got %d bytes, %v", len(raw), err)
 	}
 }

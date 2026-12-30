@@ -2,10 +2,12 @@
 # Exercise local deployment gates without a network or a Docker engine.
 set -euo pipefail
 
+runner=${RELEASE_TEST_BASH:-bash}
 release=$(cd "$(dirname "$0")" && pwd)/release.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/bin"
+mkdir "$tmp/bin" "$tmp/deploy"
+cp deploy/catalogue-releases.txt "$tmp/deploy/catalogue-releases.txt"
 cat >"$tmp/bin/git" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -67,7 +69,7 @@ while IFS='|' read -r scenario message; do
     esac
     : >"$BOUNDARY"
     result=0
-    (cd "$tmp" && bash "$release" deploy) >"$tmp/output" 2>&1 || result=$?
+    (cd "$tmp" && "$runner" "$release" deploy) >"$tmp/output" 2>&1 || result=$?
     if [[ $scenario == valid ]]; then
         # A positive control proves that the fakes do not reject all inputs.
         [[ $result == 86 && $(cat "$BOUNDARY") == build ]] || {
@@ -109,7 +111,7 @@ FAKE
     : >"$BOUNDARY"
     reject() {
         printf '%s\n' "$@" >.env.deploy
-        if bash "$release" status >output 2>&1 || [[ -s $BOUNDARY || -e injected ]]; then
+        if "$runner" "$release" status >output 2>&1 || [[ -s $BOUNDARY || -e injected ]]; then
             echo 'Unsafe or incomplete deployment target accepted' >&2
             exit 1
         fi
@@ -124,10 +126,10 @@ FAKE
     reject "DEPLOY_HOST=\$(touch injected)" DEPLOY_PORT=8080
     reject DEPLOY_HOST=catalogue DEPLOY_PORT=8080 DEPLOY_DOMAIN='bad..example'
     printf '# target\r\n\r\nDEPLOY_PORT=1024\r\nDEPLOY_HOST=first\r\nDEPLOY_DOMAIN=geo.example.org' >.env.deploy
-    bash "$release" status >output
+    "$runner" "$release" status >output
     grep -Fxq 'Configured endpoint: https://geo.example.org' output
-    DEPLOY_HOST=second DEPLOY_PORT=65535 DEPLOY_DOMAIN='' bash "$release" rollback
-    bash "$release" history
+    DEPLOY_HOST=second DEPLOY_PORT=65535 DEPLOY_DOMAIN='' "$runner" "$release" rollback
+    "$runner" "$release" history
     diff - "$BOUNDARY" <<'EXPECTED'
 -o BatchMode=yes first bash -s -- 1024 status
 -o BatchMode=yes second bash -s -- 65535 rollback
@@ -159,3 +161,57 @@ FAKE
     test ! -s "$tmp/report"
     echo 'PASS history metadata'
 fi
+
+# Distribution cannot silently become an unreviewed full import after a typo.
+for distribution in tru TRUE yes ''; do
+    if task catalogue:import COUNTRY=DE DISTRIBUTION="$distribution" >"$tmp/output" 2>&1; then
+        echo 'Invalid distribution flag was accepted' >&2; exit 1
+    fi
+    grep -Fq 'DISTRIBUTION must be true or false' "$tmp/output"
+done
+if task catalogue:import COUNTRY=DE DISTRIBUTION=true >"$tmp/output" 2>&1; then
+    echo 'Distribution without a pinned snapshot was accepted' >&2; exit 1
+fi
+grep -Fq 'DISTRIBUTION requires SNAPSHOT_DIR' "$tmp/output"
+printf 'PASS strict distribution task flags\n'
+
+# A remote mktemp response remains untrusted until fully validated, even on failure.
+cat >"$tmp/bin/go" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+while [[ $1 != -o ]]; do shift; done
+cat >"$2" <<'PUBLISHER'
+#!/usr/bin/env bash
+printf 'artifact' >"$MATILDA_GEO_STORE/$APPROVED_TEST_ID.json.gz"
+printf '%s\n' "$APPROVED_TEST_ID"
+PUBLISHER
+chmod +x "$2"
+FAKE
+cat >"$tmp/bin/ssh" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BOUNDARY"
+if [[ $* == *'mktemp .local/share/matilda-geo/upload.XXXXXXXXXX' ]]; then
+    printf '%s' "$UPLOAD_RESPONSE"
+    exit "$UPLOAD_RESULT"
+fi
+exit 99
+FAKE
+chmod +x "$tmp/bin/go" "$tmp/bin/ssh"
+APPROVED_TEST_ID=$(awk '!/^#/ && NF {print; exit}' deploy/catalogue-releases.txt)
+export APPROVED_TEST_ID UPLOAD_RESPONSE UPLOAD_RESULT
+for response_case in invalid partial-error; do
+    UPLOAD_RESULT=0
+    UPLOAD_RESPONSE='; touch injected'
+    if [[ $response_case == partial-error ]]; then
+        UPLOAD_RESPONSE='.local/share/matilda-geo/upload.0123456789'
+        UPLOAD_RESULT=1
+    fi
+    : >"$BOUNDARY"
+    printf '{}' >"$tmp/input.json"
+    if (cd "$tmp" && "$runner" "$release" catalogue-deploy "$tmp/input.json") >"$tmp/output" 2>&1; then
+        echo 'Invalid upload location was accepted' >&2; exit 1
+    fi
+    [[ $(wc -l <"$BOUNDARY") -eq 1 ]]
+    grep -Fxq -- '-o BatchMode=yes catalogue mktemp .local/share/matilda-geo/upload.XXXXXXXXXX' "$BOUNDARY"
+    printf 'PASS upload response %s triggered neither transfer nor removal\n' "$response_case"
+done

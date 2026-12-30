@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -26,6 +27,7 @@ type contractRef struct {
 }
 
 type contractResponse struct {
+	Headers map[string]contractRef
 	Ref     string `yaml:"$ref"`
 	Content map[string]struct{ Schema contractRef }
 }
@@ -102,6 +104,9 @@ func TestOpenAPIRoutes(t *testing.T) {
 		op, ok := methods[strings.ToLower(route.method)]
 		if !ok || len(methods) != 1 || len(op.Servers) != 0 || op.Security != nil || route.method != http.MethodGet {
 			t.Fatalf("route mismatch: %s %s", route.method, route.path)
+		}
+		if op.Responses["200"].Headers["Catalogue-Attribution"].Ref != "#/components/headers/CatalogueAttribution" {
+			t.Fatalf("%s: missing attribution header contract", route.path)
 		}
 		checkContractParameters(t, doc, op, route)
 		delete(doc.Paths, route.path)
@@ -273,9 +278,33 @@ func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.Respons
 	return value
 }
 
+const storedCredits = "Register (2026) & contributors"
+
+func attributedManifest(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../release/testdata/first.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input map[string]any
+	if err := json.Unmarshal(data, &input); err != nil {
+		t.Fatal(err)
+	}
+	input["Attribution"] = storedCredits
+	data, err = json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "attributed.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestStoredReleaseContract(t *testing.T) {
 	dir := t.TempDir()
-	version, err := release.Publish(dir, "../release/testdata/first.json")
+	version, err := release.Publish(dir, attributedManifest(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,27 +321,43 @@ func TestStoredReleaseContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := loadContract(t)
+	type routeCase struct{ route, id, query string }
+	cases := []routeCase{
+		{"/countries", "", ""},
+		{"/places/{id}", "s", ""},
+		{"/places/{id}/membership", "s", "&level=country&date=2026-01-01"},
+		{"/places/{id}/descendants", "c", "&date=2026-01-01"},
+		{"/search", "", "&q=south"},
+	}
 	for _, prefix := range []string{"/v1", "/v2"} {
-		for _, tc := range []struct{ route, id, query string }{
-			{"/countries", "", ""},
-			{"/places/{id}", "s", ""},
-			{"/places/{id}/membership", "s", "&level=country&date=2026-01-01"},
-			{"/places/{id}/descendants", "c", "&date=2026-01-01"},
-			{"/search", "", "&q=south"},
-		} {
+		if prefix == "/v2" {
+			cases = append(cases, routeCase{"/places/{id}/export", "s", ""})
+		}
+		for _, tc := range cases {
 			path := prefix + tc.route
 			target := strings.Replace(path, "{id}", tc.id, 1) + "?version=" + version + tc.query
 			req := httptest.NewRequest(http.MethodGet, target, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, req)
-			body := doc.validate(t, contractCase{path: path, status: 200}, w)
-			if body["version"] != version || body["reference_date"] != "2026-01-01" {
-				t.Fatalf("%s returned stale metadata: %v", path, body)
-			}
-			if items, ok := body["items"].([]any); ok && len(items) != 1 {
-				t.Fatalf("%s: %v", path, items)
-			}
+			doc.checkStoredResponse(t, path, version, w)
 		}
+	}
+}
+
+func (doc *contract) checkStoredResponse(t *testing.T, path, version string, w *httptest.ResponseRecorder) {
+	t.Helper()
+	body := doc.validate(t, contractCase{path: path, status: 200}, w)
+	if w.Header().Get("Catalogue-Attribution") != storedCredits {
+		t.Fatalf("%s: unexpected headers %v", path, w.Header())
+	}
+	if path == exportPath && body["attribution"] != storedCredits {
+		t.Fatalf("unexpected export attribution: %v", body)
+	}
+	if body["version"] != version || body["reference_date"] != "2026-01-01" {
+		t.Fatalf("%s returned stale metadata: %v", path, body)
+	}
+	if items, ok := body["items"].([]any); ok && len(items) != 1 {
+		t.Fatalf("%s: %v", path, items)
 	}
 }

@@ -48,12 +48,21 @@ correction delay has been established.
 | Inspected GV100AD releases and change workbooks | Reproduction and distribution with source attribution are permitted by the [release-specific notices](evidence.md#input-versions-and-credits). | Preserve that attribution and verify notices for each additional input release. |
 | Regional sources | Use as corroborating evidence. Redistribution conditions have not been confirmed. | Permission to redistribute the documents or extracted data remains unresolved. |
 
-The [current HTTP contract](../../../api/openapi.yaml) has `sources` strings on place
-cards and `source` strings on membership claims. They do not define a complete
-attribution, license and modification notice. The v2 place export has no such
-fields. Source URLs alone do not close this delivery gap for either API reads
-or independently distributed downloads. No attribution delivery mechanism has
-been agreed, and reuse clearance is incomplete.
+The [HTTP contract](../../../api/openapi.yaml) delivers release credits in the
+`Catalogue-Attribution` header on successful v1 and v2 reads and in the
+`attribution` field of v2 exports. The reviewed German distribution includes
+GeoNames and conversion credits, the CC BY 4.0 link, Destatis credits, Wikidata's
+CC0 link and an indication that Matilda Geo filtered, linked and adapted the data.
+Place-card `sources` and membership-claim `source` fields identify evidence;
+they do not replace these notices.
+
+The distribution excludes regional observations whose reuse conditions remain
+unconfirmed. The full comparison candidate retains them for isolated evaluation
+and is not approved for deployment. Input hashes and the separately pinned
+distribution ID are checked by the [snapshot importer](../../../internal/german/snapshot/build.go);
+[deployment approvals](../../../deploy/catalogue-releases.txt) identify permitted
+releases. OSM is not part of this distribution; its unresolved combined-database
+obligations remain relevant before adding it.
 
 ## Before an import is adopted
 
