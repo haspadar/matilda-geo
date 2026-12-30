@@ -145,16 +145,20 @@ enter a validated candidate. Selection SHALL remain separate.
 
 ### Requirement: Select import sources by country
 
-One catalogue import command SHALL select a supported country profile before
-reading observations. Source adapters SHALL define source-specific parsing
-and identifier rules. Shared processing SHALL validate and reconcile the
-observations and build a candidate independently of country. The bundled
-example SHALL be identified as sample data. Custom inputs SHALL NOT silently
-fall back to the sample. Imports SHALL NOT publish or activate releases.
+The shared command SHALL select one country profile or combined mode
+before reading inputs. Adapters SHALL own parsing and identifier rules.
+Shared processing SHALL validate and reconcile observations independently
+of country. The command SHALL identify samples explicitly and SHALL NOT
+fall back to a sample for custom inputs, publish or activate releases.
+
+#### Scenario: An operator chooses combined mode
+
+- **WHEN** the operator supplies the CSC directory
+- **THEN** the command requires the German snapshot directory and a new output path and rejects a country selector
 
 #### Scenario: An operator chooses an unsupported country
 
-- **WHEN** a country is missing, unsupported or differs from the review country
+- **WHEN** a single-country import omits the country, selects an unsupported country or differs from the review country
 - **THEN** the command fails without installing a candidate
 
 #### Scenario: Reproduce the German example
@@ -296,3 +300,22 @@ by population. The German national profile SHALL retain its identifiers.
 
 - **WHEN** a required input is missing or fails the pinned digest check
 - **THEN** comparison fails without reporting success or modifying any served release
+
+### Requirement: Build an isolated international candidate
+
+The shared importer SHALL build a deterministic offline projection from
+verified German and CSC inputs, independently of distribution approval.
+
+#### Scenario: Combine source observations
+
+- **WHEN** the operator supplies both pinned inputs and a new output path
+- **THEN** the candidate contains exactly one active country for each target code and preserves German identities and observation dates
+- **AND** the importer accounts for excluded source rows without applying a population threshold
+- **AND** Hong Kong and Macau settlements have separate IDs from their countries
+- **AND** source country codes alone create no dated membership claims
+
+#### Scenario: Protect published data
+
+- **WHEN** a combined candidate exceeds the release size limit
+- **THEN** the offline file retains the complete selection and the operator sees the size and installation restriction
+- **AND** the import neither overwrites an existing output nor changes release limits, approvals or the active catalogue

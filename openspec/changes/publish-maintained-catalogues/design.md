@@ -253,8 +253,8 @@ ISO assignment. A country-level entry may represent a territory.
 The [source check](../../specs/source-evaluation/evidence.md#country-and-territory-coverage)
 qualifies source identities only. Check settlements independently, including
 Hong Kong city, Sha Tin and Tuen Mun. Districts and residential complexes
-must not fill a city quota. Select cities by reported population, with a
-separate review of small markets and places with missing population data.
+must not fill a city quota. Preserve small places and unknown population at
+import. Review ambiguous types independently of population.
 A directory listing alone does not qualify a settlement.
 A source country code alone does not establish
 dated administrative membership.
@@ -265,3 +265,27 @@ probe the German ID directly instead of depending on its position on page
 one. Test the previous release, the combined candidate and rollback under
 the documented size and memory limits. This work can proceed independently
 of unresolved consumer references.
+
+## Combined offline candidate
+
+Build one projection from the verified German distribution and the pinned
+international snapshot. Use the later cutoff while preserving original
+observation dates, German IDs, correction indexes and attribution. Exclude
+German CSC rows and non-target codes before mapping other records. Use
+stable, distinct ID namespaces for country and city records. Retain the
+source name, distinct native alias, coordinates, population and reporting
+year where available. Country references are metadata only.
+
+Map city, town, village, capital, settlement and locality rows to candidate
+settlements, municipalities to municipalities, and district, borough and
+section rows to districts. Hold back other types, including untyped rows
+and administrative levels that can denote either a seat or a region.
+Account for them in the import report. State rows validate source links.
+Use the pinned GeoNames PPLC records for the two namesake cities in HK
+and MO and the eleven additional targets with no candidate settlements.
+A low population or an existing municipal identity does not disqualify a
+separate populated place. Treat zero in the GeoNames extract as unknown. These candidate roles require review before publication.
+
+Validate the complete projection offline. Keep the existing size bound
+for installable releases and the independent deployment allowlist. Measure
+the serialized candidate before designing storage and reload changes.

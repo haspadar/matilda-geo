@@ -30,7 +30,7 @@ type Report struct {
 }
 
 type country struct {
-	ID   int    `json:"id"`
+	facts
 	Code string `json:"iso2"`
 }
 
@@ -46,34 +46,43 @@ type state struct {
 
 type city struct {
 	parent
-	StateID    int  `json:"state_id"`
-	Population *int `json:"population"`
+	facts
+	StateID int    `json:"state_id"`
+	Type    string `json:"type"`
 }
 
 type index struct {
+	candidate *candidate
 	target    map[string]bool
 	countries map[string]int
 	states    map[int]int
 	hasCities map[string]bool
 }
 
-func measure(coverage, countries, states, cities []byte) (Report, error) {
+func measure(coverage, countries, states, cities []byte, output *candidate) (Report, error) {
 	rows, err := csv.NewReader(bytes.NewReader(coverage)).ReadAll()
 	if err != nil {
 		return Report{}, err
 	}
 	idx := index{
-		target: map[string]bool{}, countries: map[string]int{},
+		candidate: output,
+		target:    map[string]bool{}, countries: map[string]int{},
 		states: map[int]int{}, hasCities: map[string]bool{},
 	}
 	for _, row := range rows[1:] {
 		idx.target[row[0]] = true
+		if output != nil {
+			output.selection.Codes = append(output.selection.Codes, row[0])
+		}
 	}
 	report := Report{
-		Release: "v6.6.0-export.2", TargetCodes: len(idx.target),
+		Release: release, TargetCodes: len(idx.target),
 		MissingCodes: []string{}, CodesWithoutCities: []string{},
 	}
-	if err := idx.loadParents(countries, states, &report); err != nil {
+	if err := idx.loadCountries(countries, &report); err != nil {
+		return Report{}, err
+	}
+	if err := idx.loadStates(states, &report); err != nil {
 		return Report{}, err
 	}
 	if err := idx.countCities(cities, &report); err != nil {
@@ -92,7 +101,7 @@ func measure(coverage, countries, states, cities []byte) (Report, error) {
 	return report, nil
 }
 
-func (idx index) loadParents(countries, states []byte, report *Report) error {
+func (idx index) loadCountries(countries []byte, report *Report) error {
 	var records []country
 	if err := json.Unmarshal(countries, &records); err != nil {
 		return fmt.Errorf("countries.json: %w", err)
@@ -106,8 +115,16 @@ func (idx index) loadParents(countries, states []byte, report *Report) error {
 		idx.countries[c.Code] = c.ID
 		if idx.target[c.Code] {
 			report.TargetCountries++
+			if idx.candidate != nil && c.Code != "DE" {
+				idx.candidate.addCountry(c)
+			}
 		}
 	}
+	report.SourceCountries = len(records)
+	return nil
+}
+
+func (idx index) loadStates(states []byte, report *Report) error {
 	var regions []state
 	if err := json.Unmarshal(states, &regions); err != nil {
 		return fmt.Errorf("states.json: %w", err)
@@ -121,7 +138,6 @@ func (idx index) loadParents(countries, states []byte, report *Report) error {
 			report.TargetStates++
 		}
 	}
-	report.SourceCountries = len(records)
 	report.SourceStates = len(regions)
 	return nil
 }
@@ -195,6 +211,8 @@ func (idx index) count(c city, report *Report) error {
 	}
 	if c.Code == "DE" {
 		report.GermanCityRows++
+	} else if idx.candidate != nil {
+		idx.candidate.addCity(c)
 	}
 	return nil
 }

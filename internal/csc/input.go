@@ -1,4 +1,4 @@
-// Package csc measures coverage of a pinned Countries States Cities export.
+// Package csc measures and selects records from a pinned Countries States Cities export.
 package csc
 
 import (
@@ -18,6 +18,10 @@ type asset struct {
 
 // Compare verifies all input bytes before decoding any of the four files.
 func Compare(input, repository fs.FS) (Report, error) {
+	return inspect(input, repository, nil)
+}
+
+func inspect(input, repository fs.FS, candidate *candidate) (Report, error) {
 	coverage, err := (asset{
 		coveragePath, 7947,
 		"79d9c12f25ed2f3aa8cf8251448180de9039e59857df1b1e7eba6b935220b9c2",
@@ -46,7 +50,7 @@ func Compare(input, repository fs.FS) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	return measure(coverage, countries, states, cities)
+	return measure(coverage, countries, states, cities, candidate)
 }
 
 func (a asset) read(dir fs.FS) ([]byte, error) {

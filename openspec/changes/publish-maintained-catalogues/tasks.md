@@ -56,5 +56,9 @@
 - [x] 9.1 Pin the agreed set of 224 codes and verify country identities against the dated source, including the Hong Kong territory and city distinction.
 - [x] 9.1a Pin the primary international source and verify the full offline snapshot against the target list without population filtering.
 - [ ] 9.2 Qualify settlement selection and exceptions per code. Check local names, small territories, ambiguous features and evidence for country filters separately.
-- [ ] 9.3 Verify reuse, attribution and access obligations for HTTP and exports. Build a combined candidate through the shared importer. Preserve German IDs and prior releases, check attribution, release size and memory during reload.
+- [x] 9.3a Build and measure a combined offline candidate through the shared importer. Verify source accounting, attribution, repeatability and German IDs.
+- [x] 9.3b Assess reuse, attribution and access obligations for HTTP and exports. Record unresolved conditions.
+- [ ] 9.3c Resolve redistribution terms and test the delivery of applicable notices and database access.
+- [ ] 9.3d Resolve the release size and memory budget. Verify retained versions and memory during reload.
+- [ ] 9.3e Verify country-scoped search and Berlin district exports at the combined cutoff without extending dated claims beyond the evidence.
 - [ ] 9.4 Remove the first-page assumption in deployment health checks. Exercise all pages in v1 and v2, including Germany beyond page one, before promoting and rehearsing rollback.

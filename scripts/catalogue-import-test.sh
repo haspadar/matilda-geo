@@ -52,8 +52,23 @@ test ! -s "$dir/report"
 
 # The server must never pull in the offline import adapters.
 deps=$(go list -deps ./cmd/matilda-geo)
-if grep -Eq '/internal/(german|importer)(/|$)' <<<"$deps"; then
+if grep -Eq '/internal/(german|importer|csc|international)(/|$)' <<<"$deps"; then
     echo 'Server depends on the offline importer' >&2
+    exit 1
+fi
+
+# A combined offline candidate cannot be mistaken for an approved distribution.
+for distribution in true false; do
+    if task catalogue:import CSC_DIR="$dir" SNAPSHOT_DIR="$dir" OUT="$dir/mixed" DISTRIBUTION="$distribution" >"$dir/report" 2>"$dir/error"; then
+        exit 1
+    fi
+    grep -Fq 'combined offline import' "$dir/error"
+    test ! -e "$dir/mixed"
+done
+
+adapters=$(go list -deps ./internal/importer)
+if grep -Eq '/internal/(german|csc|international)(/|$)' <<<"$adapters"; then
+    echo 'Shared importer depends on a source adapter' >&2
     exit 1
 fi
 
@@ -61,4 +76,12 @@ if [[ -n ${NATIONAL_INPUT_DIR:-} ]]; then
     task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/national.json" >"$dir/report"
     test ! -s "$dir/report"
     echo "5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44  $dir/national.json" | shasum -a 256 -c -
+fi
+
+if [[ -n ${NATIONAL_INPUT_DIR:-} && -n ${CSC_INPUT_DIR:-} ]]; then
+    task catalogue:import CSC_DIR="$CSC_INPUT_DIR" SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/combined.json" >"$dir/report" 2>"$dir/status"
+    echo "a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d  $dir/combined.json" | shasum -a 256 -c -
+    grep -Fq 'Offline only: 111519112 bytes (release limit 50331648). Not approved for installation.' "$dir/status"
+    jq -e '.countries_without_settlements == [] and (.csc |
+        .included + (.excluded | add) + .coverage.german_city_rows == .coverage.target_city_rows)' "$dir/report" >/dev/null
 fi
