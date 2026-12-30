@@ -26,7 +26,7 @@ func TestRejectUnverifiedInputs(t *testing.T) {
 		{"corrupt export", repo, fstest.MapFS{"countries.json": {Data: []byte("[")}}, "countries.json", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Compare(tc.input, tc.repository)
+			got, err := inspect(tc.input, tc.repository, &candidate{})
 			if err == nil || !strings.Contains(err.Error(), tc.file) || !reflect.DeepEqual(got, Report{}) {
 				t.Fatalf("got %+v, %v", got, err)
 			}
@@ -64,10 +64,10 @@ func TestSourceCoverage(t *testing.T) {
 		{"country_id":3,"country_code":"EH","state_id":null,"population":8},
 		{"country_id":3,"country_code":"EH","state_id":5}
 	]`)
-	got, err := measure([]byte(scope), []byte(countries), []byte(states), cities, nil)
+	got, err := measure([]byte(scope), []byte(countries), []byte(states), cities, &candidate{})
 	want := Report{
 		Release: "v6.6.0-export.2", TargetCodes: 4, SourceCountries: 3, SourceStates: 2,
-		TargetCountries: 2, TargetStates: 1, TargetCityRows: 3, GermanCityRows: 3,
+		TargetCountries: 2, TargetStates: 1, TargetCityRows: 3,
 		OutOfScopeCityRows: 2, OutOfScopeUnresolvedStates: 1, TargetPositivePopulation: 1,
 		TargetMissingPopulation: 1, TargetZeroPopulation: 1,
 		MissingCodes: []string{"AA", "ZZ"}, CodesWithoutCities: []string{"MO"},
@@ -86,7 +86,7 @@ func TestInvalidReferences(t *testing.T) {
 		{"trailing data", countries, states, "[] null", "unexpected data"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := measure([]byte(scope), []byte(tc.countries), []byte(tc.states), compressed(t, tc.cities), nil)
+			got, err := measure([]byte(scope), []byte(tc.countries), []byte(tc.states), compressed(t, tc.cities), &candidate{})
 			if err == nil || !strings.Contains(err.Error(), tc.problem) || !reflect.DeepEqual(got, Report{}) {
 				t.Fatalf("got %+v, %v", got, err)
 			}

@@ -86,3 +86,12 @@ func TestSaveProtectsDanglingSymlink(t *testing.T) {
 		t.Fatalf("unexpected files after rejected save: %v", entries)
 	}
 }
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}

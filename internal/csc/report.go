@@ -20,7 +20,6 @@ type Report struct {
 	TargetStates               int      `json:"target_states"`
 	TargetCityRows             int      `json:"target_city_rows"`
 	OutOfScopeCityRows         int      `json:"out_of_scope_city_rows"`
-	GermanCityRows             int      `json:"german_city_rows"`
 	TargetMissingPopulation    int      `json:"target_missing_population"`
 	TargetZeroPopulation       int      `json:"target_zero_population"`
 	TargetPositivePopulation   int      `json:"target_positive_population"`
@@ -117,9 +116,7 @@ func (idx index) loadCountries(countries []byte, report *Report) error {
 		idx.countries[c.Code] = c.ID
 		if idx.target[c.Code] {
 			report.TargetCountries++
-			if idx.candidate != nil {
-				idx.candidate.addCountry(c)
-			}
+			idx.candidate.addCountry(c)
 		}
 	}
 	report.SourceCountries = len(records)
@@ -138,9 +135,7 @@ func (idx index) loadStates(states []byte, report *Report) error {
 		idx.states[s.ID] = s.CountryID
 		if idx.target[s.Code] {
 			report.TargetStates++
-			if idx.candidate != nil {
-				idx.candidate.addState(s)
-			}
+			idx.candidate.addState(s)
 		}
 	}
 	report.SourceStates = len(regions)
@@ -214,11 +209,6 @@ func (idx index) count(c city, report *Report) error {
 	case *c.Population > 0:
 		report.TargetPositivePopulation++
 	}
-	if c.Code == "DE" {
-		report.GermanCityRows++
-	}
-	if idx.candidate != nil {
-		idx.candidate.addCity(c)
-	}
+	idx.candidate.addCity(c)
 	return nil
 }
