@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -87,14 +88,13 @@ func compressManifest(t testing.TB, data []byte) []byte {
 	return compressed.Bytes()
 }
 
+//go:embed testdata/legacy.json
+var legacy []byte
+
 func TestRejectLegacyRelease(t *testing.T) {
 	dir := t.TempDir()
 	first := publish(t, dir, fixture(t))
 	activate(t, dir, first)
-	legacy, err := os.ReadFile("testdata/legacy.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	if _, err := release.Publish(dir, writeInput(t, dir, legacy)); err == nil {
 		t.Error("published legacy input")
 	}
