@@ -1,21 +1,10 @@
 {
-  "Date": "2026-01-01",
-  "System": "civil",
-  "Places": [
-    {"ID": "c", "Role": "country", "ISO": "XX"},
-    {"ID": "s", "Role": "settlement", "CountryID": "c"}
-  ],
-  "Observations": [
-    {
-      "Subject": "c",
-      "Evidence": {"Source": "register", "Revision": "1", "Record": "01", "Observed": "2026-01-01", "Basis": "direct", "Support": "snapshot"},
-      "Names": [{"Text": "Example", "Role": "label", "Language": "en"}]
-    },
-    {
-      "Subject": "s",
-      "Evidence": {"Source": "register", "Revision": "1", "Record": "02", "Observed": "2026-01-01", "Basis": "direct", "Support": "interval"},
-      "Names": [{"Text": "South", "Role": "label", "Language": "en"}],
-      "Relationships": [{"Kind": "membership", "Target": "c", "System": "civil", "Level": "country"}]
-    }
+  "Date": "2026-12-28",
+  "System": "csc",
+  "Attribution": "Example register",
+  "Locations": [
+    {"id": "de", "type": "country", "name": "Germany", "iso": "DE"},
+    {"id": "csc-state-1", "type": "state", "name": "Bavaria", "country_id": "de", "parent_id": "de"},
+    {"id": "csc-1", "type": "city", "name": "South", "country_id": "de", "state_id": "csc-state-1", "parent_id": "csc-state-1"}
   ]
 }

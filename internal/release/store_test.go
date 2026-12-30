@@ -2,6 +2,9 @@ package release_test
 
 import (
 	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,8 +45,8 @@ func checkActive(t *testing.T, dir, version, label string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := c.Browse(catalogue.Filter{ID: "s", Limit: 1})
-	if err != nil || c.Version() != version || len(result.Items) != 1 || result.Items[0].ID != "s" || result.Items[0].Name != label {
+	result, err := c.Browse(catalogue.Filter{ID: "csc-1", Limit: 1})
+	if err != nil || c.Version() != version || len(result.Items) != 1 || result.Items[0].ID != "csc-1" || result.Items[0].Name != label {
 		t.Fatalf("release %q: %+v, %v", c.Version(), result, err)
 	}
 }
@@ -62,11 +65,7 @@ func TestReleaseHistory(t *testing.T) {
 	if publish(t, dir, original) != first {
 		t.Fatal("identical inputs changed identity")
 	}
-	correction := []byte(`"Corrections":[{"Index":1,"Recorded":"2026-01-02","Replacement":{
- "Subject":"s","Evidence":{"Source":"register","Revision":"2","Record":"02",
- "Observed":"2026-01-02","Basis":"direct","Support":"snapshot"},
- "Names":[{"Text":"North","Role":"label"}]}}],"Date":"2026-01-02"`)
-	updated := bytes.Replace(original, []byte(`"Date": "2026-01-01"`), correction, 1)
+	updated := bytes.Replace(original, []byte("South"), []byte("North"), 1)
 	second := publish(t, dir, updated)
 	checkActive(t, dir, first, "South")
 	activate(t, dir, second)
@@ -75,17 +74,56 @@ func TestReleaseHistory(t *testing.T) {
 	checkActive(t, dir, first, "South")
 }
 
-func TestRejectInvalidInput(t *testing.T) {
+func compressManifest(t testing.TB, data []byte) []byte {
+	t.Helper()
+	var compressed bytes.Buffer
+	w := gzip.NewWriter(&compressed)
+	if _, err := w.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return compressed.Bytes()
+}
+
+func TestRejectLegacyRelease(t *testing.T) {
 	dir := t.TempDir()
 	first := publish(t, dir, fixture(t))
 	activate(t, dir, first)
+	legacy := []byte(`{"Date":"2026-01-01","System":"civil",
+		"Places":[{"ID":"c","Role":"country","ISO":"DE"}],
+		"Observations":[{"Subject":"c","Names":[{"Text":"Germany","Role":"label","Language":"en"}],
+		"Evidence":{"Source":"register","Revision":"1","Record":"01",
+		"Observed":"2026-01-01","Basis":"direct","Support":"snapshot"}}]}`)
+	if _, err := release.Publish(dir, writeInput(t, dir, legacy)); err == nil {
+		t.Error("published legacy input")
+	}
+
+	// Simulate an intact artifact left by a previous binary.
+	id := fmt.Sprintf("r1-%x", sha256.Sum256(legacy))
+	if err := os.WriteFile(filepath.Join(dir, id+".json.gz"), compressManifest(t, legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := release.Activate(dir, id); err == nil {
+		t.Fatal("selected legacy release")
+	}
+	checkActive(t, dir, first, "South")
+}
+
+func TestRejectInvalidInput(t *testing.T) {
+	dir := t.TempDir()
+	original := fixture(t)
+	first := publish(t, dir, original)
+	activate(t, dir, first)
 	for _, input := range []string{
-		"{}", "{", string(fixture(t)) + "{}",
-		strings.Replace(string(fixture(t)), `"Date":`, `"Other":true,"Date":`, 1),
-		strings.Replace(string(fixture(t)), `"Date":`, `"Date":"2025-01-01","Date":`, 1),
+		"{}", "{", string(original) + "{}",
+		strings.Replace(string(original), `"Date":`, `"Other":true,"Date":`, 1),
+		strings.Replace(string(original), `"Date":`, `"Places":[],"Date":`, 1),
+		strings.Replace(string(original), `"Date":`, `"Date":"2025-01-01","Date":`, 1),
 	} {
 		if _, err := release.Publish(dir, writeInput(t, dir, []byte(input))); err == nil {
-			t.Fatal("invalid input published")
+			t.Fatalf("published invalid input %s", input)
 		}
 	}
 	for _, id := range []string{"../active", "", "r1-" + strings.Repeat("a", 64)} {

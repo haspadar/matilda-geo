@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
-	"github.com/haspadar/matilda-geo/internal/geography"
 	"github.com/haspadar/matilda-geo/internal/projection"
 	"github.com/haspadar/matilda-geo/internal/release"
 )
@@ -22,13 +21,15 @@ func synthetic(b *testing.B, count int) projection.Input {
 	if err := json.Unmarshal(fixture(b), &in); err != nil {
 		b.Fatal(err)
 	}
-	for i := 2; i < count; i++ {
-		id := fmt.Sprintf("s%05d", i)
-		p, o := in.Places[1], in.Observations[1]
-		p.ID, o.Subject, o.Evidence.Record = id, id, id
-		o.Names = []geography.Name{{Text: "South " + id, Language: "en", Role: "label"}, {Text: "Süd " + id, Language: "de", Role: "label"}}
-		in.Places = append(in.Places, p)
-		in.Observations = append(in.Observations, o)
+	if len(in.Locations) != 3 || in.Locations[2].ID != "csc-1" {
+		b.Fatal("expected a country, a state and a city")
+	}
+	for len(in.Locations) < count {
+		city := in.Locations[2]
+		city.ID = fmt.Sprintf("csc-%d", len(in.Locations)-1)
+		city.Name = "South " + city.ID
+		city.Translations = map[string]string{"de": "Süd " + city.ID}
+		in.Locations = append(in.Locations, city)
 	}
 	return in
 }
@@ -40,16 +41,9 @@ func BenchmarkStorage(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			var buf bytes.Buffer
-			w := gzip.NewWriter(&buf)
-			if _, err = w.Write(data); err != nil {
-				b.Fatal(err)
-			}
-			if err = w.Close(); err != nil {
-				b.Fatal(err)
-			}
+			compressed := compressManifest(b, data)
 			b.Run("json", func(b *testing.B) { decodeInput(b, data, false) })
-			b.Run("gzip", func(b *testing.B) { decodeInput(b, buf.Bytes(), true) })
+			b.Run("gzip", func(b *testing.B) { decodeInput(b, compressed, true) })
 		})
 	}
 }
@@ -87,8 +81,8 @@ func BenchmarkReads(b *testing.B) {
 		b.Fatal(err)
 	}
 	for name, q := range map[string]catalogue.Filter{
-		"countries": {Type: "country", Limit: 20}, "detail": {ID: "s", Limit: 1},
-		"exact": {Q: "south s09999", Limit: 20}, "broad": {Q: "south", Limit: 20},
+		"countries": {Type: "country", Limit: 20}, "detail": {ID: "csc-1", Limit: 1},
+		"exact": {Q: "south csc-9999", Limit: 20}, "broad": {Q: "south", Limit: 20},
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
@@ -136,18 +130,15 @@ func BenchmarkDistrictList(b *testing.B) {
 	for _, count := range []int{2000, 22000} {
 		b.Run(fmt.Sprint(count), func(b *testing.B) {
 			in := synthetic(b, count)
-			in.Places[1].Role = geography.Municipality
-			for i := 2; i < 14; i++ {
-				in.Places[i].Role = geography.District
-				in.Observations[i].Relationships = []geography.Relationship{
-					{Kind: "membership", Target: "s", Level: "municipality", System: in.System},
-				}
+			for i := 3; i < 15; i++ {
+				in.Locations[i].Type = "district"
+				in.Locations[i].ParentID = "csc-1"
 			}
 			c, err := projection.Build("bench", in)
 			if err != nil {
 				b.Fatal(err)
 			}
-			q := catalogue.Filter{ParentID: "s", Type: "district", Lang: "de", Limit: 20}
+			q := catalogue.Filter{ParentID: "csc-1", Type: "district", Lang: "de", Limit: 20}
 			for b.Loop() {
 				r, err := c.Browse(q)
 				if err != nil || len(r.Items) != 12 || r.More {
