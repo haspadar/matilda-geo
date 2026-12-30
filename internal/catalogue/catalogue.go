@@ -29,11 +29,11 @@ type Record struct {
 }
 
 type Catalogue struct {
-	version, referenceDate string
-	records                map[string]*Record
-	ids                    []string
-	evidence               ClaimIndex
-	snapshot               graph
+	version, referenceDate, attribution string
+	records                             map[string]*Record
+	ids                                 []string
+	evidence                            ClaimIndex
+	snapshot                            graph
 }
 
 // New copies the embedded records. The first label is the canonical one.
@@ -41,6 +41,7 @@ func New(records []Record, claims []Claim) *Catalogue {
 	return NewRelease(Version, ReferenceDate, records, claims)
 }
 
+func (c *Catalogue) Attribution() string   { return c.attribution }
 func (c *Catalogue) Version() string       { return c.version }
 func (c *Catalogue) ReferenceDate() string { return c.referenceDate }
 
@@ -58,14 +59,15 @@ func NewRelease(version, date string, records []Record, claims []Claim) *Catalog
 	for _, claim := range claims {
 		index.Add(claim)
 	}
-	return NewOwnedRelease(version, date, owned, index)
+	return NewOwnedRelease(version, date, "", owned, index)
 }
 
 // NewOwnedRelease takes exclusive ownership of validated records and their
 // evidence, including all nested slices. Callers must stop using them.
-func NewOwnedRelease(version, date string, records map[string]*Record, evidence ClaimIndex) *Catalogue {
+func NewOwnedRelease(version, date, attribution string, records map[string]*Record, evidence ClaimIndex) *Catalogue {
 	c := &Catalogue{
-		version: version, referenceDate: date, records: records, evidence: evidence,
+		version: version, referenceDate: date, attribution: attribution,
+		records: records, evidence: evidence,
 		ids: make([]string, 0, len(records)),
 	}
 	c.snapshot = c.on(date)

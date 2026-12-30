@@ -17,8 +17,8 @@ type Reader interface {
 }
 
 type snapshot struct {
-	reader                 Reader
-	version, referenceDate string
+	reader                              Reader
+	version, referenceDate, attribution string
 }
 
 type handler struct {
@@ -37,10 +37,14 @@ func NewDemo() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	fixed := snapshot{data, data.Version(), data.ReferenceDate()}
+	fixed := catalogueSnapshot(data)
 	return &handler{
 		routes: routes(), current: func() snapshot { return fixed }, demo: true, cursors: newCursors(),
 	}, nil
+}
+
+func catalogueSnapshot(data *catalogue.Catalogue) snapshot {
+	return snapshot{data, data.Version(), data.ReferenceDate(), data.Attribution()}
 }
 
 func New(reader Reader, token string) (http.Handler, error) {
@@ -53,7 +57,7 @@ func New(reader Reader, token string) (http.Handler, error) {
 		}
 		return NewLive(func() *catalogue.Catalogue { return data }, token)
 	}
-	return newHandler(func() snapshot { return snapshot{reader, catalogue.Version, catalogue.ReferenceDate} }, token)
+	return newHandler(func() snapshot { return snapshot{reader, catalogue.Version, catalogue.ReferenceDate, ""} }, token)
 }
 
 // NewLive selects one immutable release per authenticated request.
@@ -66,7 +70,7 @@ func NewLive(current func() *catalogue.Catalogue, token string) (http.Handler, e
 		if data == nil {
 			return snapshot{}
 		}
-		return snapshot{data, data.Version(), data.ReferenceDate()}
+		return catalogueSnapshot(data)
 	}, token)
 }
 
@@ -104,10 +108,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out.readError(err)
 		return
 	}
-	response, err := h.read(req, v2, h.current())
+	data := h.current()
+	response, err := h.read(req, v2, data)
 	if err != nil {
 		out.readError(err)
 		return
+	}
+	if data.attribution != "" {
+		w.Header().Set("Catalogue-Attribution", data.attribution)
 	}
 	out.send(http.StatusOK, response)
 }
@@ -122,6 +130,7 @@ type page struct {
 }
 
 type placeExport struct {
+	Attribution   string            `json:"attribution,omitempty"`
 	Version       string            `json:"version"`
 	ReferenceDate string            `json:"reference_date"`
 	RootID        string            `json:"root_id"`
@@ -159,7 +168,7 @@ func (h *handler) read(req request, v2 bool, data snapshot) (any, error) {
 	if req.query.Operation == "export" {
 		return placeExport{
 			Version: data.version, ReferenceDate: data.referenceDate, RootID: req.query.ID,
-			Incomplete: result.Incomplete, Items: result.Items,
+			Attribution: data.attribution, Incomplete: result.Incomplete, Items: result.Items,
 		}, nil
 	}
 	return h.paginate(req, v2, data, result, offset)

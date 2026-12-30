@@ -12,6 +12,7 @@ import (
 	"github.com/haspadar/matilda-geo/internal/geography"
 )
 
+var printableASCII = regexp.MustCompile(`^[ -~]*$`)
 var identifier = regexp.MustCompile("^[a-z0-9-]{1,64}$")
 
 // The 1 MiB health check reads 20 countries. Even with 6x JSON escaping,
@@ -25,6 +26,10 @@ const maxCountryDisplayBytes = 8192
 func Build(version string, input Input) (*catalogue.Catalogue, error) {
 	if strings.TrimSpace(version) == "" || strings.TrimSpace(input.System) == "" || !validDate(input.Date) {
 		return nil, errors.New("release requires a version, system and valid date")
+	}
+	// HTTP trims surrounding whitespace. Keep the header and export identical.
+	if a := input.Attribution; len(a) > 2048 || strings.TrimSpace(a) != a || !printableASCII.MatchString(a) {
+		return nil, errors.New("invalid release attribution")
 	}
 	records, err := input.records()
 	if err != nil {
@@ -52,7 +57,7 @@ func Build(version string, input Input) (*catalogue.Catalogue, error) {
 	if err := input.validateLabels(records); err != nil {
 		return nil, err
 	}
-	return catalogue.NewOwnedRelease(version, input.Date, records, claims), nil
+	return catalogue.NewOwnedRelease(version, input.Date, input.Attribution, records, claims), nil
 }
 
 func (in Input) validateLabels(records map[string]*catalogue.Record) error {

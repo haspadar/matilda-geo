@@ -28,6 +28,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: List active countries by ID
           content:
             application/json:
@@ -52,6 +54,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Match active names by prefix in rank and ID order
           content:
             application/json:
@@ -72,6 +76,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Read an active or retired place
           content:
             application/json:
@@ -93,6 +99,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Resolve dated administrative membership
           content:
             application/json:
@@ -116,6 +124,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: List confirmed descendants by ID
           content:
             application/json:
@@ -137,6 +147,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: List active countries by ID
           content:
             application/json:
@@ -161,6 +173,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Match active names by prefix in rank and ID order
           content:
             application/json:
@@ -181,6 +195,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Read an active or retired place
           content:
             application/json:
@@ -202,6 +218,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: Resolve dated administrative membership
           content:
             application/json:
@@ -225,6 +243,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: List confirmed descendants by ID
           content:
             application/json:
@@ -251,6 +271,8 @@ paths:
         - $ref: '#/components/parameters/Version'
       responses:
         '200':
+          headers:
+            Catalogue-Attribution: { $ref: '#/components/headers/CatalogueAttribution' }
           description: The full selection. Only node and descendants can return an empty array.
           content:
             application/json:
@@ -262,6 +284,10 @@ paths:
         '410': { $ref: '#/components/responses/Error410V2' }
         '503': { $ref: '#/components/responses/Error503V2' }
 components:
+  headers:
+    CatalogueAttribution:
+      description: Source credits for the selected release, present when the release provides them.
+      schema: { $ref: '#/components/schemas/Attribution' }
   securitySchemes:
     bearer:
       type: http
@@ -437,6 +463,12 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    Attribution:
+      type: string
+      description: The same source credits as the Catalogue-Attribution response header.
+      minLength: 1
+      maxLength: 2048
+      pattern: '^[!-~]([ -~]*[!-~])?$'
     ID:
       type: string
       pattern: '^[a-z0-9-]{1,64}$'
@@ -511,6 +543,7 @@ components:
         - type: object
           required: [root_id, coverage_incomplete, items]
           properties:
+            attribution: { $ref: '#/components/schemas/Attribution' }
             root_id: { $ref: '#/components/schemas/ID' }
             coverage_incomplete:
               type: boolean

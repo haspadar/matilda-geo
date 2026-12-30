@@ -86,19 +86,32 @@ func TestSwitchBetweenPages(t *testing.T) {
 }
 
 func TestExportReleaseSwitch(t *testing.T) {
-	records := []catalogue.Record{{ID: "a", Role: "district", Names: []catalogue.Name{{Text: "Oak", Role: "label"}}}}
-	active := catalogue.NewRelease("first", "2024-01-01", records, nil)
+	district := func(name string) map[string]*catalogue.Record {
+		return map[string]*catalogue.Record{"a": {ID: "a", Role: "district", Names: []catalogue.Name{{Text: name, Role: "label"}}}}
+	}
+	active := catalogue.NewOwnedRelease("first", "2024-01-01", "Oak register", district("Oak"), nil)
 	h := liveHandler(t, func() *catalogue.Catalogue { return active })
 	const path = "/v2/places/a/export"
 	var before, after struct {
 		release
-		Items []catalogue.Place
+		Items       []catalogue.Place
+		Attribution string
 	}
-	readMigrationResponse(t, request(t, h, "GET", path, bearer), &before)
-	records[0].Names[0].Text = "Pine"
-	active = catalogue.NewRelease("second", "2025-01-01", records, nil)
-	checkProblem(t, request(t, h, "GET", path+"?version="+before.Version, bearer), 410, "version_unavailable")
-	readMigrationResponse(t, request(t, h, "GET", path, bearer), &after)
+	first := request(t, h, "GET", path, bearer)
+	readMigrationResponse(t, first, &before)
+	active = catalogue.NewOwnedRelease("second", "2025-01-01", "Pine register", district("Pine"), nil)
+	stale := request(t, h, "GET", path+"?version="+before.Version, bearer)
+	checkProblem(t, stale, 410, "version_unavailable")
+	if stale.Header().Values("Catalogue-Attribution") != nil {
+		t.Fatal("credits sent for an unavailable release")
+	}
+	second := request(t, h, "GET", path, bearer)
+	readMigrationResponse(t, second, &after)
+	if before.Attribution != "Oak register" || after.Attribution != "Pine register" ||
+		first.Header().Get("Catalogue-Attribution") != before.Attribution ||
+		second.Header().Get("Catalogue-Attribution") != after.Attribution {
+		t.Fatalf("unexpected attribution: %v, %v", before, after)
+	}
 	if before.release != (release{"first", "2024-01-01"}) || after.release != (release{"second", "2025-01-01"}) ||
 		len(before.Items) != 1 || len(after.Items) != 1 || before.Items[0].Display.Text != "Oak" || after.Items[0].Display.Text != "Pine" {
 		t.Fatalf("unexpected releases: %v, %v", before, after)
