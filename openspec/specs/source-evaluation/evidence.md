@@ -64,6 +64,30 @@ distribution ID are checked by the [snapshot importer](../../../internal/german/
 releases. OSM is not part of this distribution; its unresolved combined-database
 obligations remain relevant before adding it.
 
+## Country and territory coverage
+
+The [target list](coverage.csv) contains 125 country and territory codes with
+GeoNames IDs, feature codes and source labels. Its source fields were filtered
+from the pinned [3 December 2026 snapshot][geo26], stored locally as
+`03_12_2026.parquet`: 121 `PCLI` records, Hong Kong (`HK`) and Macao (`MO`)
+as `PCLS`, and French Polynesia (`PF`) and Puerto Rico (`PR`) as `PCLD`.
+`XK` is a catalogue code, without an assertion of ISO assignment. These source
+identities establish neither complete settlement coverage nor availability
+in the active release.
+
+Hong Kong territory is GeoNames `1819730`; Hong Kong city is the separate
+record `1819729`. The city, Sha Tin `1818920` and Tuen Mun `1818446` are
+settlement candidates requiring review. A territory record does not count as
+city coverage, and a source country code alone does not establish dated
+administrative membership.
+
+The CSV is a filtered extract of [GeoNames](https://www.geonames.org/) data
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to
+Parquet by [do-me][mirror]. Matilda Geo selected the target records and columns;
+this assessment does not audit conversion fidelity. Preserve the source and
+conversion credits, license link and modification notice when redistributing
+the extract.
+
 ## Before an import is adopted
 
 Retain source IDs, input hashes, observation dates and effective dates
