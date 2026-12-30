@@ -223,3 +223,24 @@ in the guides and historical findings with their OpenSpec evidence.
 Keep the complete comparison snapshot isolated. Build a separately pinned distribution from the same projections, omitting regional membership observations whose reuse terms remain unconfirmed. Keep the names and identities and preserve the original dates of evidence. Carry source credits in the manifest so concurrent requests and offline exports retain the credits of their own release.
 
 Approve exact distribution IDs before transport. Keep the read-only store outside the image and serialize code and data promotions. Validate the candidate before activation, check the selected version over HTTP and restore the previous selection on failure. Refuse an incompatible image rollback. The standalone demo retains its bundled sample. Consumer matching remains a separate decision.
+
+## Country and territory coverage
+
+The [target list](../../specs/source-evaluation/coverage.csv) fixes the catalogue
+scope independently of data releases. It includes Andorra, Kyrgyzstan,
+Macao, the Maldives, Puerto Rico and Seychelles. Hong Kong is already in scope.
+The codes are source keys. XK is a catalogue code, without an assertion of
+ISO assignment. A country-level entry may represent a territory.
+
+The [source check](../../specs/source-evaluation/evidence.md#country-and-territory-coverage)
+qualifies source identities only. Check settlements independently, including
+Hong Kong city, Sha Tin and Tuen Mun. Districts and residential complexes
+must not fill a city quota. A source country code alone does not establish
+dated administrative membership.
+
+Retain the German distribution once, including its existing country ID.
+Before a combined release, verify the full country set across cursors and
+probe the German ID directly instead of depending on its position on page
+one. Test the previous release, the combined candidate and rollback under
+the documented size and memory limits. This work can proceed independently
+of unresolved consumer references.

@@ -64,6 +64,69 @@ distribution ID are checked by the [snapshot importer](../../../internal/german/
 releases. OSM is not part of this distribution; its unresolved combined-database
 obligations remain relevant before adding it.
 
+## Country and territory coverage
+
+The [target list](coverage.csv) contains 125 country and territory codes with
+GeoNames IDs, feature codes and source labels. Its source fields were filtered
+from the pinned [3 December 2026 snapshot][geo26], stored locally as
+`03_12_2026.parquet`: 121 `PCLI` records, Hong Kong (`HK`) and Macao (`MO`)
+as `PCLS`, and French Polynesia (`PF`) and Puerto Rico (`PR`) as `PCLD`.
+`XK` is a catalogue code, without an assertion of ISO assignment. These source
+identities establish neither complete settlement coverage nor availability
+in the active release.
+
+Hong Kong territory is GeoNames `1819730`; Hong Kong city is the separate
+record `1819729`. The city, Sha Tin `1818920` and Tuen Mun `1818446` are
+settlement candidates requiring review. A territory record does not count as
+city coverage, and a source country code alone does not establish dated
+administrative membership.
+
+The CSV is a filtered extract of [GeoNames](https://www.geonames.org/) data
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to
+Parquet by [do-me][mirror]. Matilda Geo selected the target records and columns;
+this assessment does not audit conversion fidelity. Preserve the source and
+conversion credits, license link and modification notice when redistributing
+the extract.
+
+Run the following in a fresh DuckDB session with `coverage.csv` and
+`03_12_2026.parquet` in the working directory. The first digest covers
+the sorted codes with one LF per code. The final comparison includes the
+three Hong Kong candidates only for source verification.
+
+```sql
+CREATE TEMP TABLE target AS
+    FROM read_csv('coverage.csv', header = true,
+        columns = {'code':'VARCHAR', 'geonames_id':'BIGINT', 'feature':'VARCHAR', 'label':'VARCHAR'});
+
+SELECT CASE WHEN count(*) = 125 AND count(DISTINCT geonames_id) = 125
+    AND sha256(string_agg(code || chr(10), '' ORDER BY code)) =
+        'ed821f95421d5606fb3efe05a1cee2624955335b8b796d5850fc3a48cee7c0e3'
+    THEN 'Target set verified' ELSE error('Unexpected target set') END
+FROM target;
+
+SELECT CASE WHEN sha256(content) =
+    '105818394c11d299b30affbb115e20c9cc6981ee4d10d832a5cdb2e1f07cde70'
+    THEN 'Snapshot verified' ELSE error('Unexpected snapshot') END
+FROM read_blob('03_12_2026.parquet');
+
+CREATE TEMP TABLE observed AS
+    SELECT "8" AS code, "0" AS geonames_id, "7" AS feature, "1" AS label
+    FROM read_parquet('03_12_2026.parquet')
+    WHERE "8" IN (SELECT code FROM target)
+      AND ("7" IN ('PCLI', 'PCLS', 'PCLD')
+           OR ("8" = 'HK' AND "0" IN (1819729, 1818920, 1818446)));
+
+INSERT INTO target VALUES
+    ('HK', 1819729, 'PPLC', 'Hong Kong'),
+    ('HK', 1818920, 'PPLA', 'Sha Tin'),
+    ('HK', 1818446, 'PPLA', 'Tuen Mun');
+
+SELECT CASE WHEN count(*) = 0 THEN 'Source identities verified'
+    ELSE error('Missing, duplicate or changed source record') END
+FROM ((FROM target EXCEPT ALL FROM observed)
+      UNION ALL (FROM observed EXCEPT ALL FROM target));
+```
+
 ## Before an import is adopted
 
 Retain source IDs, input hashes, observation dates and effective dates

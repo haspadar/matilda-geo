@@ -251,3 +251,29 @@ The deployment SHALL accept only approved distribution versions, preserve the ac
 
 - **WHEN** an unapproved, corrupt or incompatible release is proposed or the HTTP selection cannot be confirmed
 - **THEN** the deployment rejects it or restores the previous working selection and reports the failure
+
+### Requirement: Limit the maintained catalogue to the agreed coverage
+
+The target for the maintained catalogue SHALL be the exact set of 125 country
+and territory codes in `openspec/specs/source-evaluation/coverage.csv`.
+Each code SHALL have one distinct country-level identity. New coverage requires
+an explicit change to the list. A source refresh SHALL NOT expand it implicitly.
+
+#### Scenario: Assess a proposed release
+
+- **WHEN** a release claims full target coverage
+- **THEN** its active country-level identities match the target set exactly, including XK, HK, MO, PF and PR
+- **AND** matching the count with a missing, duplicated or substituted code fails qualification
+- **AND** the German identities remain stable and searchable across the transition
+
+#### Scenario: Account for Hong Kong
+
+- **WHEN** the service adds Hong Kong
+- **THEN** it distinguishes the territory from the populated place with the same name
+- **AND** a country record alone does not count as city coverage
+
+#### Scenario: Report progress without changing consumer data
+
+- **WHEN** an input is qualified or a partial catalogue is published
+- **THEN** the operator distinguishes target coverage, available source records and the countries and settlements served by the active release
+- **AND** adoption by a consumer remains independent of catalogue publication
