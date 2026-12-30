@@ -32,6 +32,7 @@ type Catalogue struct {
 	version, referenceDate, attribution string
 	records                             map[string]*Record
 	ids                                 []string
+	names                               nameIndex
 	evidence                            ClaimIndex
 	snapshot                            graph
 }
@@ -72,6 +73,7 @@ func NewOwnedRelease(version, date, attribution string, records map[string]*Reco
 	}
 	c.snapshot = c.on(date)
 	c.prepareSharedReads()
+	c.names = c.indexNames()
 	return c
 }
 

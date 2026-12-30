@@ -102,12 +102,35 @@ func TestSearchPreservesAssociationsAndRanksBestMatch(t *testing.T) {
 		if !slices.Equal(hit.Matches, c.Names) {
 			t.Fatal(hit)
 		}
+		hit.Matches[0].Text = "Changed"
 		if lang == "en" && hit.Display != (catalogue.Display{Text: "Yorkshire", Lang: "de", RequestedLang: "en", Fallback: true}) {
 			t.Fatal(hit)
 		}
 		if lang == "RU" && result.Items[0].Display != (catalogue.Display{Text: "Йорк", Lang: "ru", RequestedLang: "ru"}) {
 			t.Fatal(result)
 		}
+	}
+	// Sorting broad results must not disturb a subsequent narrower lookup.
+	checkIDs(t, read(t, data, catalogue.Query{Operation: "search", Q: "Yorksh"}), "b", "c")
+}
+
+func TestSearchKeepsReleaseSpellingsSeparate(t *testing.T) {
+	place := record("x", "settlement", "Linden")
+	old := catalogue.NewRelease("old", "2024-01-01", []catalogue.Record{place}, nil)
+	place.Names[0].Text = "Birken"
+	current := catalogue.NewRelease("new", "2025-01-01", []catalogue.Record{place}, nil)
+	for _, tc := range []struct {
+		data         *catalogue.Catalogue
+		text, absent string
+	}{
+		{old, "Linden", "Birken"}, {current, "Birken", "Linden"},
+	} {
+		got := read(t, tc.data, catalogue.Query{Operation: "search", Q: tc.text})
+		checkIDs(t, got, "x")
+		if got.Items[0].Display.Text != tc.text {
+			t.Fatal(got)
+		}
+		checkIDs(t, read(t, tc.data, catalogue.Query{Operation: "search", Q: tc.absent}))
 	}
 }
 

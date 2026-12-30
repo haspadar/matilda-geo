@@ -81,19 +81,24 @@ func (c *Catalogue) search(q Query, g graph) (Result, error) {
 	prefix := fold(q.Q)
 	var ranked [noMatch][]Place
 	result := Result{Items: []Place{}}
-	for _, id := range c.ids {
-		r := c.records[id]
-		if r.Status != "active" || (q.Role != "" && q.Role != r.Role) {
-			continue
+	hits := c.names.matching(prefix)
+	for len(hits) > 0 {
+		id := c.ids[hits[0].place]
+		end := 1
+		for end < len(hits) && hits[end].place == hits[0].place {
+			end++
 		}
-		matches, rank := match(r.Names, prefix)
-		if rank == noMatch {
+		group := hits[:end]
+		hits = hits[end:]
+		r := c.records[id]
+		if q.Role != "" && q.Role != r.Role {
 			continue
 		}
 		included, gap := inScope(id, scopes)
 		result.Incomplete = result.Incomplete || gap
 		if included {
 			item := c.summary(id, q.Lang, g)
+			matches, rank := match(r.Names, group, prefix)
 			item.Matches = matches
 			ranked[rank] = append(ranked[rank], item)
 		}
