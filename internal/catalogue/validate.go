@@ -37,7 +37,7 @@ func NewLocations(version, date, attribution string, locations []Location) (*Cat
 			return nil, fmt.Errorf("invalid hierarchy for %q", locations[i].ID)
 		}
 	}
-	if err := checkCycles(locations, index); err != nil {
+	if err := checkCycles(index, func(i int) string { return locations[i].ParentID }); err != nil {
 		return nil, err
 	}
 	c := &Catalogue{version: version, referenceDate: date, attribution: attribution, current: make([]entry, 0, len(index))}
@@ -116,14 +116,14 @@ func (l *Location) validPlace(rows []Location, index map[string]int, parent *Loc
 }
 
 // Follow each chain once without growing the call stack on untrusted input.
-func checkCycles(rows []Location, index map[string]int) error {
+func checkCycles(index map[string]int, parent func(int) string) error {
 	const (
 		visiting = 1
 		done     = 2
 	)
-	marks := make([]byte, len(rows))
-	for i := range rows {
-		for id := rows[i].ID; id != ""; id = rows[index[id]].ParentID {
+	marks := make([]byte, len(index))
+	for start := range index {
+		for id := start; id != ""; id = parent(index[id]) {
 			n := index[id]
 			if marks[n] == done {
 				break
@@ -133,7 +133,7 @@ func checkCycles(rows []Location, index map[string]int) error {
 			}
 			marks[n] = visiting
 		}
-		for id := rows[i].ID; id != "" && marks[index[id]] == visiting; id = rows[index[id]].ParentID {
+		for id := start; id != "" && marks[index[id]] == visiting; id = parent(index[id]) {
 			marks[index[id]] = done
 		}
 	}

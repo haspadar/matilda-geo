@@ -1,6 +1,7 @@
 package projection
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,6 +21,34 @@ const maxCountryDisplayBytes = 8192
 
 // Build accepts one current CSC snapshot or a legacy German release.
 func Build(version string, input Input) (*catalogue.Catalogue, error) {
+	c, err := input.build(version)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkCountryPage(c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// The health probe reads the default page with a 1 MiB cap. Use the same
+// JSON escaping as the API and reserve 1 KiB for version, cursor and keys.
+func checkCountryPage(c *catalogue.Catalogue) error {
+	page, err := c.Browse(catalogue.Filter{Type: "country", Limit: 20})
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(page.Items)
+	if err != nil {
+		return fmt.Errorf("encode country page: %w", err)
+	}
+	if len(data) > (1<<20)-1024 {
+		return errors.New("first country page exceeds health probe budget")
+	}
+	return nil
+}
+
+func (input Input) build(version string) (*catalogue.Catalogue, error) {
 	if strings.TrimSpace(version) == "" || strings.TrimSpace(input.System) == "" || !validDate(input.Date) {
 		return nil, errors.New("release requires a version, system and valid date")
 	}
@@ -66,7 +95,11 @@ func (input Input) buildLegacy(version string) (*catalogue.Catalogue, error) {
 	if err := input.validateLabels(records); err != nil {
 		return nil, err
 	}
-	return catalogue.NewOwnedRelease(version, input.Date, input.Attribution, records, claims), nil
+	c := catalogue.NewOwnedRelease(version, input.Date, input.Attribution, records, claims)
+	if err := c.ValidateLegacyHierarchy(); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (in Input) validateLabels(records map[string]*catalogue.Record) error {

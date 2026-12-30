@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -89,4 +90,22 @@ func latestParent(claims []Claim, date string) string {
 		}
 	}
 	return parent
+}
+
+// ValidateLegacyHierarchy checks the links visible after resolving observations
+// and excluding retired records. Historical links need not still be active.
+func (c *Catalogue) ValidateLegacyHierarchy() error {
+	index := make(map[string]int, len(c.current))
+	for i := range c.current {
+		index[c.current[i].location.ID] = i
+	}
+	for i := range c.current {
+		l := &c.current[i].location
+		for _, id := range []string{l.CountryID, l.ParentID} {
+			if _, active := index[id]; id != "" && !active {
+				return fmt.Errorf("unavailable parent %q for %q", id, l.ID)
+			}
+		}
+	}
+	return checkCycles(index, func(i int) string { return c.current[i].location.ParentID })
 }

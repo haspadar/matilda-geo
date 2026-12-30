@@ -256,3 +256,43 @@ func TestSnapshotFormat(t *testing.T) {
 		})
 	}
 }
+
+func TestCountryProbeBudget(t *testing.T) {
+	legacy := sample()
+	legacy.Observations[0].Names = append(legacy.Observations[0].Names, geography.Name{Role: "alias", Text: strings.Repeat("a", 1<<20)})
+	// Escaped JSON takes six bytes per ampersand. Only the combined page exceeds the probe budget.
+	text := strings.Repeat("&", 90000)
+	current := projection.Input{System: "csc", Date: "2026-12-28", Attribution: "CSC", Locations: []catalogue.Location{
+		{ID: "at", ISO: "AT", Type: "country", Name: "Austria", Capital: text},
+		{ID: "de", ISO: "DE", Type: "country", Name: "Germany", Capital: text},
+	}}
+	for name, in := range map[string]projection.Input{"legacy alias": legacy, "escaped country page": current} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := projection.Build("v", in); err == nil {
+				t.Fatal("accepted oversized country page")
+			}
+		})
+	}
+}
+
+func TestLegacyParentIntegrity(t *testing.T) {
+	t.Run("retired country", func(t *testing.T) {
+		in := sample()
+		in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Country, Status: "retired"})
+		in.Observations = append(in.Observations, observation("c", "Former"))
+		in.Places[1].CountryID = "c"
+		reject(t, in)
+	})
+	t.Run("municipal cycle", func(t *testing.T) {
+		in := sample()
+		in.Places[1].Role = geography.Municipality
+		in.Places = append(in.Places, projection.Place{ID: "c", Role: geography.Municipality, CountryID: "a"})
+		in.Observations = append(in.Observations, observation("c", "Gamma"))
+		for i, target := range []string{"c", "b"} {
+			in.Observations[i+1].Relationships = []geography.Relationship{
+				{Kind: "membership", System: in.System, Level: "municipality", Target: target},
+			}
+		}
+		reject(t, in)
+	})
+}
