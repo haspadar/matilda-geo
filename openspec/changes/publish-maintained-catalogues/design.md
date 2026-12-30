@@ -164,8 +164,12 @@ projection in memory. [Synthetic measurements](../../specs/catalogue-deployment/
 show that compression reduces retained history substantially with a small
 decode cost. Reads operate on a complete snapshot. A single publisher
 can prepare that snapshot offline without coordinating database writes
-with HTTP requests. Revisit indexing and memory limits before the pilot,
-especially for broad searches that rebuild a full result on each page.
+with HTTP requests. Build a sorted index of normalized labels and aliases before publishing
+each in-memory catalogue. Use the same Unicode folding for the query and
+index. Search only the matching prefix range, then recover the existing
+rank, ID and source-name order. Index data belongs to the release and
+never enters the manifest or HTTP response. Broad searches still produce
+a full result before pagination.
 
 The r1 identifier contains the SHA-256 digest of the original JSON bytes.
 It identifies the exact input, including whitespace, correction history,
