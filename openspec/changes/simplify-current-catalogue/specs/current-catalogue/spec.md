@@ -2,7 +2,7 @@
 
 ### Requirement: One current snapshot
 The international build SHALL require only pinned CSC assets and the target codes.
-It SHALL retain source identities, names, translations, flags and available
+It SHALL retain source identities, names, distinct translations, flags and available
 location metadata. A location SHALL have at most one direct parent. A city
 row with an explicit parent SHALL reference that city row within its state.
 Otherwise its state is its parent. Regions use their region parent or country.

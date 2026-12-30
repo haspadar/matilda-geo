@@ -1,5 +1,5 @@
-- [ ] 1. Import a deterministic single-source snapshot with country flags and parent links.
-- [ ] 2. Serve current locations, typed filters and stable pages through v1 only.
-- [ ] 3. Migrate probes, OpenAPI compatibility checks, fixtures and documentation.
-- [ ] 4. Verify full-size storage, load, reload, country filters and Berlin hierarchy.
-- [ ] 5. Merge additions, overrides and exclusions with collision checks. Verify Amsterdam and repeatability.
+- [x] 1. Import a deterministic single-source snapshot with country flags and parent links.
+- [x] 2. Serve current locations, typed filters and stable pages through v1 only.
+- [x] 3. Migrate probes, OpenAPI compatibility checks, fixtures and documentation.
+- [x] 4. Verify full-size storage, load, reload, country filters and Berlin hierarchy.
+- [x] 5. Merge additions, overrides and exclusions with collision checks. Verify Amsterdam and repeatability.

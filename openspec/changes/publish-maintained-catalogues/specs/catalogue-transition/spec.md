@@ -26,7 +26,7 @@ release SHALL be recoverable without renumbering places.
 #### Scenario: Recover the pilot after switching releases
 
 - **WHEN** the operator reselects and reloads the earlier release
-- **THEN** both HTTP versions return its original IDs, roles and dated relationships
+- **THEN** v1 returns its original current IDs, types and direct parents
 - **AND** restoring the pre-rollback selector and manifests into an empty store reproduces the later release without reimport
 - **AND** the restored store still supports rollback to the earlier release
 
@@ -145,16 +145,16 @@ enter a validated candidate. Selection SHALL remain separate.
 
 ### Requirement: Select import sources by country
 
-The shared command SHALL select one country profile or combined mode
+The shared command SHALL select one country profile or CSC mode
 before reading inputs. Adapters SHALL own parsing and identifier rules.
 Shared processing SHALL validate and reconcile observations independently
 of country. The command SHALL identify samples explicitly and SHALL NOT
 fall back to a sample for custom inputs, publish or activate releases.
 
-#### Scenario: An operator chooses combined mode
+#### Scenario: An operator chooses CSC mode
 
 - **WHEN** the operator supplies the CSC directory
-- **THEN** the command requires the German snapshot directory and a new output path and rejects a country selector
+- **THEN** the command requires a new output path and rejects a German snapshot or country selector
 
 #### Scenario: An operator chooses an unsupported country
 
@@ -196,20 +196,20 @@ references.
 
 The pilot SHALL build each release from its qualified nationwide input
 and explicitly reviewed sample. Every remaining observation SHALL stay
-accounted for outside the published selection. Both API versions SHALL
+accounted for outside the published selection. The v1 API SHALL
 serve each release from an isolated store without modifying the live service.
 
 #### Scenario: Compare two cutoffs
 
 - **WHEN** each published release is selected and loaded
-- **THEN** both HTTP versions return its own version, reviewed IDs, names and dated relationships
+- **THEN** v1 returns the selected version, reviewed current IDs, names and parent links
 - **AND** the same ordered results are obtained at page sizes one and one hundred, including empty results
 - **AND** a later observation cannot supply a missing fact to the earlier release
 
 #### Scenario: Compare the Berlin selection
 
-- **WHEN** the later v2 subtree export is filtered to districts
-- **THEN** it contains the Berlin municipality and the twelve individually verified districts exactly once
+- **WHEN** the later release is filtered by the Berlin parent ID and district type
+- **THEN** it contains the twelve individually verified districts exactly once
 
 ### Requirement: Rehearse nationwide coverage before resolving references
 
@@ -220,8 +220,8 @@ and history without inferring administrative links from proximity or codes.
 #### Scenario: Expand the later pilot
 
 - **WHEN** the pinned inputs are expanded and loaded from a fresh release store
-- **THEN** both API versions distinguish settlements from municipalities
-- **AND** no unreviewed district is added to the Berlin export
+- **THEN** v1 distinguishes settlements from municipalities
+- **AND** no unreviewed district is added to the Berlin list
 - **AND** private candidate decisions refer to this release and leave ambiguous targets unassigned
 
 ### Requirement: Reproduce a nationwide candidate through the shared importer
@@ -248,8 +248,8 @@ The deployment SHALL accept only approved distribution versions, preserve the ac
 
 #### Scenario: A client saves data
 
-- **WHEN** a client reads an attributed distribution through v1 or v2
-- **THEN** each successful catalogue response carries Catalogue-Attribution from the selected snapshot and the v2 export also includes the same attribution in its body
+- **WHEN** a client reads an attributed distribution through v1
+- **THEN** each successful catalogue response carries Catalogue-Attribution from the selected snapshot
 
 #### Scenario: A promotion fails
 
@@ -268,7 +268,7 @@ an explicit change to the list. A source refresh SHALL NOT expand it implicitly.
 - **WHEN** a release claims full target coverage
 - **THEN** its active country-level identities match the target set exactly, including XK, HK, MO, PF and PR
 - **AND** matching the count with a missing, duplicated or substituted code fails qualification
-- **AND** the German identities remain stable and searchable across the transition
+- **AND** saved German references require verified mappings before adoption
 
 #### Scenario: Account for Hong Kong
 
@@ -304,19 +304,19 @@ by population. The German national profile SHALL retain its identifiers.
 ### Requirement: Build an isolated international candidate
 
 The shared importer SHALL build a deterministic offline projection from
-verified German and CSC inputs, independently of distribution approval.
+verified CSC inputs and local changes, independently of distribution approval.
 
-#### Scenario: Combine source observations
+#### Scenario: Select current locations
 
-- **WHEN** the operator supplies both pinned inputs and a new output path
-- **THEN** the candidate contains exactly one active country for each target code and preserves German identities and observation dates
+- **WHEN** the operator supplies the pinned CSC inputs and a new output path
+- **THEN** the candidate contains exactly one active country for each target code including Germany from CSC
 - **AND** the importer accounts for excluded source rows without applying a population threshold
-- **AND** Hong Kong and Macau settlements have separate IDs from their countries
+- **AND** a country without city rows remains visible in the coverage report
 - **AND** source country codes alone create no dated membership claims
 
 #### Scenario: Protect published data
 
-- **WHEN** a combined candidate exceeds the release size limit
+- **WHEN** a CSC candidate exceeds the release size limit
 - **THEN** the offline file retains the complete selection and the operator sees the size and installation restriction
 - **AND** the import neither overwrites an existing output nor changes release limits, approvals or the active catalogue
 
@@ -324,16 +324,16 @@ verified German and CSC inputs, independently of distribution approval.
 
 Each catalogue SHALL prepare its own immutable lookup for normalized
 labels and aliases before serving requests. Search SHALL retain the existing
-Unicode matching, role and scope filters, coverage flags and response order.
+Unicode matching, geographic filters and ID order.
 
 #### Scenario: An alias and a label match the same prefix
 
 - **WHEN** a query matches several names of an active place
-- **THEN** the place appears once at its best rank with matching names in source order
-- **AND** equal ranks retain place ID order across page boundaries
+- **THEN** the place appears once with the requested display language when available
+- **AND** results retain place ID order across page boundaries
 
 #### Scenario: A release changes a spelling
 
 - **WHEN** the server switches catalogues while an earlier request is running
 - **THEN** each request uses only names from its captured catalogue
-- **AND** neither release gains searchable districts or retired places
+- **AND** neither release exposes retired places

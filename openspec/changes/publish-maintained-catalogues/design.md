@@ -23,11 +23,11 @@ public addresses.
 
 ## HTTP release selection
 
-With a configured store, both HTTP versions read the selected release.
-Without one they serve the embedded German sample. Each request captures
+With a configured store, v1 reads the selected release.
+Without one it serves the embedded German sample. Each request captures
 one immutable release. After a reload, a continuation from the previous
 release returns `410 version_unavailable`. The client discards the partial
-list before restarting. A cursor cannot move between HTTP versions.
+list before restarting.
 
 ## Release gate
 
@@ -88,9 +88,9 @@ Keep source parents and unconfirmed external links separate from membership.
 
 Use the [pinned labels](../../specs/localized-names/spec.md#pinned-name-evidence)
 for Russian Munich and English fallback for Linda. For the later Berlin
-municipality, compare a v2 subtree export filtered to districts with the
+municipality, compare the direct district list with the
 official district list linked from the [load trial](../../specs/catalogue-deployment/measurements.md#german-load-trial).
-Require the root and twelve distinct verified districts. A load-test edge
+Require twelve distinct verified districts. A load-test edge
 or an administrative code alone cannot establish that link.
 
 ### Release acceptance
@@ -104,10 +104,10 @@ municipal observations. The pinned snapshot mode supplies the nationwide
 selection and its supplemental names, districts and dated membership.
 Track missing evidence as a blocker for the corresponding checks.
 
-For each release and API version, compare the complete ordered IDs against
+For each release, compare the complete ordered IDs against
 the reviewed expectations at `limit=1` and `limit=100`. Include a Bergen
-search, an empty result and a confirmed descendants list. Check for omitted
-and repeated IDs across pages, [terminal cursors and coverage](../../../INTEGRATION.md#pagination-and-failures).
+search, an empty result and a direct district list. Check for omitted
+and repeated IDs across pages, [terminal cursors](../../../INTEGRATION.md#pagination-and-failures).
 Verify the same IDs and roles after reload and rollback, accounting for
 reviewed changes. Keep trials isolated until [reuse and attribution](../../specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
 are resolved for both HTTP responses and exports. Consumer adoption requires
@@ -142,20 +142,16 @@ make no assertion and cannot retract earlier evidence.
 
 ## Compatibility checks before publication
 
-A new role or level outside the published OpenAPI enums
-requires a versioning decision before exposure. Reclassifying a district
-as a settlement to fit an existing response would lose its meaning.
+Preserve source types. Consumers must tolerate previously unseen values.
 
 | Change | Required check |
 | --- | --- |
-| New projection of an existing release | Compare all five reads on v1 and v2 for the same IDs, language, filters and date. Preserve role, membership status, ordered IDs, coverage and terminal cursor representation. |
-| New catalogue release | Repeat the saved-reference trial across a transfer and a retirement. Check the last old day, first new day and a gap between snapshots. |
+| New projection of an existing release | Compare current v1 reads using the same IDs, language and filters. Check ordered IDs, parent links and page completion. |
+| New catalogue release | Check saved IDs, changed parents and missing places against both snapshots. |
 | New field | Test known, missing and conflicting evidence against response schemas. Preserve older clients' decoding and distinguish absence from zero. |
-| Changed errors or pagination | Check status, media type and machine code, expired and cross-version cursors, and interruption between pinned pages on both HTTP versions. |
+| Changed errors or pagination | Check status, media type and machine code, expired cursors and interruption between pinned pages. |
 
-The HTTP date parameter continues to select relationships. Display names
-come from the selected release. A historical label lookup would need a
-separate contract.
+The API exposes only current relationships and names from the selected release.
 
 ## Release storage
 
@@ -164,12 +160,9 @@ projection in memory. [Synthetic measurements](../../specs/catalogue-deployment/
 show that compression reduces retained history substantially with a small
 decode cost. Reads operate on a complete snapshot. A single publisher
 can prepare that snapshot offline without coordinating database writes
-with HTTP requests. Build a sorted index of normalized labels and aliases before publishing
-each in-memory catalogue. Use the same Unicode folding for the query and
-index. Search only the matching prefix range, then recover the existing
-rank, ID and source-name order. Index data belongs to the release and
-never enters the manifest or HTTP response. Broad searches still produce
-a full result before pagination.
+with HTTP requests. Prepare normalized spellings at load time. Scan in ID order
+until the page is full and the next match confirms a continuation. Retrieve
+individual IDs by binary search.
 
 The r1 identifier contains the SHA-256 digest of the original JSON bytes.
 It identifies the exact input, including whitespace, correction history,
@@ -235,8 +228,8 @@ as the primary international input. Keep complete, versioned source files
 outside the repository. Compare the three inputs from one release against
 the target list before selecting records. Retain all population values,
 including missing values, during acquisition. Population filters apply
-downstream. Keep the existing German profile and its IDs. Use GeoNames
-for cross-checks and gaps such as Macao, with independent provenance.
+downstream. The installed German profile remains separate. Apply local
+corrections to CSC only. Report gaps such as Macao without inventing city records.
 
 The source type can describe a legal municipality, a populated place or
 an administrative role. Keep source IDs scoped to the source and entity
@@ -263,36 +256,11 @@ A directory listing alone does not qualify a settlement.
 A source country code alone does not establish
 dated administrative membership.
 
-Retain the German distribution once, including its existing country ID.
-Before a combined release, verify the full country set across cursors and
-probe the German ID directly instead of depending on its position on page
-one. Test the previous release, the combined candidate and rollback under
-the documented size and memory limits. This work can proceed independently
-of unresolved consumer references.
 
-## Combined offline candidate
+## Current offline candidate
 
-Build one projection from the verified German distribution and the pinned
-international snapshot. Use the later cutoff while preserving original
-observation dates, German IDs, correction indexes and attribution. Exclude
-German CSC rows and non-target codes before mapping other records. Use
-stable, distinct ID namespaces for country and city records. Retain the
-source name, distinct native alias, coordinates, population and reporting
-year where available. Country references are metadata only.
-
-Map city, town, village, capital, settlement and locality rows to candidate
-settlements, municipalities to municipalities, and district, borough and
-section rows to districts. Hold back other types, including untyped rows
-and administrative levels that can denote either a seat or a region.
-Account for them in the import report. State rows validate source links.
-Use the pinned GeoNames PPLC records for the two namesake cities in HK
-and MO and the eleven additional targets with no candidate settlements.
-A low population or an existing municipal identity does not disqualify a
-separate populated place. Treat zero in the GeoNames extract as unknown. These candidate roles require review before publication.
-
-Validate the complete projection offline. The [release size limits](../../../DEPLOYMENT.md#operate-a-local-catalogue-store)
-allow 128 MiB of JSON and a 129 MiB gzip artifact for capacity trials.
-Keep the independent deployment allowlist: fitting these limits does not
-authorize installing or distributing the candidate. Local `-publish` validates
-the artifact without enforcing that allowlist. Measure reloads under the
-deployment memory profile before qualifying a larger catalogue.
+Build every target country from the same CSC release. Keep reviewed
+additions outside upstream files. Verify country coverage across all
+pages, including Germany beyond page one. The installed German release
+and CSC use different IDs for German cities. Consumer adoption requires
+a verified mapping and a separate release decision.
