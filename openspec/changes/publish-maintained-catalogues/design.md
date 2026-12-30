@@ -281,8 +281,10 @@ settlements, municipalities to municipalities, and district, borough and
 section rows to districts. Hold back other types, including untyped rows
 and administrative levels that can denote either a seat or a region.
 Account for them in the import report. State rows validate source links.
-Supplement the two missing namesake cities in HK and MO from the pinned
-GeoNames snapshot. These candidate roles require review before publication.
+Use the pinned GeoNames PPLC records for the two namesake cities in HK
+and MO and the eleven additional targets with no candidate settlements.
+A low population or an existing municipal identity does not disqualify a
+separate populated place. Treat zero in the GeoNames extract as unknown. These candidate roles require review before publication.
 
 Validate the complete projection offline. Keep the existing size bound
 for installable releases and the independent deployment allowlist. Measure

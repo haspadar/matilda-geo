@@ -14,6 +14,10 @@ func save(path string, manifest []byte) (err error) {
 	if len(manifest) > release.MaxInputBytes {
 		return fmt.Errorf("candidate exceeds %d bytes", release.MaxInputBytes)
 	}
+	return saveExclusive(path, manifest)
+}
+
+func saveExclusive(path string, manifest []byte) (err error) {
 	file, err := os.CreateTemp(filepath.Dir(path), ".catalogue-import-*")
 	if err != nil {
 		return err
