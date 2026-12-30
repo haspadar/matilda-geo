@@ -111,7 +111,8 @@ Use an absolute input directory. `TestPilotInputs` checks both municipal CSV
 hashes, counts, summaries and selected source records. `TestPilotHTTP` builds
 both reviewed release selections and checks HTTP versions, pagination,
 catalogue replacement and recovery in temporary stores. `TestNationalPilot`
-checks all three CSV hashes and the nationwide selection. Their
+checks all three CSV hashes, the nationwide comparison and the distribution
+without regional observations, including its credits and pinned release ID. Their
 [qualification evidence](openspec/specs/german-import/evidence.md) records the
 reviewed records and remaining limits.
 
@@ -132,7 +133,9 @@ env PILOT_INPUT_DIR=/absolute/path/to/inputs NATIONAL_INPUT_DIR=/absolute/path/t
 
 The CLI check uses `NATIONAL_INPUT_DIR` to build through `task catalogue:import`
 and compare the output digest. Server startup and reload tests use their own
-fixtures and run without these variables. To retain a candidate, use the [snapshot import command](DEPLOYMENT.md#import-a-pinned-german-snapshot).
+fixtures and run without these variables. To retain a comparison candidate or
+build the separately approved distribution with `DISTRIBUTION=true`, use the
+[snapshot import command](DEPLOYMENT.md#import-a-pinned-german-snapshot).
 
 ## Specifications and evidence
 

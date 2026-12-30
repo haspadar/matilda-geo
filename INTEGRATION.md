@@ -6,6 +6,7 @@ embedded German sample `de-demo-1`, with reference date `2026-12-03`. This is no
 a complete German or worldwide catalogue. With that variable set, it serves the
 selected external release. Coverage and reference date depend on its input.
 The service does not fetch live data. Operators manage releases through the
+[deployment tasks](DEPLOYMENT.md#deploy-a-reviewed-catalogue) or a
 [local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
 
 The [OpenAPI 3.1 contract](api/openapi.yaml) describes the five GET operations
@@ -71,6 +72,59 @@ explicit date. The `country` search filter takes a catalogue ID, not an ISO
 code. Country and ancestor filters follow confirmed paths on that date;
 the contextual `country_id` field does not prove a relationship.
 
+## Reviewed German catalogue
+
+The maintained distribution is separate from the embedded demo. Its country ID
+is `de`, Berlin municipality is `berlin`, and its reference date is `2026-12-03`.
+Municipal identities come from the pinned GV100AD register; selected populated
+places and Berlin's twelve districts come from GeoNames. Reviewed localised
+names include Wikidata observations. The [source assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
+records input credits and reuse limits.
+
+The distribution excludes regional membership observations whose reuse terms
+remain unconfirmed. Place identity and a populated place's `country_id` do not
+prove an administrative link. A municipality's country membership observed in
+GV100AD is confirmed on `2026-11-30`; it does not establish membership on the
+release's reference date. For example, an unfiltered search can find places
+that a default-date `country=de` search omits. Use a supported observation date
+when that relationship is required.
+
+For an authenticated deployment, set `MATILDA_GEO_URL` to the operator-provided
+base URL and obtain `MATILDA_GEO_TOKEN` through a protected secret channel.
+These requests require curl and jq. They show selected response fields:
+
+```sh
+curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  "$MATILDA_GEO_URL/v2/search?q=berlin&role=municipality&country=de&date=2026-11-30&limit=1" \
+  | jq -c '.items[] | {id, role, name: .display.text}'
+```
+
+```json
+{"id":"berlin","role":"municipality","name":"Berlin, Stadt"}
+```
+
+Berlin's district links are observed on `2026-12-03`, so they are available
+in the reference-date export. The root is included by `scope=subtree` even
+with `role=district`. The separate Berlin settlement has a different ID.
+Districts are exposed only through v2 export:
+
+```sh
+curl -fsS -H "Authorization: Bearer $MATILDA_GEO_TOKEN" \
+  "$MATILDA_GEO_URL/v2/places/berlin/export?scope=subtree&role=district" \
+  | jq -c '{root_id, districts: ([.items[] | select(.role == "district")] | length)}'
+```
+
+```json
+{"root_id":"berlin","districts":12}
+```
+
+Successful v1 and v2 responses for an attributed release carry its source
+credits in `Catalogue-Attribution`. The v2 export also embeds the same text
+in `attribution`, so a saved download retains its notices. Preserve the credit,
+license links and modification notice when redistributing derived data.
+Unattributed releases, including the demo, omit this header and export field.
+Attribution belongs to the release used by that request, including during reload.
+
 ## Names and sample evidence
 
 These IDs, names and dates describe the embedded sample. An external release
@@ -129,7 +183,8 @@ curl --fail-with-body --silent --show-error \
 ```
 
 The document contains `version`, `reference_date`, `root_id`,
-`coverage_incomplete` and `items`. Items appear once in ID order and retain all
+`coverage_incomplete` and `items`, plus `attribution` when the release provides
+credits. Items appear once in ID order and retain all
 confirmed `parents`, including parents outside the selection. Role filtering
 does not skip intermediate places during traversal. A selection with no role
 match returns `items: []` for `node` and `descendants`. An unknown root returns

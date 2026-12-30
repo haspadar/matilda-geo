@@ -70,12 +70,15 @@ The [integration guide](INTEGRATION.md) covers authentication, stable IDs, dates
 
 The demo serves only the embedded German sample. It covers a few places and has no districts. The Docker command publishes the port on host loopback. Other containers on the same Docker network may also reach the demo.
 
-The standard server requires a Bearer token and can use a [local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
+The standard server requires a Bearer token. Operators can [deploy the reviewed German catalogue](DEPLOYMENT.md#deploy-a-reviewed-catalogue) independently of the server image; the public demo image always serves the sample.
+The reviewed catalogue retains nationwide municipal identities and selected populated places, with Berlin municipality `berlin` and its twelve districts. It omits regional membership evidence whose reuse terms remain unconfirmed. Snapshot dates do not prove continuous membership; [the integration guide](INTEGRATION.md#reviewed-german-catalogue) explains dated searches and coverage.
+
+The server reads a [local catalogue store](DEPLOYMENT.md#operate-a-local-catalogue-store).
 Each release starts as a [JSON file](internal/release/testdata/first.json) and is stored as an immutable `.json.gz` file.
 At startup the Go server validates the selected release and builds indexes for IDs and administrative links in memory. Requests read that snapshot without reopening the file.
 
 Updates are operator-controlled. After activating a release, send `SIGHUP` to reload it. If loading fails, the server keeps serving the previous catalogue.
-`task catalogue:import COUNTRY=DE` runs an [offline German sample](DEPLOYMENT.md#import-a-catalogue-candidate) and writes a candidate without publishing or activating it.
+`task catalogue:import COUNTRY=DE` runs an [offline German sample](DEPLOYMENT.md#import-a-catalogue-candidate). To build the reviewed distribution, supply pinned inputs and `DISTRIBUTION=true` as described in [Deployment](DEPLOYMENT.md#import-a-pinned-german-snapshot). Neither import command publishes or activates data.
 
 ## Development
 
