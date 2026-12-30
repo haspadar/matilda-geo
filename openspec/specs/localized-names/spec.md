@@ -92,7 +92,7 @@ This is a bounded projection, not a complete list of names or languages in
 Wikidata. Absence from the projection does not establish absence from the
 source. The command does not query Wikidata or compare intervening revisions.
 
-The [HTTP API](../../../INTEGRATION.md#names-and-sample-evidence)
+The [HTTP API](../../../INTEGRATION.md#query-locations)
 uses the December projection for prefix search and display; it does not
 expose the offline report or search historical names by date. The settlement
 trial's manually shortened `Linda` matching input remains separate from this

@@ -39,46 +39,26 @@ before updating the pins. Review deletions, splits and merges against the
 previous snapshot before retiring a public ID. The release date alone
 does not establish the date of a boundary change.
 
+### Current CSC candidate
+
+The [offline importer](../../../DEPLOYMENT.md#build-an-offline-csc-candidate)
+uses the same source for Germany and the remaining target codes. It keeps
+regions and direct parent links. The [local additions](../../../cmd/catalogue-import/additions.json)
+supply seven missing sections of Amsterdam and a short name for Amsterdam-Zuidoost.
+Macao still has no city rows.
+
+On 30 December 2026 the merged snapshot contained 184,020 locations.
+Omitting translations identical to the default name reduced the JSON from
+121,371,992 to 91,193,893 bytes. Its SHA-256 is
+`14d899d95802cf4968f95f8324a037a1c88332dfdac4dd6ae91ea586ea9d34d8`.
+This candidate remains outside the deployment allowlist.
+
 ### Combined candidate
 
-The offline combined importer retains the verified German distribution and
-its IDs, excluding German CSC city rows. For other target codes it maps
-`city`, `town`, `village`, `capital`, `settlement` and `locality` to candidate
-settlements, `municipality` to municipalities, and `district`, `borough`
-and `section` to districts. Other types, including untyped rows and ambiguous
-administrative levels, are excluded and counted by type. State records
-validate source references; they are not imported as places. No population
-threshold applies. These source types require review before publication.
-
-The [supplement selection](../../../internal/international/combined.go) adds
-thirteen GeoNames PPLC observations from the pinned 3 December 2026 snapshot:
-the separate Hong Kong and Macau cities, plus Gustavia, Cayenne, Basse-Terre,
-Douglas, Monaco, Marigot, Fort-de-France, Saint-Pierre, Ngerulmud,
-Saint-Denis and Port-aux-Français. The latter eleven supply settlement
-candidates where the CSC selection has none. Population zero in this extract
-is retained as unknown, not as evidence of an uninhabited place.
-
-The 30 December 2026 offline trial produced 247,516 places after selecting
-159,121 non-German CSC city rows and adding the thirteen supplements. Every
-target code had a country and at least one settlement candidate; this is a
-selection check, not proof of complete settlement coverage or dated membership.
-The serialized JSON was 111,519,112 bytes (about 106.4 MiB), SHA-256
+The earlier capacity trial used a different, superseded 111,519,112-byte
+manifest with the German distribution, non-German CSC rows and thirteen
+GeoNames supplements. Its SHA-256 was
 `a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d`.
-The candidate fits the server's [128 MiB uncompressed release limit](../../../DEPLOYMENT.md#operate-a-local-catalogue-store).
-It remains for internal evaluation and is not approved by the current
-deployment allowlist. The capacity increase does not authorize its installation
-or distribution. Local `-publish` does not enforce that allowlist.
-[Build instructions](../../../DEPLOYMENT.md#build-a-combined-international-candidate)
-provide the offline command.
-
-Its reference date is 28 December 2026. German evidence keeps its original
-dates; the later cutoff does not extend a 3 December snapshot relationship.
-In particular, Berlin's twelve district links do not establish descendants
-at the new reference date, so those districts would be absent from Berlin's
-reference-date subtree export. A `country_id` is contextual metadata, not
-proof of membership. Before publication, review selected identities and roles,
-qualify dated relationships and country filters, and test actual reads,
-exports, installation, reload and rollback within supported resource limits.
 
 ## Munich as a test case
 
@@ -113,14 +93,14 @@ correction delay has been established.
 
 | Source and terms | API responses | Standalone exports |
 | --- | --- | --- |
-| [CSC terms and notices](https://github.com/dr5hn/countries-states-cities-database/tree/v6.6.0-export.2#license-and-attribution) | Internal evaluation only. The combined candidate is not cleared for public use; see the publication conditions below. | Preserve applicable source notices and complete the derived-database review below before redistribution. |
+| [CSC terms and notices](https://github.com/dr5hn/countries-states-cities-database/tree/v6.6.0-export.2#license-and-attribution) | Internal evaluation only. The CSC candidate is not cleared for public use; see the publication conditions below. | Preserve applicable source notices and complete the derived-database review below before redistribution. |
 | [GeoNames dump](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Provide credit, a license link and an indication of changes through a suitable attribution method. | Preserve those notices with the distributed data, including conversion credit where applicable. |
 | Wikidata structured data [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) | No attribution condition under CC0. Linked external material has separate terms. | CC0 applies to structured data, not every linked document or page text. |
 | OSM [ODbL](https://www.openstreetmap.org/copyright) | Attribution and license notice apply. Obligations for a combined database and its API use remain unresolved. | Attribution, share-alike and database access obligations require assessment for the actual combined export. |
 | Inspected GV100AD releases and change workbooks | Reproduction and distribution with source attribution are permitted by the [release-specific notices](evidence.md#input-versions-and-credits). | Preserve that attribution and verify notices for each additional input release. |
 | Regional sources | Use as corroborating evidence. Redistribution conditions have not been confirmed. | Permission to redistribute the documents or extracted data remains unresolved. |
 
-For publication planning, treat the combined CSC-derived catalogue as a
+For publication planning, treat the CSC-derived catalogue as a
 Derivative Database under [ODbL §§4.2–4.7](https://opendatacommons.org/licenses/odbl/1-0/).
 Public use, including a Produced Work from it, requires appropriate attribution
 and licensing the derivative database under ODbL or permitted compatible terms.
