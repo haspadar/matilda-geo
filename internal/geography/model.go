@@ -28,12 +28,14 @@ type Place struct {
 // An Observation groups only facts with the same provenance and dates.
 // A subject can have any number of independent observations.
 type Observation struct {
-	Subject       string
-	Evidence      Evidence
-	Names         []Name
-	ExternalIDs   []ExternalID
-	Point         *Point
-	Relationships []Relationship
+	Subject        string
+	Evidence       Evidence
+	Names          []Name
+	ExternalIDs    []ExternalID
+	Point          *Point
+	Relationships  []Relationship
+	Population     *int `json:",omitempty"`
+	PopulationYear *int `json:",omitempty"`
 }
 
 type Name struct {
@@ -104,6 +106,12 @@ func (o Observation) clone() Observation {
 	o.Names = slices.Clone(o.Names)
 	o.ExternalIDs = slices.Clone(o.ExternalIDs)
 	o.Relationships = slices.Clone(o.Relationships)
+	if o.Population != nil {
+		o.Population = new(*o.Population)
+	}
+	if o.PopulationYear != nil {
+		o.PopulationYear = new(*o.PopulationYear)
+	}
 	if o.Point != nil {
 		p := *o.Point
 		p.Latitude, p.Longitude = new(*p.Latitude), new(*p.Longitude)
@@ -121,6 +129,9 @@ func (o Observation) Validate(hasPlace func(string) bool) error {
 		return errors.New("unknown subject")
 	}
 	if err := o.Evidence.validate(); err != nil {
+		return err
+	}
+	if err := o.validatePopulation(); err != nil {
 		return err
 	}
 	for _, n := range o.Names {
@@ -166,3 +177,13 @@ func (p Point) validate() error {
 }
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
+
+func (o Observation) validatePopulation() error {
+	if o.Population != nil && *o.Population < 0 {
+		return errors.New("negative population")
+	}
+	if y := o.PopulationYear; y != nil && (o.Population == nil || *y < 1 || *y > 9999) {
+		return errors.New("invalid or unassociated population year")
+	}
+	return nil
+}

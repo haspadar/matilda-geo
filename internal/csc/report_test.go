@@ -64,7 +64,7 @@ func TestSourceCoverage(t *testing.T) {
 		{"country_id":3,"country_code":"EH","state_id":null,"population":8},
 		{"country_id":3,"country_code":"EH","state_id":5}
 	]`)
-	got, err := measure([]byte(scope), []byte(countries), []byte(states), cities)
+	got, err := measure([]byte(scope), []byte(countries), []byte(states), cities, nil)
 	want := Report{
 		Release: "v6.6.0-export.2", TargetCodes: 4, SourceCountries: 3, SourceStates: 2,
 		TargetCountries: 2, TargetStates: 1, TargetCityRows: 3, GermanCityRows: 3,
@@ -86,7 +86,7 @@ func TestInvalidReferences(t *testing.T) {
 		{"trailing data", countries, states, "[] null", "unexpected data"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := measure([]byte(scope), []byte(tc.countries), []byte(tc.states), compressed(t, tc.cities))
+			got, err := measure([]byte(scope), []byte(tc.countries), []byte(tc.states), compressed(t, tc.cities), nil)
 			if err == nil || !strings.Contains(err.Error(), tc.problem) || !reflect.DeepEqual(got, Report{}) {
 				t.Fatalf("got %+v, %v", got, err)
 			}

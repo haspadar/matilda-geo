@@ -45,6 +45,7 @@ func TestModelOwnsObservations(t *testing.T) {
 		o := observation("new")
 		o.Names = []geo.Name{{Text: "Linda", Role: "label"}}
 		o.ExternalIDs = []geo.ExternalID{{Namespace: "directory", Value: "07", Status: "candidate"}}
+		o.Population, o.PopulationYear = new(0), new(2021)
 		o.Point = &geo.Point{Latitude: new(0.0), Longitude: new(-180.0), Purpose: "seat", AccuracyMetres: new(0.0)}
 		return o
 	}
@@ -54,6 +55,7 @@ func TestModelOwnsObservations(t *testing.T) {
 		o.Relationships[0].Target = "old"
 		*o.Point.Latitude, *o.Point.Longitude, *o.Point.AccuracyMetres = 50, 10, 5
 		o.Point.Purpose = "centroid"
+		*o.Population, *o.PopulationYear = 100, 2022
 	}
 	input := sample()
 	m := build(t, places(), input)
@@ -124,6 +126,10 @@ func TestPlaceRoles(t *testing.T) {
 
 func TestInvalidFacts(t *testing.T) {
 	for name, change := range map[string]func(*geo.Observation){
+		"population":       func(o *geo.Observation) { o.Population = new(-1) },
+		"orphan year":      func(o *geo.Observation) { o.PopulationYear = new(2020) },
+		"zero year":        func(o *geo.Observation) { o.Population, o.PopulationYear = new(1), new(0) },
+		"long year":        func(o *geo.Observation) { o.Population, o.PopulationYear = new(1), new(10000) },
 		"subject":          func(o *geo.Observation) { o.Subject = "unknown" },
 		"source":           func(o *geo.Observation) { o.Evidence.Source = " " },
 		"revision":         func(o *geo.Observation) { o.Evidence.Revision = "" },
