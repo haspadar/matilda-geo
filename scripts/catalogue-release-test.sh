@@ -34,7 +34,7 @@ case "$1 $2" in
     'image tag'|'image rm') exit ;;
     'container ls') if [[ -f $runtime/info ]]; then jq -r '.[0].Id' "$runtime/info"; fi; exit ;;
     'container inspect')
-        if [[ -s $runtime/pending ]]; then
+        if [[ -f $runtime/info && -s $runtime/pending ]]; then
             remaining=$(<"$runtime/pending")
             if (( remaining > 0 )); then
                 printf '%s' "$((remaining - 1))" >"$runtime/pending"
@@ -148,6 +148,15 @@ assert_selected() {
     printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -q --config - --noproxy '*' -fsS \
         "http://127.0.0.1:$CAT_PORT/v2/places/s" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.display.text == $expected' >/dev/null
 }
+# Skip sleeps only for the simulated readiness delays.
+mkdir "$work/fast"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/fast/sleep"
+chmod +x "$work/fast/sleep"
+printf '15' >"$work/runtime/pending"
+if PATH="$work/fast:$PATH" host deploy "$CAT_IMAGE" "$CAT_SHA" >"$work/error" 2>&1; then exit 1; fi
+grep -Fq 'Candidate health check failed' "$work/error"
+[[ ! -e $work/state/history && ! -e $work/runtime/info && ! -e $work/runtime/pending ]]
+printf 'PASS sample deployment stopped after 15 failed checks without publishing\n'
 host deploy "$CAT_IMAGE" "$CAT_SHA"
 touch "$work/reject-start"
 if upload "$a" >"$work/error" 2>&1; then exit 1; fi
@@ -162,10 +171,6 @@ assert_selected "$a"
 grep -Fq 'Previous catalogue restored' "$work/error"
 printf 'PASS failed reload restored the previous catalogue without sample fallback\n'
 image_before=$(jq -r '.[0].Image' "$work/runtime/info")
-# Delay only the next reload. Keep real sleeps for all other host commands.
-mkdir "$work/fast"
-printf '#!/usr/bin/env bash\nexit 0\n' >"$work/fast/sleep"
-chmod +x "$work/fast/sleep"
 printf '30' >"$work/delay-reload"
 if PATH="$work/fast:$PATH" upload "$b" >"$work/error" 2>&1; then exit 1; fi
 grep -Fq 'Selected catalogue failed readiness' "$work/error"
