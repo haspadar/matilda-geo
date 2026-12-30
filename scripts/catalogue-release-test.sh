@@ -146,7 +146,7 @@ assert_selected() {
     [[ $1 != "$b" ]] || expected=North
     token=$(cat "$work/runtime/token")
     printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -q --config - --noproxy '*' -fsS \
-        "http://127.0.0.1:$CAT_PORT/v2/places/s" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.display.text == $expected' >/dev/null
+        "http://127.0.0.1:$CAT_PORT/v1/locations/s" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.name == $expected' >/dev/null
 }
 # Skip sleeps only for the simulated readiness delays.
 mkdir "$work/fast"

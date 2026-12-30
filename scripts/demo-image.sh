@@ -32,8 +32,8 @@ port=$(docker port "$probe" 8080/tcp)
 ready=false
 for _ in {1..30}; do
     if [[ $(docker inspect --format '{{.State.Health.Status}}' "$probe") == healthy ]] &&
-        curl --max-time 3 --fail --silent --show-error "http://$port/v2/search?q=munich&lang=de" >"$tmp/page.json" &&
-        jq -e '.items | length > 0 and any(.[]; .id == "p002" and .display.text == "München")' "$tmp/page.json" >/dev/null; then
+        curl --max-time 3 --fail --silent --show-error "http://$port/v1/locations?q=munich&lang=de" >"$tmp/page.json" &&
+        jq -e '.items | length > 0 and any(.[]; .id == "p002" and .name == "München")' "$tmp/page.json" >/dev/null; then
         ready=true
         break
     fi
