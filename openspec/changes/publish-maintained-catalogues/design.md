@@ -227,15 +227,18 @@ Approve exact distribution IDs before transport. Keep the read-only store outsid
 ## Country and territory coverage
 
 The [target list](../../specs/source-evaluation/coverage.csv) fixes the catalogue
-scope independently of data releases. It includes Andorra, Kyrgyzstan,
-Macao, the Maldives, Puerto Rico and Seychelles. Hong Kong is already in scope.
+scope independently of data releases. It covers 224 countries and territories,
+including Macao and Hong Kong.
 The codes are source keys. XK is a catalogue code, without an assertion of
 ISO assignment. A country-level entry may represent a territory.
 
 The [source check](../../specs/source-evaluation/evidence.md#country-and-territory-coverage)
 qualifies source identities only. Check settlements independently, including
 Hong Kong city, Sha Tin and Tuen Mun. Districts and residential complexes
-must not fill a city quota. A source country code alone does not establish
+must not fill a city quota. Select cities by reported population, with a
+separate review of small markets and places with missing population data.
+A directory listing alone does not qualify a settlement.
+A source country code alone does not establish
 dated administrative membership.
 
 Retain the German distribution once, including its existing country ID.

@@ -1,23 +1,42 @@
 code,geonames_id,feature,label
 AD,3041565,PCLI,Principality of Andorra
 AE,290557,PCLI,United Arab Emirates
+AF,1149361,PCLI,Islamic Republic of Afghanistan
+AG,3576396,PCLI,Antigua and Barbuda
 AL,783754,PCLI,Republic of Albania
 AM,174982,PCLI,Republic of Armenia
+AO,3351879,PCLI,Republic of Angola
 AR,3865483,PCLI,Argentine Republic
+AS,5880801,TERR,American Samoa
 AT,2782113,PCLI,Republic of Austria
 AU,2077456,PCLI,Commonwealth of Australia
+AW,3577279,PCLIX,Aruba
+AX,661882,PCLD,Åland Islands
 AZ,587116,PCLI,Republic of Azerbaijan
 BA,3277605,PCLI,Bosnia and Herzegovina
+BB,3374084,PCLI,Barbados
+BD,1210997,PCLI,Bangladesh
 BE,2802361,PCLI,Kingdom of Belgium
 BF,2361809,PCLI,Burkina Faso
 BG,732800,PCLI,Republic of Bulgaria
 BH,290291,PCLI,Kingdom of Bahrain
+BI,433561,PCLI,Republic of Burundi
 BJ,2395170,PCLI,Republic of Benin
+BL,3578476,PCLIX,Saint Barthelemy
+BM,3573345,PCLD,Bermuda
+BN,1820814,PCLI,Brunei Darussalam
+BO,3923057,PCLI,Plurinational State of Bolivia
+BQ,7626844,PCLIX,"Bonaire, Saint Eustatius and Saba"
 BR,3469034,PCLI,Federative Republic of Brazil
 BS,3572887,PCLI,Commonwealth of The Bahamas
+BT,1252634,PCLI,Kingdom of Bhutan
+BW,933860,PCLI,Republic of Botswana
 BY,630336,PCLI,Republic of Belarus
+BZ,3582678,PCLI,Belize
 CA,6251999,PCLI,Canada
 CD,203312,PCLI,Democratic Republic of the Congo
+CF,239880,PCLI,Central African Republic
+CG,2260494,PCLI,Republic of the Congo
 CH,2658434,PCLI,Switzerland
 CI,2287781,PCLI,Republic of Côte d’Ivoire
 CL,3895114,PCLI,Republic of Chile
@@ -25,93 +44,165 @@ CM,2233387,PCLI,Republic of Cameroon
 CN,1814991,PCLI,People’s Republic of China
 CO,3686110,PCLI,Republic of Colombia
 CR,3624060,PCLI,Republic of Costa Rica
+CU,3562981,PCLI,Republic of Cuba
+CV,3374766,PCLI,Republic of Cabo Verde
 CY,146669,PCLI,Republic of Cyprus
 CZ,3077311,PCLI,Czechia
 DE,2921044,PCLI,Federal Republic of Germany
+DJ,223816,PCLI,Republic of Djibouti
 DK,2623032,PCLI,Kingdom of Denmark
+DM,3575830,PCLI,Dominica
 DO,3508796,PCLI,Dominican Republic
 DZ,2589581,PCLI,People's Democratic Republic of Algeria
 EC,3658394,PCLI,Republic of Ecuador
 EE,453733,PCLI,Republic of Estonia
 EG,357994,PCLI,Arab Republic of Egypt
+ER,338010,PCLI,State of Eritrea
 ES,2510769,PCLI,Kingdom of Spain
+ET,337996,PCLI,Federal Democratic Republic of Ethiopia
 FI,660013,PCLI,Republic of Finland
+FJ,2205218,PCLI,Viti
+FM,2081918,PCLF,Federated States of Micronesia
+FO,2622320,PCLD,Faroe Islands
 FR,3017382,PCLI,Republic of France
+GA,2400553,PCLI,Gabonese Republic
 GB,2635167,PCLI,United Kingdom of Great Britain and Northern Ireland
+GD,3580239,PCLI,Grenada
 GE,614540,PCLI,Georgia
+GF,3381670,PCLD,Guyane
+GG,3042362,PCL,Bailiwick of Guernsey
 GH,2300660,PCLI,Republic of Ghana
+GL,3425505,PCLD,Greenland
+GM,2413451,PCLI,Gambia
+GN,2420477,PCLI,Republic of Guinea
+GP,3579143,PCLD,Guadeloupe
+GQ,2309096,PCLI,Republic of Equatorial Guinea
 GR,390903,PCLI,Hellenic Republic
 GT,3595528,PCLI,Republic of Guatemala
+GU,4043988,PCLD,Guam
+GW,2372248,PCLI,Republic of Guinea-Bissau
+GY,3378535,PCLI,Co-operative Republic of Guyana
 HK,1819730,PCLS,Hong Kong Special Administrative Region
+HN,3608932,PCLI,Republic of Honduras
 HR,3202326,PCLI,Republic of Croatia
+HT,3723988,PCLI,Republic of Haiti
 HU,719819,PCLI,Hungary
 ID,1643084,PCLI,Republic of Indonesia
 IE,2963597,PCLI,Ireland
 IL,294640,PCLI,State of Israel
+IM,3042225,PCL,Isle of Man
 IN,1269750,PCLI,Republic of India
+IQ,99237,PCLI,Republic of Iraq
 IR,130758,PCLI,Islamic Republic of Iran
 IS,2629691,PCLI,Iceland
 IT,3175395,PCLI,Italian Republic
+JE,3042142,PCL,Bailiwick of Jersey
 JM,3489940,PCLI,Jamaica
 JO,248816,PCLI,Hashemite Kingdom of Jordan
 JP,1861060,PCLI,Japan
 KE,192950,PCLI,Republic of Kenya
 KG,1527747,PCLI,Kyrgyz Republic
 KH,1831722,PCLI,Kingdom of Cambodia
+KI,4030945,PCLI,Republic of Kiribati
+KM,921929,PCLI,Union of the Comoros
+KN,3575174,PCLI,Federation of Saint Kitts and Nevis
+KP,1873107,PCLI,Democratic People’s Republic of Korea
 KR,1835841,PCLI,Republic of Korea
 KW,285570,PCLI,State of Kuwait
+KY,3580718,PCLD,Cayman Islands
 KZ,1522867,PCLI,Republic of Kazakhstan
 LA,1655842,PCLI,Lao People’s Democratic Republic
 LB,272103,PCLI,Lebanon
+LC,3576468,PCLI,Saint Lucia
 LI,3042058,PCLI,Principality of Liechtenstein
 LK,1227603,PCLI,Democratic Socialist Republic of Sri Lanka
+LR,2275384,PCLI,Republic of Liberia
+LS,932692,PCLI,Kingdom of Lesotho
 LT,597427,PCLI,Republic of Lithuania
 LU,2960313,PCLI,Grand Duchy of Luxembourg
 LV,458258,PCLI,Republic of Latvia
+LY,2215636,PCLI,Libya
 MA,2542007,PCLI,Kingdom of Morocco
 MC,2993457,PCLI,Principality of Monaco
 MD,617790,PCLI,Republic of Moldova
 ME,3194884,PCLI,Montenegro
+MF,3578421,PCLIX,Saint-Martin
+MG,1062947,PCLI,Republic of Madagascar
+MH,2080185,PCLF,Republic of the Marshall Islands
 MK,718075,PCLI,North Macedonia
 ML,2453866,PCLI,Republic of Mali
+MM,1327865,PCLI,Union of Burma
 MN,2029969,PCLI,Mongolia
 MO,1821275,PCLS,Macau Special Administrative Region
+MQ,3570311,PCLD,Martinique
+MR,2378080,PCLI,Islamic Republic of Mauritania
 MT,2562770,PCLI,Republic of Malta
 MU,934292,PCLI,Republic of Mauritius
 MV,1282028,PCLI,Republic of Maldives
+MW,927384,PCLI,Republic of Malawi
 MX,3996063,PCLI,Mexico
 MY,1733045,PCLI,Malaysia
+MZ,1036973,PCLI,Republic of Mozambique
+NA,3355338,PCLI,Republic of Namibia
+NC,2139685,PCLD,New Caledonia
+NE,2440476,PCLI,Republic of Niger
 NG,2328926,PCLI,Federal Republic of Nigeria
 NI,3617476,PCLI,Republic of Nicaragua
 NL,2750405,PCLI,The Netherlands
 NO,3144096,PCLI,Kingdom of Norway
 NP,1282988,PCLI,Nepal
+NR,2110425,PCLI,Nauru
 NZ,2186224,PCLI,New Zealand
 OM,286963,PCLI,Sultanate of Oman
 PA,3703430,PCLI,Republic of Panama
 PE,3932488,PCLI,Republic of Peru
 PF,4030656,PCLD,French Polynesia
+PG,2088628,PCLI,Independent State of Papua New Guinea
 PH,1694008,PCLI,Republic of the Philippines
 PK,1168579,PCLI,Islamic Republic of Pakistan
 PL,798544,PCLI,Republic of Poland
+PM,3424932,PCLD,Saint Pierre and Miquelon
 PR,4566966,PCLD,Puerto Rico
+PS,6254930,PCLS,Palestine
 PT,2264397,PCLI,Portuguese Republic
+PW,1559582,PCLF,Republic of Palau
 PY,3437598,PCLI,Republic of Paraguay
 QA,289688,PCLI,State of Qatar
+RE,935317,PCLD,Reunion
 RO,798549,PCLI,România
 RS,6290252,PCLI,Serbia
 RU,2017370,PCLI,Russian Federation
+RW,49518,PCLI,Republic of Rwanda
 SA,102358,PCLI,Kingdom of Saudi Arabia
+SB,2103350,PCLI,Solomon Islands
 SC,241170,PCLI,Republic of Seychelles
+SD,366755,PCLI,Republic of the Sudan
 SE,2661886,PCLI,Kingdom of Sweden
 SG,1880251,PCLI,Republic of Singapore
 SI,3190538,PCLI,Republic of Slovenia
 SK,3057568,PCLI,Slovak Republic
+SL,2403846,PCLI,Republic of Sierra Leone
+SM,3168068,PCLI,Repubblica di San Marino
 SN,2245662,PCLI,Republic of Senegal
+SO,51537,PCLI,Somalia
+SR,3382998,PCLI,Republic of Suriname
+SS,7909807,PCLI,South Sudan
+ST,2410758,PCLI,Sao Tome and Principe
+SV,3585968,PCLI,Republic of El Salvador
+SY,163843,PCLI,Syrian Arab Republic
+SZ,934841,PCLI,Eswatini
+TD,2434508,PCLI,Republic of Chad
+TF,1546748,PCLIX,French Southern and Antarctic Lands
+TG,2363686,PCLI,Togolese Republic
 TH,1605651,PCLI,Kingdom of Thailand
+TJ,1220409,PCLI,Republic of Tajikistan
+TL,1966436,PCLI,Democratic Republic of Timor-Leste
+TM,1218197,PCLI,Turkmenistan
 TN,2464461,PCLI,Republic of Tunisia
+TO,4032283,PCLI,Kingdom of Tonga
 TR,298795,PCLI,Republic of Turkey
 TT,3573591,PCLI,Republic of Trinidad and Tobago
+TV,2110297,PCLI,Tuvalu
 TW,1668284,PCLI,Taiwan
 TZ,149590,PCLI,United Republic of Tanzania
 UA,690791,PCLI,Ukraine
@@ -119,8 +210,16 @@ UG,226074,PCLI,Republic of Uganda
 US,6252001,PCLI,United States
 UY,3439705,PCLI,Oriental Republic of Uruguay
 UZ,1512440,PCLI,Republic of Uzbekistan
+VC,3577815,PCLI,Saint Vincent and the Grenadines
 VE,3625428,PCLI,Bolivarian Republic of Venezuela
+VI,4796775,PCLD,United States Virgin Islands
 VN,1562822,PCLI,Socialist Republic of Vietnam
+VU,2134431,PCLI,Republic of Vanuatu
+WF,4034749,PCLD,Wallis et Futuna
+WS,4034894,PCLI,Independent State of Samoa
 XK,831053,PCLI,Republic of Kosovo
+YE,69543,PCLI,Republic of Yemen
+YT,1024031,PCLD,Mayotte
 ZA,953987,PCLI,South Africa
 ZM,895949,PCLI,Republic of Zambia
+ZW,878675,PCLI,Republic of Zimbabwe
