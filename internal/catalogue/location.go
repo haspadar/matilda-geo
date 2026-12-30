@@ -5,6 +5,8 @@ type Location struct {
 	ID             string            `json:"id"`
 	Type           string            `json:"type"`
 	Name           string            `json:"name"`
+	Aliases        []string          `json:"aliases,omitempty"`
+	WikidataID     string            `json:"wikidata_id,omitempty"`
 	Native         string            `json:"native,omitempty"`
 	Translations   map[string]string `json:"translations,omitempty"`
 	CountryID      string            `json:"country_id,omitempty"`

@@ -30,3 +30,23 @@ authentication, bounded version-bound pages, attribution and rollback.
 #### Scenario: A service reloads
 - **WHEN** a release changes between pages
 - **THEN** the previous cursor cannot continue on the new data
+
+### Requirement: Maintain local changes separately
+A build SHALL merge the original CSC snapshot and a separate additions.json
+without writing to either. Local IDs SHALL be explicit and independent of
+upstream numbers. The same inputs SHALL produce byte-identical output.
+The build SHALL validate all references and reject conflicting changes
+before creating the output.
+
+#### Scenario: Preserve Amsterdam districts
+- **WHEN** CSC supplies only Zuidoost under Amsterdam and the file adds seven districts
+- **THEN** the merged catalogue has eight distinct direct children with stable IDs
+
+#### Scenario: A supplier adds a local district
+- **WHEN** the upstream parent gains a matching name or alias
+- **THEN** the import fails with both identities for review instead of silently duplicating or replacing the district
+
+#### Scenario: Amend or exclude an existing place
+- **WHEN** a local override changes a name, coordinates, translation or aliases
+- **THEN** unspecified values and translations survive
+- **AND** an exclusion removes only its target and cannot leave dangling children

@@ -2,3 +2,4 @@
 - [ ] 2. Serve current locations, typed filters and stable pages through v1 only.
 - [ ] 3. Migrate probes, OpenAPI compatibility checks, fixtures and documentation.
 - [ ] 4. Verify full-size storage, load, reload, country filters and Berlin hierarchy.
+- [ ] 5. Merge additions, overrides and exclusions with collision checks. Verify Amsterdam and repeatability.
