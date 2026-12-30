@@ -33,8 +33,24 @@ load_target() {
     [[ -z $domain || ( ${#domain} -le 253 && $domain =~ ^$label(\.$label)+$ ) ]] ||
         fail 'Set DEPLOY_DOMAIN to a DNS name or leave it empty'
 }
+load_approvals() {
+    approved=()
+    local line
+    [[ -f deploy/catalogue-releases.txt && ! -L deploy/catalogue-releases.txt ]] || fail 'Missing catalogue release approvals'
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ -z $line || $line == '#'* ]] && continue
+        [[ $line =~ ^r1-[a-f0-9]{64}$ ]] || fail 'Invalid catalogue release approval'
+        approved+=("$line")
+    done <deploy/catalogue-releases.txt
+}
 remote() {
-    ssh -o BatchMode=yes "$host" bash -s -- "$port" "$@" <scripts/release-host.sh
+    # Only validated release IDs enter the streamed script prefix.
+    {
+        printf 'approved=('
+        if [[ ${#approved[@]} -gt 0 ]]; then printf ' %s' "${approved[@]}"; fi
+        printf ')\n'
+        cat scripts/release-host.sh
+    } | ssh -o BatchMode=yes "$host" bash -s -- "$port" "$@"
 }
 
 check_main() {
@@ -49,17 +65,43 @@ check_main() {
 }
 
 case ${1:-} in
-    status|history|rollback)
+    status|history|rollback|catalogue-history|catalogue-rollback)
+        load_approvals
         load_target
+        if [[ $1 == catalogue-rollback ]]; then sha=$(git rev-parse HEAD); check_main; fi
         remote "$1"
         if [[ $1 == status && -n $domain ]]; then printf 'Configured endpoint: https://%s\n' "$domain"; fi
         exit 0 ;;
-    deploy) load_target ;;
+    deploy|catalogue-deploy) load_approvals; load_target ;;
     image) ;;
-    *) fail 'Expected image, deploy, status, history or rollback' ;;
+    *) fail 'Expected image, deploy, status, history, rollback or catalogue command' ;;
 esac
 sha=$(git rev-parse HEAD)
-if [[ $1 == deploy ]]; then check_main; fi
+if [[ $1 == deploy || $1 == catalogue-deploy ]]; then check_main; fi
+
+if [[ $1 == catalogue-deploy ]]; then
+    [[ $# == 2 && -f $2 && ! -L $2 ]] || fail 'Expected catalogue-deploy FILE for a regular JSON input'
+    tmp=$(mktemp -d)
+    upload=''
+    # shellcheck disable=SC2329 # Invoked by the EXIT trap
+    cleanup_catalogue() {
+        rm -rf "$tmp"
+        if [[ -n $upload ]]; then ssh -o BatchMode=yes "$host" rm -f -- "$upload" || true; fi
+    }
+    trap cleanup_catalogue EXIT
+    mkdir "$tmp/store"
+    GOENV=off GOWORK=off GOFLAGS='' go build -mod=readonly -trimpath -o "$tmp/publisher" ./cmd/matilda-geo
+    version=$(MATILDA_GEO_STORE="$tmp/store" "$tmp/publisher" -publish "$2")
+    [[ " ${approved[*]-} " == *" $version "* && $version =~ ^r1-[a-f0-9]{64}$ ]] || fail 'Catalogue release is not approved for distribution'
+    check_main
+    candidate_upload=$(ssh -o BatchMode=yes "$host" mktemp .local/share/matilda-geo/upload.XXXXXXXXXX)
+    [[ $candidate_upload =~ ^\.local/share/matilda-geo/upload\.[a-zA-Z0-9]{10}$ ]] || fail 'Invalid upload location'
+    upload=$candidate_upload
+    ssh -o BatchMode=yes "$host" "cat >$upload" <"$tmp/store/$version.json.gz"
+    check_main
+    remote catalogue-deploy "$upload" "$version"
+    exit 0
+fi
 
 # Isolate the exact commit from untracked sources, local workspaces and build flags.
 tmp=$(mktemp -d)
@@ -96,7 +138,9 @@ bash "$tmp/src/scripts/scan-image.sh" "$tmp/release.tar"
     done
     fail 'The packaged catalogue failed its readiness check'
 )
-printf 'Revision %s image %s\n' "$sha" "$id"
+# Exercise the exact scanned image in store mode as well as the embedded sample.
+(cd "$tmp/src" && bash scripts/catalogue-image-test.sh "$id")
+printf 'Revision %s image %s\n'  "$sha" "$id"
 if [[ $1 == deploy ]]; then
     check_main
     ssh -o BatchMode=yes "$host" docker image load <"$tmp/release.tar"

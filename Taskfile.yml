@@ -9,7 +9,10 @@ tasks:
       vars: [COUNTRY]
     cmds:
       - >-
+        {{if and (ne .DISTRIBUTION nil) (ne .DISTRIBUTION "true") (ne .DISTRIBUTION "false")}}printf '%s\n' 'DISTRIBUTION must be true or false' >&2; exit 1;{{end}}
+        {{if and (eq .DISTRIBUTION "true") (not .SNAPSHOT_DIR)}}printf '%s\n' 'DISTRIBUTION requires SNAPSHOT_DIR' >&2; exit 1;{{end}}
         go run ./cmd/catalogue-import -country {{.COUNTRY | shellQuote}}
+        {{if eq .DISTRIBUTION "true"}}-distribution{{end}}
         {{if or (ne .CONFIG nil) (ne .SNAPSHOT_DIR nil) (ne .OUT nil)}}
         {{if ne .CONFIG nil}}-config {{.CONFIG | shellQuote}}{{end}}
         {{if ne .SNAPSHOT_DIR nil}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}
@@ -17,6 +20,24 @@ tasks:
         {{else}}
         -sample
         {{end}}
+  catalogue:deploy:
+    desc: Publish and activate an approved catalogue without rebuilding the service
+    requires:
+      vars: [FILE]
+    cmds:
+      - bash scripts/release.sh catalogue-deploy {{.FILE | shellQuote}}
+  catalogue:rollback:
+    desc: Restore the preceding catalogue without changing the service image
+    cmds:
+      - bash scripts/release.sh catalogue-rollback
+  catalogue:status:
+    desc: Verify the selected catalogue and running service
+    cmds:
+      - bash scripts/release.sh status
+  catalogue:history:
+    desc: List retained catalogue releases
+    cmds:
+      - bash scripts/release.sh catalogue-history
   tools:
     cmds:
       - |
@@ -68,6 +89,8 @@ tasks:
       - sh -n scripts/openapi-check-test.sh
       - bash -n scripts/release.sh
       - bash -n scripts/release-host.sh
+      - bash -n scripts/catalogue-release-test.sh
+      - bash -n scripts/catalogue-image-test.sh
       - bash -n scripts/demo-image.sh
       - bash -n scripts/demo-ci.sh
       - shellcheck scripts/demo-image.sh scripts/demo-ci.sh
@@ -75,6 +98,8 @@ tasks:
       - shellcheck scripts/catalogue-import-test.sh
       - bash scripts/catalogue-import-test.sh
       - bash scripts/release-test.sh
+      - shellcheck scripts/catalogue-release-test.sh scripts/catalogue-image-test.sh
+      - bash scripts/catalogue-release-test.sh
       - task: code:actionlint
   hooks-install:
     cmds:

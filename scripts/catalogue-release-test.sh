@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# Exercise the host transition protocol with real publishing, loading and HTTP.
+# Docker metadata/transport are local fakes; the catalogue process is the real CLI.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+cleanup() {
+    if [[ -f $work/runtime/pid ]]; then kill "$(cat "$work/runtime/pid")" 2>/dev/null || true; fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+mkdir "$work/bin" "$work/runtime" "$work/local-store"
+mkdir -p "$work/home/.local/share/matilda-geo"
+ln -s "$work/home/.local/share/matilda-geo" "$work/state"
+export CAT_WORK="$work" CAT_BINARY="$work/matilda-geo"
+go build -mod=readonly -o "$CAT_BINARY" ./cmd/matilda-geo
+# A caller can reserve a different port when running independent copies concurrently.
+export CAT_PORT=${CATALOGUE_TEST_PORT:-21879}
+CAT_IMAGE="sha256:$(printf '%064d' 1)"
+CAT_SHA="$(printf '%040d' 2)"
+export CAT_IMAGE CAT_SHA
+jq 'walk(if type == "object" then with_entries(.value |= (if . == "c" then "de" elif . == "XX" then "DE" else . end)) else . end)' \
+    internal/release/testdata/first.json >"$work/a.json"
+jq '(.Observations[1].Names[0].Text) = "North"' "$work/a.json" >"$work/b.json"
+a=$(MATILDA_GEO_STORE="$work/local-store" "$CAT_BINARY" -publish "$work/a.json")
+b=$(MATILDA_GEO_STORE="$work/local-store" "$CAT_BINARY" -publish "$work/b.json")
+cat >"$work/bin/docker" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+runtime="$CAT_WORK/runtime"
+case "$1 $2" in
+    'image inspect')
+        jq -n --arg id "$CAT_IMAGE" --arg sha "$CAT_SHA" '[{Id:$id,Os:"linux",Architecture:"amd64",Config:{User:"65532:65532",Entrypoint:["/matilda-geo"],Healthcheck:{Test:["CMD","/matilda-geo","-check"]},Labels:{"org.opencontainers.image.revision":$sha}}}]'; exit ;;
+    'image tag'|'image rm') exit ;;
+    'container inspect')
+        if [[ -f $CAT_WORK/reject-inspect ]]; then
+            count=$(cat "$CAT_WORK/reject-inspect")
+            if (( count == 0 )); then exit 1; fi
+            printf '%s' "$((count - 1))" >"$CAT_WORK/reject-inspect"
+        fi
+        test -f "$runtime/info"; cat "$runtime/info"; exit ;;
+    'stop -t') kill "$(cat "$runtime/pid")"; exit ;;
+    'rm matilda-geo') rm -f "$runtime/info" "$runtime/pid"; exit ;;
+    'kill --signal') if [[ -f $CAT_WORK/reject-signal ]]; then rm "$CAT_WORK/reject-signal"; exit 1; fi; kill -HUP "$(cat "$runtime/pid")"; exit ;;
+esac
+if [[ $1 == exec ]]; then
+    store=$(cat "$runtime/store")
+    if [[ -n $store ]]; then
+        MATILDA_GEO_PORT="$CAT_PORT" MATILDA_GEO_STORE="$store" MATILDA_GEO_TOKEN="$(cat "$runtime/token")" "$CAT_BINARY" -check
+    else
+        env -u MATILDA_GEO_STORE MATILDA_GEO_PORT="$CAT_PORT" MATILDA_GEO_TOKEN="$(cat "$runtime/token")" "$CAT_BINARY" -check
+    fi
+    exit
+fi
+[[ $1 == run ]] || exit 99
+shift
+store='' credential='' memory=268435456 limit=180MiB admin=false
+while (( $# )); do
+    case $1 in
+        --rm) admin=true; shift ;;
+        --mount)
+            spec=$2; store=${spec#type=bind,src=}; store=${store%%,dst=*}; shift 2 ;;
+        --memory) [[ $2 != 768m ]] || memory=805306368; shift 2 ;;
+        --env-file) credential=$2; shift 2 ;;
+        -e) [[ $2 != GOMEMLIMIT=* ]] || limit=${2#GOMEMLIMIT=}; shift 2 ;;
+        --name|--label|--network|--security-opt|--restart|--pids-limit|--cap-drop|--memory-swap|--user) shift 2 ;;
+        -d|--read-only|--health-start-period=*|--health-start-interval=*) shift ;;
+        sha256:*) shift; break ;;
+        *) exit 98 ;;
+    esac
+done
+if [[ $admin == true ]]; then
+    MATILDA_GEO_STORE="$store" "$CAT_BINARY" "$@"
+    exit
+fi
+if [[ -n $store && -f $CAT_WORK/reject-start ]]; then rm "$CAT_WORK/reject-start"; exit 1; fi
+token=$(cut -d= -f2 <"$credential")
+printf '%s' "$token" >"$runtime/token"
+printf '%s' "$store" >"$runtime/store"
+if [[ -n $store ]]; then
+    MATILDA_GEO_STORE="$store" MATILDA_GEO_TOKEN="$token" "$CAT_BINARY" -port "$CAT_PORT" >"$runtime/server.log" 2>&1 &
+else
+    env -u MATILDA_GEO_STORE MATILDA_GEO_TOKEN="$token" "$CAT_BINARY" -port "$CAT_PORT" >"$runtime/server.log" 2>&1 &
+fi
+pid=$!
+printf '%s' "$pid" >"$runtime/pid"
+jq -n --arg id "$CAT_IMAGE" --arg port "$CAT_PORT" --arg store "$store" --arg limit "$limit" --argjson memory "$memory" --argjson pid "$pid" \
+    '[{Image:$id,State:{Running:true,Health:{Status:"healthy"},Pid:$pid},Config:{User:"65532:65532",Entrypoint:["/matilda-geo"],Cmd:["-port",$port],Labels:{"io.matilda-geo.release":"true"},Env:(if $store != "" then ["MATILDA_GEO_STORE=/catalogue","GOMEMLIMIT="+$limit] else [] end)},HostConfig:{NetworkMode:"host",ReadonlyRootfs:true,RestartPolicy:{Name:"unless-stopped"},CapDrop:["ALL"],SecurityOpt:["no-new-privileges"],PidsLimit:64,Memory:$memory,MemorySwap:$memory},Mounts:(if $store != "" then [{Type:"bind",Source:$store,Destination:"/catalogue",RW:false}] else [] end)}]' >"$runtime/info"
+FAKE
+cat >"$work/bin/sudo" <<'FAKE'
+#!/usr/bin/env bash
+[[ -f $CAT_WORK/runtime/pid ]] || exit 0
+printf 'LISTEN 0 4096 127.0.0.1:%s 0.0.0.0:* users:(("matilda-geo",pid=%s,fd=3))\n' "$CAT_PORT" "$(cat "$CAT_WORK/runtime/pid")"
+FAKE
+# The host uses GNU utilities. Portable wrappers retain their relevant semantics.
+cat >"$work/bin/stat" <<'FAKE'
+#!/usr/bin/env bash
+if [[ $(uname) == Darwin ]]; then
+    case $2 in %a) /usr/bin/stat -f %Lp "$3" ;; %s) /usr/bin/stat -f %z "$3" ;; *) exit 99 ;; esac
+else
+    /usr/bin/stat "$@"
+fi
+FAKE
+cat >"$work/bin/mv" <<'FAKE'
+#!/usr/bin/env bash
+[[ $1 != -T ]] || shift
+/bin/mv "$@"
+FAKE
+cat >"$work/bin/sync" <<'FAKE'
+#!/usr/bin/env bash
+if [[ ${CAT_SYNC_FAIL:-} == "$2" ]]; then exit 1; fi
+if [[ $(uname) == Darwin ]]; then /bin/sync; else /bin/sync "$@"; fi
+FAKE
+cat >"$work/bin/flock" <<'FAKE'
+#!/usr/bin/env bash
+# One test process owns its private state. Production still uses real flock.
+exit 0
+FAKE
+cp "$work/bin/flock" "$work/bin/ss"
+chmod +x "$work/bin/"*
+export PATH="$work/bin:$PATH"
+host() {
+    { printf 'approved=(%q %q)\n' "$a" "$b"; cat "$root/scripts/release-host.sh"; } | env HOME="$work/home" bash -s -- "$CAT_PORT" "$@"
+}
+upload() {
+    local version=$1
+    cp "$work/local-store/$version.json.gz" "$work/state/upload.0123456789"
+    host catalogue-deploy .local/share/matilda-geo/upload.0123456789 "$version"
+}
+assert_selected() {
+    [[ $(cat "$work/state/catalogue/active") == "$1" && $(head -n1 "$work/state/catalogue-history") == "$1" ]]
+    host status | grep -Fx "Catalogue: $1"
+    local expected=South token
+    [[ $1 != "$b" ]] || expected=North
+    token=$(cat "$work/runtime/token")
+    printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -q --config - --noproxy '*' -fsS \
+        "http://127.0.0.1:$CAT_PORT/v2/places/s" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.display.text == $expected' >/dev/null
+}
+host deploy "$CAT_IMAGE" "$CAT_SHA"
+touch "$work/reject-start"
+if upload "$a" >"$work/error" 2>&1; then exit 1; fi
+[[ ! -e $work/state/catalogue/active && ! -e $work/state/catalogue-history ]]
+host status | grep -Fx 'Catalogue: embedded-sample'
+printf 'PASS failed first enablement restored the sample service\n'
+upload "$a"
+assert_selected "$a"
+touch "$work/reject-signal"
+if upload "$b" >"$work/error" 2>&1; then exit 1; fi
+assert_selected "$a"
+grep -Fq 'Previous catalogue restored' "$work/error"
+printf 'PASS failed reload restored the previous catalogue without sample fallback\n'
+image_before=$(jq -r '.[0].Image' "$work/runtime/info")
+upload "$b"
+assert_selected "$b"
+host catalogue-rollback
+assert_selected "$a"
+[[ $(jq -r '.[0].Image' "$work/runtime/info") == "$image_before" ]]
+printf 'PASS catalogue A B A preserved the service image\n'
+# Integrity failure must not change either selector or history, and must be retryable.
+printf 'invalid gzip' >"$work/state/upload.0123456789"
+rm "$work/state/catalogue/$b.json.gz"
+if host catalogue-deploy .local/share/matilda-geo/upload.0123456789 "$b" >"$work/error" 2>&1; then exit 1; fi
+[[ ! -e $work/state/catalogue/$b.json.gz ]]
+assert_selected "$a"
+upload "$b"
+assert_selected "$b"
+printf 'PASS corrupt upload was rejected and a corrected retry succeeded\n'
+# The post-commit sync failure must preserve agreement between history and selection.
+export CAT_SYNC_FAIL="$work/home/.local/share/matilda-geo"
+if host catalogue-rollback >"$work/error" 2>&1; then exit 1; fi
+unset CAT_SYNC_FAIL
+assert_selected "$a"
+grep -Fq 'Catalogue promoted but state sync failed' "$work/error"
+printf 'PASS post-commit failure preserved selection and history agreement\n'
+
+# Lost host state must not turn a running store-backed service into a sample.
+mv "$work/state/catalogue-history" "$work/saved-history"
+mv "$work/state/catalogue/active" "$work/saved-active"
+pid_before=$(cat "$work/runtime/pid")
+printf '1' >"$work/reject-inspect"
+if host deploy "$CAT_IMAGE" "$CAT_SHA" >"$work/error" 2>&1; then exit 1; fi
+[[ $(cat "$work/runtime/pid") == "$pid_before" ]]
+grep -Fq 'Cannot read current service metadata' "$work/error"
+rm "$work/reject-inspect"
+printf 'PASS metadata failure stopped promotion before touching the container\n'
+if host deploy "$CAT_IMAGE" "$CAT_SHA" >"$work/error" 2>&1; then exit 1; fi
+[[ $(cat "$work/runtime/pid") == "$pid_before" ]]
+grep -Fq 'refusing sample fallback' "$work/error"
+mv "$work/saved-history" "$work/state/catalogue-history"
+mv "$work/saved-active" "$work/state/catalogue/active"
+assert_selected "$a"
+printf 'PASS lost catalogue state preserved the running store-backed service\n'
