@@ -66,11 +66,13 @@ obligations remain relevant before adding it.
 
 ## Country and territory coverage
 
-The [target list](coverage.csv) contains 125 country and territory codes with
+The [target list](coverage.csv) contains 224 country and territory codes with
 GeoNames IDs, feature codes and source labels. Its source fields were filtered
 from the pinned [3 December 2026 snapshot][geo26], stored locally as
-`03_12_2026.parquet`: 121 `PCLI` records, Hong Kong (`HK`) and Macao (`MO`)
-as `PCLS`, and French Polynesia (`PF`) and Puerto Rico (`PR`) as `PCLD`.
+`03_12_2026.parquet`. The snapshot has 192 `PCLI`, 17 `PCLD`, five `PCLIX`,
+three `PCLF`, three `PCL` and three `PCLS` target records. American Samoa
+is the only `TERR` exception, identified by code `AS` and GeoNames ID
+`5880801`. Historical `PCLH` records are excluded.
 `XK` is a catalogue code, without an assertion of ISO assignment. These source
 identities establish neither complete settlement coverage nor availability
 in the active release.
@@ -98,9 +100,9 @@ CREATE TEMP TABLE target AS
     FROM read_csv('coverage.csv', header = true,
         columns = {'code':'VARCHAR', 'geonames_id':'BIGINT', 'feature':'VARCHAR', 'label':'VARCHAR'});
 
-SELECT CASE WHEN count(*) = 125 AND count(DISTINCT geonames_id) = 125
+SELECT CASE WHEN count(*) = 224 AND count(DISTINCT geonames_id) = 224
     AND sha256(string_agg(code || chr(10), '' ORDER BY code)) =
-        'ed821f95421d5606fb3efe05a1cee2624955335b8b796d5850fc3a48cee7c0e3'
+        'cb6b1c7a72a179746e0830b98824c41a7f48247a34ed601ac663b76a96e769fe'
     THEN 'Target set verified' ELSE error('Unexpected target set') END
 FROM target;
 
@@ -113,7 +115,8 @@ CREATE TEMP TABLE observed AS
     SELECT "8" AS code, "0" AS geonames_id, "7" AS feature, "1" AS label
     FROM read_parquet('03_12_2026.parquet')
     WHERE "8" IN (SELECT code FROM target)
-      AND ("7" IN ('PCLI', 'PCLS', 'PCLD')
+      AND ("7" IN ('PCLI', 'PCLS', 'PCLD', 'PCLIX', 'PCLF', 'PCL')
+           OR ("8" = 'AS' AND "0" = 5880801 AND "7" = 'TERR')
            OR ("8" = 'HK' AND "0" IN (1819729, 1818920, 1818446)));
 
 INSERT INTO target VALUES
