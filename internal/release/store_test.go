@@ -91,11 +91,10 @@ func TestRejectLegacyRelease(t *testing.T) {
 	dir := t.TempDir()
 	first := publish(t, dir, fixture(t))
 	activate(t, dir, first)
-	legacy := []byte(`{"Date":"2026-01-01","System":"civil",
-		"Places":[{"ID":"c","Role":"country","ISO":"DE"}],
-		"Observations":[{"Subject":"c","Names":[{"Text":"Germany","Role":"label","Language":"en"}],
-		"Evidence":{"Source":"register","Revision":"1","Record":"01",
-		"Observed":"2026-01-01","Basis":"direct","Support":"snapshot"}}]}`)
+	legacy, err := os.ReadFile("testdata/legacy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := release.Publish(dir, writeInput(t, dir, legacy)); err == nil {
 		t.Error("published legacy input")
 	}
