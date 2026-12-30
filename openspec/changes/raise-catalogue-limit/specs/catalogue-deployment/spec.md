@@ -15,3 +15,8 @@ The service SHALL accept regular JSON manifests up to 128 MiB before compression
 - **WHEN** a gzip artifact exceeds 129 MiB or expands beyond 128 MiB
 - **THEN** deployment rejects it without changing the selected release
 - **AND** fitting both limits alone does not grant deployment approval
+
+#### Scenario: An external catalogue takes longer to reload under search load
+- **WHEN** readiness succeeds after the first 15 attempts but within 30 attempts
+- **THEN** the host accepts the selected release without rolling it back
+- **AND** sustained failure still triggers recovery after the bounded wait
