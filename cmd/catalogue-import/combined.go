@@ -8,8 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/haspadar/matilda-geo/internal/german/snapshot"
-	"github.com/haspadar/matilda-geo/internal/importer"
+	"github.com/haspadar/matilda-geo/internal/international"
 	"github.com/haspadar/matilda-geo/internal/release"
 )
 
@@ -31,7 +30,7 @@ func combine(flags *flag.FlagSet, dir, national, out string, output, status io.W
 	if err != nil {
 		return err
 	}
-	raw, report, err := buildCombined(root, national)
+	raw, report, err := international.Build(national, root.FS(), os.DirFS("."))
 	if err = errors.Join(err, root.Close()); err != nil {
 		return err
 	}
@@ -46,12 +45,4 @@ func combine(flags *flag.FlagSet, dir, national, out string, output, status io.W
 		return fmt.Errorf("saved %s but failed to write report: %w", out, err)
 	}
 	return nil
-}
-
-func buildCombined(root *os.Root, national string) ([]byte, importer.CombinedReport, error) {
-	base, err := snapshot.BuildDistribution(national)
-	if err != nil {
-		return nil, importer.CombinedReport{}, err
-	}
-	return importer.Combine(base, root.FS(), os.DirFS("."))
 }

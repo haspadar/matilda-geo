@@ -145,8 +145,9 @@ enter a validated candidate. Selection SHALL remain separate.
 
 ### Requirement: Select import sources by country
 
-One catalogue import command SHALL select a supported country profile before
-reading observations. Source adapters SHALL define source-specific parsing
+One catalogue import command SHALL select a supported country profile or
+the explicit combined mode before reading observations. Combined mode
+requires both source directories and excludes a country selector. Source adapters SHALL define source-specific parsing
 and identifier rules. Shared processing SHALL validate and reconcile the
 observations and build a candidate independently of country. The bundled
 example SHALL be identified as sample data. Custom inputs SHALL NOT silently
@@ -154,7 +155,7 @@ fall back to the sample. Imports SHALL NOT publish or activate releases.
 
 #### Scenario: An operator chooses an unsupported country
 
-- **WHEN** a country is missing, unsupported or differs from the review country
+- **WHEN** a single-country import omits the country, selects an unsupported country or differs from the review country
 - **THEN** the command fails without installing a candidate
 
 #### Scenario: Reproduce the German example

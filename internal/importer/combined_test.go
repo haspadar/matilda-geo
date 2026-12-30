@@ -1,6 +1,10 @@
 package importer
 
 import (
+	"crypto/sha256"
+	"encoding/json/v2"
+	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -33,16 +37,29 @@ func TestCountrySet(t *testing.T) {
 	}
 }
 
-func TestSupplementIdentities(t *testing.T) {
-	var in projection.Input
-	if addCapitals(&in) != 13 || len(in.Places) != 13 || len(in.Observations) != 13 {
-		t.Fatal("missing GeoNames supplements")
+func TestCombinedProjectionRoundTrip(t *testing.T) {
+	in := projection.Input{
+		Date: "2026-01-02", System: "civil",
+		Places: []projection.Place{{Role: geography.Country, ID: "ee", ISO: "EE"}},
+		Observations: []geography.Observation{{
+			Subject: "ee", Names: []geography.Name{{Text: "Eesti", Role: "label"}},
+			Evidence:   geography.Evidence{Source: "test", Revision: "1", Record: "1", Observed: "2026-01-01", Support: "snapshot", Basis: "direct"},
+			Population: new(0),
+		}},
 	}
-	for i, code := range []string{"hk", "mo", "bl", "gf", "gp", "im", "mc", "mf", "mq", "pm", "pw", "re", "tf"} {
-		p, o := in.Places[i], in.Observations[i]
-		if p.CountryID != code || p.Role != geography.Settlement || p.ID == code || p.ID != o.Subject || len(o.Relationships) != 0 ||
-			o.Evidence.Source != "geonames" || o.Evidence.Observed != "2026-12-03" || o.Evidence.Support != "snapshot" {
-			t.Fatalf("unexpected identity or evidence: %+v %+v", p, o)
-		}
+	data, stats, err := BuildCombined(in, []string{"EE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Bytes != len(data) || stats.SHA256 != fmt.Sprintf("%x", sha256.Sum256(data)) || stats.Places != 1 {
+		t.Fatalf("stats: %+v", stats)
+	}
+	var got projection.Input
+	if err := json.Unmarshal(data, &got, json.RejectUnknownMembers(true)); err != nil || !reflect.DeepEqual(in, got) {
+		t.Fatalf("round trip: %+v, %v", got, err)
+	}
+	in.Observations[0].Names = nil
+	if invalid, _, err := BuildCombined(in, []string{"EE"}); err == nil || len(invalid) != 0 {
+		t.Fatal("serialized a place without a label")
 	}
 }

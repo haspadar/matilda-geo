@@ -52,7 +52,7 @@ test ! -s "$dir/report"
 
 # The server must never pull in the offline import adapters.
 deps=$(go list -deps ./cmd/matilda-geo)
-if grep -Eq '/internal/(german|importer|csc)(/|$)' <<<"$deps"; then
+if grep -Eq '/internal/(german|importer|csc|international)(/|$)' <<<"$deps"; then
     echo 'Server depends on the offline importer' >&2
     exit 1
 fi
@@ -63,6 +63,12 @@ if task catalogue:import CSC_DIR="$dir" SNAPSHOT_DIR="$dir" OUT="$dir/mixed" DIS
 fi
 grep -Fq 'combined offline import' "$dir/error"
 test ! -e "$dir/mixed"
+
+adapters=$(go list -deps ./internal/importer)
+if grep -Eq '/internal/(german|csc|international)(/|$)' <<<"$adapters"; then
+    echo 'Shared importer depends on a source adapter' >&2
+    exit 1
+fi
 
 if [[ -n ${NATIONAL_INPUT_DIR:-} ]]; then
     task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/national.json" >"$dir/report"
