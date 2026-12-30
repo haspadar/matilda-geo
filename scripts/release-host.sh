@@ -151,8 +151,9 @@ health() {
     docker exec "$name" /matilda-geo -check >/dev/null
 }
 ready() {
-    local attempt
-    for ((attempt=0; attempt<15; attempt++)); do
+    local attempt attempts=15
+    [[ -z $catalogue_version ]] || attempts=30
+    for ((attempt=0; attempt<attempts; attempt++)); do
         if health "$1"; then return 0; fi
         sleep 1
     done

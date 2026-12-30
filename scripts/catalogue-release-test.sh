@@ -34,6 +34,14 @@ case "$1 $2" in
     'image tag'|'image rm') exit ;;
     'container ls') if [[ -f $runtime/info ]]; then jq -r '.[0].Id' "$runtime/info"; fi; exit ;;
     'container inspect')
+        if [[ -s $runtime/pending ]]; then
+            remaining=$(<"$runtime/pending")
+            if (( remaining > 0 )); then
+                printf '%s' "$((remaining - 1))" >"$runtime/pending"
+                exit 1
+            fi
+            rm "$runtime/pending"
+        fi
         if [[ -f $CAT_WORK/reject-inspect ]]; then
             count=$(cat "$CAT_WORK/reject-inspect")
             if (( count == 0 )); then exit 1; fi
@@ -42,7 +50,10 @@ case "$1 $2" in
         test -f "$runtime/info"; cat "$runtime/info"; exit ;;
     'stop -t') kill "$(cat "$runtime/pid")"; exit ;;
     'rm matilda-geo') rm -f "$runtime/info" "$runtime/pid"; exit ;;
-    'kill --signal') if [[ -f $CAT_WORK/reject-signal ]]; then rm "$CAT_WORK/reject-signal"; exit 1; fi; kill -HUP "$(cat "$runtime/pid")"; exit ;;
+    'kill --signal')
+        if [[ -f $CAT_WORK/reject-signal ]]; then rm "$CAT_WORK/reject-signal"; exit 1; fi
+        if [[ -f $CAT_WORK/delay-reload ]]; then mv "$CAT_WORK/delay-reload" "$runtime/pending"; fi
+        kill -HUP "$(cat "$runtime/pid")"; exit ;;
 esac
 if [[ $1 == exec ]]; then
     store=$(cat "$runtime/store")
@@ -151,8 +162,20 @@ assert_selected "$a"
 grep -Fq 'Previous catalogue restored' "$work/error"
 printf 'PASS failed reload restored the previous catalogue without sample fallback\n'
 image_before=$(jq -r '.[0].Image' "$work/runtime/info")
-upload "$b"
+# Delay only the next reload. Keep real sleeps for all other host commands.
+mkdir "$work/fast"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/fast/sleep"
+chmod +x "$work/fast/sleep"
+printf '30' >"$work/delay-reload"
+if PATH="$work/fast:$PATH" upload "$b" >"$work/error" 2>&1; then exit 1; fi
+grep -Fq 'Selected catalogue failed readiness' "$work/error"
+grep -Fq 'Previous catalogue restored' "$work/error"
+assert_selected "$a"
+printf '29' >"$work/delay-reload"
+PATH="$work/fast:$PATH" upload "$b"
+[[ ! -e $work/delay-reload && ! -e $work/runtime/pending ]]
 assert_selected "$b"
+printf 'PASS external catalogue became ready on the last of 30 attempts\n'
 host catalogue-rollback
 assert_selected "$a"
 [[ $(jq -r '.[0].Image' "$work/runtime/info") == "$image_before" ]]
