@@ -22,8 +22,8 @@ once in ID order, even when several spellings match.
 - **THEN** the service returns 404 without a substitute
 
 #### Scenario: Retrieve a localized match
-- **WHEN** a caller searches the sample for Munich with type=settlement and lang=ru
-- **THEN** the result contains p003 with the name Мюнхен
+- **WHEN** a caller searches the sample for Munich with type=city and lang=ru
+- **THEN** the result contains csc-27540 with the name Мюнхен
 
 #### Scenario: No translation is available
 - **WHEN** the requested language has no distinct spelling
