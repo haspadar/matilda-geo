@@ -319,3 +319,21 @@ verified German and CSC inputs, independently of distribution approval.
 - **WHEN** a combined candidate exceeds the release size limit
 - **THEN** the offline file retains the complete selection and the operator sees the size and installation restriction
 - **AND** the import neither overwrites an existing output nor changes release limits, approvals or the active catalogue
+
+### Requirement: Prepare name search on catalogue load
+
+Each catalogue SHALL prepare its own immutable lookup for normalized
+labels and aliases before serving requests. Search SHALL retain the existing
+Unicode matching, role and scope filters, coverage flags and response order.
+
+#### Scenario: An alias and a label match the same prefix
+
+- **WHEN** a query matches several names of an active place
+- **THEN** the place appears once at its best rank with matching names in source order
+- **AND** equal ranks retain place ID order across page boundaries
+
+#### Scenario: A release changes a spelling
+
+- **WHEN** the server switches catalogues while an earlier request is running
+- **THEN** each request uses only names from its captured catalogue
+- **AND** neither release gains searchable districts or retired places
