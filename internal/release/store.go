@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	MaxInputBytes = 48 << 20
+	MaxInputBytes = 128 << 20
 	maxCompressed = MaxInputBytes + 1<<20
 	selected      = "active"
 )

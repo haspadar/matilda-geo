@@ -36,7 +36,7 @@ func TestPublishAtLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := paddedManifest(t, f, 48<<20)
+	want := paddedManifest(t, f, 128<<20)
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestOversizedExpansion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := paddedManifest(t, w, (48<<20)+1)
+	id := paddedManifest(t, w, (128<<20)+1)
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}

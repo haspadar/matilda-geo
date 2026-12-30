@@ -238,7 +238,7 @@ if [[ $1 == catalogue-deploy || $1 == catalogue-rollback ]]; then
         incoming="$state/${2##*/}"
         target_version=$3
         is_approved "$target_version" || fail 'Catalogue release is not approved for distribution'
-        [[ -f $incoming && ! -L $incoming && $(stat -c %s "$incoming") -le 51380224 ]] || fail 'Invalid uploaded catalogue artifact'
+        [[ -f $incoming && ! -L $incoming && $(stat -c %s "$incoming") -le $((129 << 20)) ]] || fail 'Invalid uploaded catalogue artifact'
         mkdir -p "$store"
         chmod 755 "$store"
         if [[ -e $store/$target_version.json.gz || -L $store/$target_version.json.gz ]]; then

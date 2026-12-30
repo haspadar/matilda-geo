@@ -81,7 +81,7 @@ fi
 if [[ -n ${NATIONAL_INPUT_DIR:-} && -n ${CSC_INPUT_DIR:-} ]]; then
     task catalogue:import CSC_DIR="$CSC_INPUT_DIR" SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/combined.json" >"$dir/report" 2>"$dir/status"
     echo "a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d  $dir/combined.json" | shasum -a 256 -c -
-    grep -Fq 'Offline only: 111519112 bytes (release limit 50331648). Not approved for installation.' "$dir/status"
+    grep -Fq 'Offline only: 111519112 bytes (release limit 134217728). Not approved for installation.' "$dir/status"
     jq -e '.countries_without_settlements == [] and (.csc |
         .included + (.excluded | add) + .coverage.german_city_rows == .coverage.target_city_rows)' "$dir/report" >/dev/null
 fi

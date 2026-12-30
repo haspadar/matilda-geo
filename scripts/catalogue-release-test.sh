@@ -157,10 +157,18 @@ host catalogue-rollback
 assert_selected "$a"
 [[ $(jq -r '.[0].Image' "$work/runtime/info") == "$image_before" ]]
 printf 'PASS catalogue A B A preserved the service image\n'
-# Integrity failure must not change either selector or history, and must be retryable.
-printf 'invalid gzip' >"$work/state/upload.0123456789"
+# Use a sparse file and an approved ID to isolate the upload size check.
 rm "$work/state/catalogue/$b.json.gz"
+dd if=/dev/zero of="$work/state/upload.0123456789" bs=1 count=1 seek=$((129 << 20)) 2>/dev/null
 if host catalogue-deploy .local/share/matilda-geo/upload.0123456789 "$b" >"$work/error" 2>&1; then exit 1; fi
+grep -Fq 'Invalid uploaded catalogue artifact' "$work/error"
+[[ ! -e $work/state/catalogue/$b.json.gz ]]
+assert_selected "$a"
+# At the limit the CLI must inspect the gzip header. A corrected upload remains retryable.
+rm -f "$work/state/upload.0123456789"
+dd if=/dev/zero of="$work/state/upload.0123456789" bs=1 count=1 seek=$(((129 << 20) - 1)) 2>/dev/null
+if host catalogue-deploy .local/share/matilda-geo/upload.0123456789 "$b" >"$work/error" 2>&1; then exit 1; fi
+grep -Fq 'gzip: invalid header' "$work/error"
 [[ ! -e $work/state/catalogue/$b.json.gz ]]
 assert_selected "$a"
 upload "$b"
