@@ -59,7 +59,7 @@
 - [x] 9.3a Build and measure a combined offline candidate through the shared importer. Verify source accounting, attribution, repeatability and German IDs.
 - [x] 9.3b Assess reuse, attribution and access obligations for HTTP and exports. Record unresolved conditions.
 - [ ] 9.3c Resolve redistribution terms and test the delivery of applicable notices and database access.
-- [ ] 9.3d Resolve the release size and memory budget. Verify retained versions and memory during reload.
+- [x] 9.3d Resolve the release size and memory budget. Verify retained versions and memory during reload.
 - [ ] 9.3e Verify country-scoped search and Berlin district exports at the combined cutoff without extending dated claims beyond the evidence.
 - [x] 9.3f Prepare search keys per release and measure query cost, load time and peak memory while checking result parity.
 - [ ] 9.4 Remove the first-page assumption in deployment health checks. Exercise all pages in v1 and v2, including Germany beyond page one, before promoting and rehearsing rollback.

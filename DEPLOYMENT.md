@@ -315,6 +315,11 @@ and removes the former current ID from catalogue history. Repeated rollbacks mov
 through history. Both deployment and data rollback reject a release that the
 running image cannot validate.
 
+The host makes up to 30 readiness attempts for an external catalogue and
+15 for the embedded sample, with a one-second pause after each failure.
+The [amd64 trial](openspec/specs/catalogue-deployment/measurements.md#native-amd64-release-capacity)
+includes reloads under concurrent search load.
+
 If a data switch fails after activation, the task attempts to restore and
 verify the previous selection and leaves committed history unchanged. A failed
 first installation attempts to restore the previous sample service. A failed
@@ -440,9 +445,7 @@ and file and directory sync. Network and object stores are not supported.
 
 The input is one regular JSON file, at most 128 MiB before compression.
 A stored gzip artifact must be at most 129 MiB and contain a single gzip member
-expanding to at most 128 MiB. These are capacity limits, not distribution approval.
-Start
-with the fictional [release fixture](internal/release/testdata/first.json).
+expanding to at most 128 MiB. Start with the fictional [release fixture](internal/release/testdata/first.json).
 Its structure follows [projection.Input and Correction](internal/projection/input.go),
 [Observation and its value types](internal/geography/model.go),
 [Evidence](internal/geography/evidence.go) and
@@ -498,7 +501,7 @@ After the server reports `Listening on http://127.0.0.1:8080`, check it
 of the exact source bytes. Whitespace changes produce another ID. Publishing
 the same bytes again returns the same ID without replacing the existing file.
 It does not select the release. Local `-publish` and `-activate` do not check
-the deployment allowlist; successful validation does not authorize distribution.
+the deployment allowlist. Successful validation does not authorize distribution.
 `-activate <version>` validates that stored
 release and atomically replaces the `active` selector. It does not notify a
 running server. Do not edit manifests or the selector manually. If activation
