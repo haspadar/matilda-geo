@@ -125,10 +125,10 @@ func encode(rows []catalogue.Location, coverage Report) ([]byte, Summary, error)
 		return nil, Summary{}, err
 	}
 	// The API falls back to Name for any language without a distinct spelling.
-	for i := range rows {
-		for lang, name := range rows[i].Translations {
-			if name == rows[i].Name {
-				delete(rows[i].Translations, lang)
+	for _, row := range rows {
+		for lang, name := range row.Translations {
+			if name == row.Name {
+				delete(row.Translations, lang)
 			}
 		}
 	}

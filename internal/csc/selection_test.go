@@ -2,8 +2,9 @@ package csc
 
 import (
 	"bytes"
-	"github.com/haspadar/matilda-geo/internal/catalogue"
 	"testing"
+
+	"github.com/haspadar/matilda-geo/internal/catalogue"
 )
 
 func TestSelectCurrentHierarchy(t *testing.T) {
@@ -40,5 +41,20 @@ func TestValidateBeforeOmittingRepeatedSpellings(t *testing.T) {
 	raw, _, err := encode([]catalogue.Location{row}, Report{})
 	if err != nil || !bytes.Contains(raw, []byte(`"translations":{"nl":"Nederland"}`)) {
 		t.Fatalf("%s, %v", raw, err)
+	}
+}
+
+func TestExcludedParentPreventsPublication(t *testing.T) {
+	rows := []catalogue.Location{
+		{ID: "nl", Type: "country", Name: "Netherlands", ISO: "NL"},
+		{ID: "csc-state-1", Type: "state", Name: "North Holland", CountryID: "nl", ParentID: "nl"},
+		{ID: "csc-2", Type: "city", Name: "Amsterdam", CountryID: "nl", ParentID: "csc-state-1", StateID: "csc-state-1"},
+	}
+	remaining, err := Merge(rows, []byte(`{"exclude":["csc-state-1"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _, err := encode(remaining, Report{}); err == nil || raw != nil {
+		t.Fatalf("published dangling city: %s", raw)
 	}
 }

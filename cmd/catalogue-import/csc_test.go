@@ -64,7 +64,13 @@ func TestBundledAmsterdamDistricts(t *testing.T) {
 	if len(rows[1].Aliases) != 1 || rows[1].Aliases[0] != "Zuidoost" {
 		t.Fatal(rows[1])
 	}
+	want := map[string]string{"csc-77341": "Amsterdam-Zuidoost",
+		"local-amsterdam-centrum": "Centrum", "local-amsterdam-oost": "Oost", "local-amsterdam-noord": "Noord", "local-amsterdam-west": "West", "local-amsterdam-zuid": "Zuid", "local-amsterdam-nieuw-west": "Nieuw-West", "local-amsterdam-westpoort": "Westpoort"}
 	for _, row := range rows[1:] {
+		if want[row.ID] != row.Name {
+			t.Fatalf("unexpected district %s %s", row.ID, row.Name)
+		}
+		delete(want, row.ID)
 		if row.ParentID != source[0].ID || row.StateID != source[0].StateID || row.Type != "section" {
 			t.Fatal(row)
 		}
