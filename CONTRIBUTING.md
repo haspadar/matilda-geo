@@ -90,6 +90,11 @@ distinguish missing, zero and positive values. The command leaves the
 catalogue store untouched. Set `CSC_INPUT_DIR` to the absolute input
 directory to include this snapshot in the CLI tests.
 
+To build an internal combined candidate, follow
+[Deployment](DEPLOYMENT.md#build-a-combined-international-candidate).
+Set both `CSC_INPUT_DIR` and `NATIONAL_INPUT_DIR` to the absolute pinned-input
+directories to include the combined import in the CLI checks.
+
 ## Prepare pinned German inputs
 
 DuckDB is required for this projection only (checked with version 2.0.1).

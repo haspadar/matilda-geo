@@ -183,7 +183,8 @@ The offline example requires [Go and Task](CONTRIBUTING.md). Run it from the rep
 task catalogue:import COUNTRY=DE
 ```
 
-Only Germany (`DE`) is supported. Without `CONFIG`, `SNAPSHOT_DIR` and `OUT`, the task runs
+The single-country modes support Germany (`DE`). Without `CSC_DIR`, `CONFIG`,
+`SNAPSHOT_DIR` and `OUT`, the task runs
 the bundled offline sample. Each run creates a unique directory under `.reports/`
 containing `candidate.json` and prints the file path to standard error. The sample
 combines credited [municipal observations](cmd/catalogue-import/testdata/CREDITS.md)
@@ -236,6 +237,29 @@ separate input modes and cannot be combined. Both require `OUT`.
 Task values. No import mode publishes or activates a release.
 The [source reuse assessment](openspec/specs/source-evaluation/evidence.md#reuse-in-api-responses-and-exports)
 records credits and the exclusions that distinguish distribution from comparison.
+
+### Build a combined international candidate
+
+Prepare the [pinned CSC files](CONTRIBUTING.md#compare-an-international-snapshot)
+and the [German snapshot inputs](CONTRIBUTING.md#prepare-pinned-german-inputs)
+in separate directories. From the repository root, with Go and Task installed:
+
+```sh
+task catalogue:import CSC_DIR=/path/to/csc SNAPSHOT_DIR=/path/to/german-inputs OUT=/path/to/combined.json
+```
+
+This mode accepts only `CSC_DIR`, `SNAPSHOT_DIR` and `OUT`; omit `COUNTRY`,
+`CONFIG` and `DISTRIBUTION`. It builds the verified German distribution first,
+then adds the international selection. It runs offline, preserves existing
+output files and requires an unused output path in an existing directory.
+It writes a JSON report to stdout and an installation warning to stderr.
+
+The result is for internal evaluation only. It exceeds the server's 48 MiB
+uncompressed release limit and is not approved by the deployment allowlist.
+It cannot be installed or served through the documented release tasks.
+The [candidate evidence](openspec/specs/source-evaluation/evidence.md#combined-candidate)
+records the measured artifact, selection rules, relationship dates and
+publication blockers. No import mode publishes or activates it.
 
 ## Deploy a reviewed catalogue
 

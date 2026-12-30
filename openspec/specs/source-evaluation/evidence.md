@@ -39,6 +39,45 @@ before updating the pins. Review deletions, splits and merges against the
 previous snapshot before retiring a public ID. The release date alone
 does not establish the date of a boundary change.
 
+### Combined candidate
+
+The offline combined importer retains the verified German distribution and
+its IDs, excluding German CSC city rows. For other target codes it maps
+`city`, `town`, `village`, `capital`, `settlement` and `locality` to candidate
+settlements, `municipality` to municipalities, and `district`, `borough`
+and `section` to districts. Other types, including untyped rows and ambiguous
+administrative levels, are excluded and counted by type. State records
+validate source references; they are not imported as places. No population
+threshold applies. These source types require review before publication.
+
+The [supplement selection](../../../internal/international/combined.go) adds
+thirteen GeoNames PPLC observations from the pinned 3 December 2026 snapshot:
+the separate Hong Kong and Macau cities, plus Gustavia, Cayenne, Basse-Terre,
+Douglas, Monaco, Marigot, Fort-de-France, Saint-Pierre, Ngerulmud,
+Saint-Denis and Port-aux-Français. The latter eleven supply settlement
+candidates where the CSC selection has none. Population zero in this extract
+is retained as unknown, not as evidence of an uninhabited place.
+
+The 30 December 2026 offline trial produced 247,516 places after selecting
+159,121 non-German CSC city rows and adding the thirteen supplements. Every
+target code had a country and at least one settlement candidate; this is a
+selection check, not proof of complete settlement coverage or dated membership.
+The serialized JSON was 111,519,112 bytes (about 106.4 MiB), SHA-256
+`a7a5adeebbab8fdd007297b502c990a49982c2a57db0d85dd4daaeec613d0c8d`.
+The server's uncompressed release limit remains 48 MiB. The candidate is
+for internal evaluation and cannot be installed under that limit or the
+current deployment allowlist. [Build instructions](../../../DEPLOYMENT.md#build-a-combined-international-candidate)
+provide the offline command.
+
+Its reference date is 28 December 2026. German evidence keeps its original
+dates; the later cutoff does not extend a 3 December snapshot relationship.
+In particular, Berlin's twelve district links do not establish descendants
+at the new reference date, so those districts would be absent from Berlin's
+reference-date subtree export. A `country_id` is contextual metadata, not
+proof of membership. Before publication, review selected identities and roles,
+qualify dated relationships and country filters, and test actual reads,
+exports, installation, reload and rollback within supported resource limits.
+
 ## Munich as a test case
 
 In GeoNames, compare [Munich (2867714)](https://www.geonames.org/2867714/munich.html)
@@ -72,12 +111,33 @@ correction delay has been established.
 
 | Source and terms | API responses | Standalone exports |
 | --- | --- | --- |
-| [CSC terms and notices](https://github.com/dr5hn/countries-states-cities-database/tree/v6.6.0-export.2#license-and-attribution) | Offline comparison only so far. Review attribution and public use of a derived database under [ODbL §§4.2–4.6](https://opendatacommons.org/licenses/odbl/1-0/) before serving results. | Assess share-alike and machine-readable access obligations. Check the [source register](https://github.com/dr5hn/countries-states-cities-database/blob/v6.6.0-export.2/.github/licenses/SOURCES.txt) for unresolved redistribution terms and required notices. |
+| [CSC terms and notices](https://github.com/dr5hn/countries-states-cities-database/tree/v6.6.0-export.2#license-and-attribution) | Internal evaluation only. The combined candidate is not cleared for public use; see the publication conditions below. | Preserve applicable source notices and complete the derived-database review below before redistribution. |
 | [GeoNames dump](https://download.geonames.org/export/dump/readme.txt) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Provide credit, a license link and an indication of changes through a suitable attribution method. | Preserve those notices with the distributed data, including conversion credit where applicable. |
 | Wikidata structured data [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) | No attribution condition under CC0. Linked external material has separate terms. | CC0 applies to structured data, not every linked document or page text. |
 | OSM [ODbL](https://www.openstreetmap.org/copyright) | Attribution and license notice apply. Obligations for a combined database and its API use remain unresolved. | Attribution, share-alike and database access obligations require assessment for the actual combined export. |
 | Inspected GV100AD releases and change workbooks | Reproduction and distribution with source attribution are permitted by the [release-specific notices](evidence.md#input-versions-and-credits). | Preserve that attribution and verify notices for each additional input release. |
 | Regional sources | Use as corroborating evidence. Redistribution conditions have not been confirmed. | Permission to redistribute the documents or extracted data remains unresolved. |
+
+For publication planning, treat the combined CSC-derived catalogue as a
+Derivative Database under [ODbL §§4.2–4.7](https://opendatacommons.org/licenses/odbl/1-0/).
+Public use, including a Produced Work from it, requires appropriate attribution
+and licensing the derivative database under ODbL or permitted compatible terms.
+Offer recipients a machine-readable copy of the entire derivative database,
+or all alterations or their method, including added contents. Online access
+to that material must be free. A subtree export alone does not fulfil that
+access obligation. Bearer authentication does not by itself make use internal
+or permit restrictions on recipients' licensed rights.
+
+The pinned [CSC source register](https://github.com/dr5hn/countries-states-cities-database/blob/v6.6.0-export.2/.github/licenses/SOURCES.txt)
+states that the redistribution basis for 233 further sources remains under
+review. This is not clearance of the selected records. Check the provenance
+and reuse terms of the fields actually imported, retain applicable notices
+and modification credits. The [release assets](https://github.com/dr5hn/countries-states-cities-database/releases/tag/v6.6.0-export.2)
+include five `NOTICE-` files covering the source register, Colombia's open
+licence, postcode rebuild notices, Posti terms and Unicode terms; review
+their applicability before publication. The candidate's attribution text alone does not
+complete these obligations. Public serving and redistribution remain blocked
+pending that review and a supported installation path.
 
 The [HTTP contract](../../../api/openapi.yaml) delivers release credits in the
 `Catalogue-Attribution` header on successful v1 and v2 reads and in the
