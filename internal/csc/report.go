@@ -31,7 +31,12 @@ type Report struct {
 
 type country struct {
 	facts
-	Code string `json:"iso2"`
+	Code      string `json:"iso2"`
+	ISO3      string `json:"iso3"`
+	Emoji     string `json:"emoji"`
+	Capital   string `json:"capital"`
+	Currency  string `json:"currency"`
+	PhoneCode string `json:"phonecode"`
 }
 
 type parent struct {
@@ -40,7 +45,7 @@ type parent struct {
 }
 
 type state struct {
-	ID int `json:"id"`
+	facts
 	parent
 }
 
@@ -71,9 +76,6 @@ func measure(coverage, countries, states, cities []byte, output *candidate) (Rep
 	}
 	for _, row := range rows[1:] {
 		idx.target[row[0]] = true
-		if output != nil {
-			output.selection.Codes = append(output.selection.Codes, row[0])
-		}
 	}
 	report := Report{
 		Release: release, TargetCodes: len(idx.target),
@@ -115,7 +117,7 @@ func (idx index) loadCountries(countries []byte, report *Report) error {
 		idx.countries[c.Code] = c.ID
 		if idx.target[c.Code] {
 			report.TargetCountries++
-			if idx.candidate != nil && c.Code != "DE" {
+			if idx.candidate != nil {
 				idx.candidate.addCountry(c)
 			}
 		}
@@ -136,6 +138,9 @@ func (idx index) loadStates(states []byte, report *Report) error {
 		idx.states[s.ID] = s.CountryID
 		if idx.target[s.Code] {
 			report.TargetStates++
+			if idx.candidate != nil {
+				idx.candidate.addState(s)
+			}
 		}
 	}
 	report.SourceStates = len(regions)
@@ -211,7 +216,8 @@ func (idx index) count(c city, report *Report) error {
 	}
 	if c.Code == "DE" {
 		report.GermanCityRows++
-	} else if idx.candidate != nil {
+	}
+	if idx.candidate != nil {
 		idx.candidate.addCity(c)
 	}
 	return nil
