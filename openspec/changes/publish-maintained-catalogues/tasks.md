@@ -50,3 +50,10 @@
 
 - [ ] 8.1 Configure monthly and on-demand refreshes. Verify unchanged runs, alerts and preservation of the active release. Monitor freshness, coverage changes, conflicts and failed publications.
 - [ ] 8.2 Define retention and recovery targets. Rehearse restoring a known release from backup.
+
+## 9. Country and territory coverage
+
+- [ ] 9.1 Pin the agreed set of 125 codes and verify country identities against the dated source, including the Hong Kong territory and city distinction.
+- [ ] 9.2 Qualify settlement selection and exceptions per code. Check local names, small territories, ambiguous features and evidence for country filters separately.
+- [ ] 9.3 Build a combined candidate through the shared importer. Preserve German IDs and prior releases, check attribution, release size and memory during reload.
+- [ ] 9.4 Remove the first-page assumption in deployment health checks. Exercise all pages in v1 and v2, including Germany beyond page one, before promoting and rehearsing rollback.

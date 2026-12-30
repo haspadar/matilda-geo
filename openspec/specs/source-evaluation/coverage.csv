@@ -1,0 +1,126 @@
+code,geonames_id,feature,label
+AD,3041565,PCLI,Principality of Andorra
+AE,290557,PCLI,United Arab Emirates
+AL,783754,PCLI,Republic of Albania
+AM,174982,PCLI,Republic of Armenia
+AR,3865483,PCLI,Argentine Republic
+AT,2782113,PCLI,Republic of Austria
+AU,2077456,PCLI,Commonwealth of Australia
+AZ,587116,PCLI,Republic of Azerbaijan
+BA,3277605,PCLI,Bosnia and Herzegovina
+BE,2802361,PCLI,Kingdom of Belgium
+BF,2361809,PCLI,Burkina Faso
+BG,732800,PCLI,Republic of Bulgaria
+BH,290291,PCLI,Kingdom of Bahrain
+BJ,2395170,PCLI,Republic of Benin
+BR,3469034,PCLI,Federative Republic of Brazil
+BS,3572887,PCLI,Commonwealth of The Bahamas
+BY,630336,PCLI,Republic of Belarus
+CA,6251999,PCLI,Canada
+CD,203312,PCLI,Democratic Republic of the Congo
+CH,2658434,PCLI,Switzerland
+CI,2287781,PCLI,Republic of Côte d’Ivoire
+CL,3895114,PCLI,Republic of Chile
+CM,2233387,PCLI,Republic of Cameroon
+CN,1814991,PCLI,People’s Republic of China
+CO,3686110,PCLI,Republic of Colombia
+CR,3624060,PCLI,Republic of Costa Rica
+CY,146669,PCLI,Republic of Cyprus
+CZ,3077311,PCLI,Czechia
+DE,2921044,PCLI,Federal Republic of Germany
+DK,2623032,PCLI,Kingdom of Denmark
+DO,3508796,PCLI,Dominican Republic
+DZ,2589581,PCLI,People's Democratic Republic of Algeria
+EC,3658394,PCLI,Republic of Ecuador
+EE,453733,PCLI,Republic of Estonia
+EG,357994,PCLI,Arab Republic of Egypt
+ES,2510769,PCLI,Kingdom of Spain
+FI,660013,PCLI,Republic of Finland
+FR,3017382,PCLI,Republic of France
+GB,2635167,PCLI,United Kingdom of Great Britain and Northern Ireland
+GE,614540,PCLI,Georgia
+GH,2300660,PCLI,Republic of Ghana
+GR,390903,PCLI,Hellenic Republic
+GT,3595528,PCLI,Republic of Guatemala
+HK,1819730,PCLS,Hong Kong Special Administrative Region
+HR,3202326,PCLI,Republic of Croatia
+HU,719819,PCLI,Hungary
+ID,1643084,PCLI,Republic of Indonesia
+IE,2963597,PCLI,Ireland
+IL,294640,PCLI,State of Israel
+IN,1269750,PCLI,Republic of India
+IR,130758,PCLI,Islamic Republic of Iran
+IS,2629691,PCLI,Iceland
+IT,3175395,PCLI,Italian Republic
+JM,3489940,PCLI,Jamaica
+JO,248816,PCLI,Hashemite Kingdom of Jordan
+JP,1861060,PCLI,Japan
+KE,192950,PCLI,Republic of Kenya
+KG,1527747,PCLI,Kyrgyz Republic
+KH,1831722,PCLI,Kingdom of Cambodia
+KR,1835841,PCLI,Republic of Korea
+KW,285570,PCLI,State of Kuwait
+KZ,1522867,PCLI,Republic of Kazakhstan
+LA,1655842,PCLI,Lao People’s Democratic Republic
+LB,272103,PCLI,Lebanon
+LI,3042058,PCLI,Principality of Liechtenstein
+LK,1227603,PCLI,Democratic Socialist Republic of Sri Lanka
+LT,597427,PCLI,Republic of Lithuania
+LU,2960313,PCLI,Grand Duchy of Luxembourg
+LV,458258,PCLI,Republic of Latvia
+MA,2542007,PCLI,Kingdom of Morocco
+MC,2993457,PCLI,Principality of Monaco
+MD,617790,PCLI,Republic of Moldova
+ME,3194884,PCLI,Montenegro
+MK,718075,PCLI,North Macedonia
+ML,2453866,PCLI,Republic of Mali
+MN,2029969,PCLI,Mongolia
+MO,1821275,PCLS,Macau Special Administrative Region
+MT,2562770,PCLI,Republic of Malta
+MU,934292,PCLI,Republic of Mauritius
+MV,1282028,PCLI,Republic of Maldives
+MX,3996063,PCLI,Mexico
+MY,1733045,PCLI,Malaysia
+NG,2328926,PCLI,Federal Republic of Nigeria
+NI,3617476,PCLI,Republic of Nicaragua
+NL,2750405,PCLI,The Netherlands
+NO,3144096,PCLI,Kingdom of Norway
+NP,1282988,PCLI,Nepal
+NZ,2186224,PCLI,New Zealand
+OM,286963,PCLI,Sultanate of Oman
+PA,3703430,PCLI,Republic of Panama
+PE,3932488,PCLI,Republic of Peru
+PF,4030656,PCLD,French Polynesia
+PH,1694008,PCLI,Republic of the Philippines
+PK,1168579,PCLI,Islamic Republic of Pakistan
+PL,798544,PCLI,Republic of Poland
+PR,4566966,PCLD,Puerto Rico
+PT,2264397,PCLI,Portuguese Republic
+PY,3437598,PCLI,Republic of Paraguay
+QA,289688,PCLI,State of Qatar
+RO,798549,PCLI,România
+RS,6290252,PCLI,Serbia
+RU,2017370,PCLI,Russian Federation
+SA,102358,PCLI,Kingdom of Saudi Arabia
+SC,241170,PCLI,Republic of Seychelles
+SE,2661886,PCLI,Kingdom of Sweden
+SG,1880251,PCLI,Republic of Singapore
+SI,3190538,PCLI,Republic of Slovenia
+SK,3057568,PCLI,Slovak Republic
+SN,2245662,PCLI,Republic of Senegal
+TH,1605651,PCLI,Kingdom of Thailand
+TN,2464461,PCLI,Republic of Tunisia
+TR,298795,PCLI,Republic of Turkey
+TT,3573591,PCLI,Republic of Trinidad and Tobago
+TW,1668284,PCLI,Taiwan
+TZ,149590,PCLI,United Republic of Tanzania
+UA,690791,PCLI,Ukraine
+UG,226074,PCLI,Republic of Uganda
+US,6252001,PCLI,United States
+UY,3439705,PCLI,Oriental Republic of Uruguay
+UZ,1512440,PCLI,Republic of Uzbekistan
+VE,3625428,PCLI,Bolivarian Republic of Venezuela
+VN,1562822,PCLI,Socialist Republic of Vietnam
+XK,831053,PCLI,Republic of Kosovo
+ZA,953987,PCLI,South Africa
+ZM,895949,PCLI,Republic of Zambia
