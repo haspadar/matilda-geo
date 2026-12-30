@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/haspadar/matilda-geo/internal/csc"
 	"github.com/haspadar/matilda-geo/internal/release"
@@ -37,7 +38,7 @@ func buildCSC(flags *flag.FlagSet, dir, changes, out string, output, status io.W
 	}
 	data := defaultChanges
 	if custom {
-		raw, err := os.ReadFile(changes)
+		raw, err := os.ReadFile(filepath.Clean(changes))
 		if err != nil {
 			return err
 		}

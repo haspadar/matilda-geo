@@ -116,6 +116,14 @@ func Build(input, repository fs.FS, edits []byte) ([]byte, Summary, error) {
 	if err != nil {
 		return nil, Summary{}, err
 	}
+	return encode(rows, coverage)
+}
+
+func encode(rows []catalogue.Location, coverage Report) ([]byte, Summary, error) {
+	in := projection.Input{System: "csc", Date: "2026-12-28", Attribution: credits, Locations: rows}
+	if _, err := projection.Build("candidate", in); err != nil {
+		return nil, Summary{}, err
+	}
 	// The API falls back to Name for any language without a distinct spelling.
 	for i := range rows {
 		for lang, name := range rows[i].Translations {
@@ -123,10 +131,6 @@ func Build(input, repository fs.FS, edits []byte) ([]byte, Summary, error) {
 				delete(rows[i].Translations, lang)
 			}
 		}
-	}
-	in := projection.Input{System: "csc", Date: "2026-12-28", Attribution: credits, Locations: rows}
-	if _, err = projection.Build("candidate", in); err != nil {
-		return nil, Summary{}, err
 	}
 	raw, err := json.Marshal(in, json.Deterministic(true), json.OmitZeroStructFields(true))
 	if err != nil {

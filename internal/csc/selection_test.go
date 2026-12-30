@@ -1,6 +1,8 @@
 package csc
 
 import (
+	"bytes"
+	"github.com/haspadar/matilda-geo/internal/catalogue"
 	"testing"
 )
 
@@ -23,5 +25,20 @@ func TestSelectCurrentHierarchy(t *testing.T) {
 		city.Population == nil || *city.Population != 0 || city.Timezone != "Europe/Berlin" || city.Latitude == nil || *city.Latitude != 52.5 ||
 		len(city.Translations) != 1 || city.Translations["ru"] != "Берлин" {
 		t.Fatal(out.rows)
+	}
+}
+
+func TestValidateBeforeOmittingRepeatedSpellings(t *testing.T) {
+	row := catalogue.Location{ID: "nl", Type: "country", Name: "Netherlands", ISO: "NL", ISO3: "NLD"}
+	for _, labels := range []map[string]string{{"!": row.Name}, {"en": row.Name, "EN": "Holland"}} {
+		row.Translations = labels
+		if _, _, err := encode([]catalogue.Location{row}, Report{}); err == nil {
+			t.Errorf("accepted invalid language keys: %v", labels)
+		}
+	}
+	row.Translations = map[string]string{"en": row.Name, "nl": "Nederland"}
+	raw, _, err := encode([]catalogue.Location{row}, Report{})
+	if err != nil || !bytes.Contains(raw, []byte(`"translations":{"nl":"Nederland"}`)) {
+		t.Fatalf("%s, %v", raw, err)
 	}
 }
