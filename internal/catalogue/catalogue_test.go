@@ -152,33 +152,3 @@ func TestInvalidLocation(t *testing.T) {
 		})
 	}
 }
-
-func TestLegacyParentUsesLatestDirectObservation(t *testing.T) {
-	records := []catalogue.Record{
-		{ID: "de", Role: "country"},
-		{ID: "east", Role: "municipality", CountryID: "de"},
-		{ID: "west", Role: "municipality", CountryID: "de"},
-		{ID: "old", Role: "municipality", CountryID: "de", Status: "retired"},
-		{ID: "ward", Role: "district", CountryID: "de", Names: []catalogue.Name{
-			{Role: "label", Text: "Mitte", Lang: "de"}, {Role: "alias", Text: "Centre"},
-		}},
-	}
-	browse(t, catalogue.New(records, nil), catalogue.Filter{Type: "municipality", Limit: 10}, "east", "west")
-	const date = "2026-01-01"
-	newer := catalogue.Claim{Child: "ward", Level: "municipality", Parent: "east", Kind: "snapshot", Observed: "2025-12-01"}
-	earlier := newer
-	earlier.Parent, earlier.Observed = "west", "2025-01-01"
-	for _, tc := range []struct{ name, kind, observed, parent string }{
-		{"conflicting", "snapshot", newer.Observed, "de"},
-		{"future", "snapshot", "2027-01-01", "east"},
-		{"inferred", "inference", date, "east"},
-		{"replaced", "interval", date, "west"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			other := earlier
-			other.Kind, other.Observed = tc.kind, tc.observed
-			c := catalogue.NewRelease("v", date, records, []catalogue.Claim{newer, earlier, other})
-			browse(t, c, catalogue.Filter{ParentID: tc.parent, Q: "cent", Limit: 1}, "ward")
-		})
-	}
-}

@@ -15,7 +15,7 @@ import (
 func TestCheckCatalogue(t *testing.T) {
 	const selected = "selected"
 	token := strings.Repeat("test", 8)
-	valid := fmt.Sprintf(`{"version":%q,"items":[{"id":"p001"}]}`, selected)
+	valid := fmt.Sprintf(`{"version":%q,"items":[{"id":"de"}]}`, selected)
 	for _, tc := range []struct {
 		name    string
 		status  int
@@ -25,7 +25,7 @@ func TestCheckCatalogue(t *testing.T) {
 		{"ready", 200, valid, true},
 		{"unavailable", 503, valid, false},
 		{"redirect", 302, valid, false},
-		{"unexpected version", 200, `{"version":"old","items":[{"id":"p001"}]}`, false},
+		{"unexpected version", 200, `{"version":"old","items":[{"id":"de"}]}`, false},
 		{"empty page", 200, fmt.Sprintf(`{"version":%q,"items":[]}`, selected), false},
 		{"truncated transfer", 200, valid, false},
 		{"missing country", 200, fmt.Sprintf(`{"version":%q,"items":[null]}`, selected), false},

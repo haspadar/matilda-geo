@@ -108,7 +108,7 @@ func TestCheckSelected(t *testing.T) {
 	version := command(t, dir, "-publish", "../../internal/release/testdata/first.json")
 	command(t, dir, "-activate", version)
 	token := strings.Repeat("x", 32)
-	body := fmt.Sprintf(`{"version":%q,"items":[{"id":"c"}]}`, version)
+	body := fmt.Sprintf(`{"version":%q,"items":[{"id":"de"}]}`, version)
 	opts := options{store: dir, check: true, port: serveProbe(t, token, "", http.StatusOK, body)}
 	if err := opts.execute(token, nil); err != nil {
 		t.Fatal(err)

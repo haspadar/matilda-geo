@@ -105,8 +105,8 @@ func TestAnonymousDemoReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ path, id, name string }{
-		{"/v1/countries?lang=en", "p001", "Germany"},
-		{"/v1/locations?q=munich&type=settlement&lang=ru", "p003", "Мюнхен"},
+		{"/v1/countries?lang=en", "de", "Germany"},
+		{"/v1/locations?q=munich&type=city&lang=ru", "csc-27540", "Мюнхен"},
 	} {
 		w := request(t, h, "GET", tc.path)
 		var got page
