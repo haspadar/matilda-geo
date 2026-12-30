@@ -16,5 +16,5 @@ saved reference when it switches to a newer release.
 ## Impact
 
 The trial will exercise the [catalogue API](../../../specs/catalogue-api/spec.md)
-and [place identity](../../../specs/place-identity/spec.md) contracts.
+and [place identity](https://github.com/haspadar/matilda-geo/blob/d7884cadd18bf700b45ac875a06f8a57da1e4066/openspec/specs/place-identity/spec.md) contracts.
 Provider selection and production storage remain open.
