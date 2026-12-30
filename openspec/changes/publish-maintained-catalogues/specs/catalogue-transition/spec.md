@@ -296,3 +296,22 @@ by population. The German national profile SHALL retain its identifiers.
 
 - **WHEN** a required input is missing or fails the pinned digest check
 - **THEN** comparison fails without reporting success or modifying any served release
+
+### Requirement: Build an isolated international candidate
+
+The shared importer SHALL build a deterministic offline projection from
+verified German and CSC inputs, independently of distribution approval.
+
+#### Scenario: Combine source observations
+
+- **WHEN** the operator supplies both pinned inputs and a new output path
+- **THEN** the candidate contains exactly one active country for each target code and preserves German identities and observation dates
+- **AND** the importer accounts for excluded source rows without applying a population threshold
+- **AND** Hong Kong and Macau settlements have separate IDs from their countries
+- **AND** source country codes alone create no dated membership claims
+
+#### Scenario: Protect published data
+
+- **WHEN** a combined candidate exceeds the release size limit
+- **THEN** the offline file retains the complete selection and the operator sees the size and installation restriction
+- **AND** the import neither overwrites an existing output nor changes release limits, approvals or the active catalogue
