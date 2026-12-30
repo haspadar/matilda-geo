@@ -34,7 +34,8 @@ func TestIdentities(t *testing.T) {
 			t.Fatalf("%s: %+v, %v", want.id, p, err)
 		}
 		l := p.Items[0]
-		if l.ID != want.id || l.Name != want.name || l.Type != want.kind || (l.Type == "country" && l.ISO != "DE") || (l.Type != "country" && l.CountryID != "p001") {
+		if l.ID != want.id || l.Name != want.name || l.Type != want.kind ||
+			(l.Type == "country" && l.ISO != "DE") || (l.Type != "country" && l.CountryID != "p001") {
 			t.Errorf("want %+v, got %+v", want, l)
 		}
 	}

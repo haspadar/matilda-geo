@@ -87,7 +87,8 @@ func BenchmarkReads(b *testing.B) {
 		b.Fatal(err)
 	}
 	for name, q := range map[string]catalogue.Filter{
-		"countries": {Type: "country", Limit: 20}, "detail": {ID: "s", Limit: 1}, "exact": {Q: "south s09999", Limit: 20}, "broad": {Q: "south", Limit: 20},
+		"countries": {Type: "country", Limit: 20}, "detail": {ID: "s", Limit: 1},
+		"exact": {Q: "south s09999", Limit: 20}, "broad": {Q: "south", Limit: 20},
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {

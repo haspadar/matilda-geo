@@ -12,7 +12,8 @@ func TestSelectCurrentHierarchy(t *testing.T) {
 	const states = `[{"id":4,"country_id":1,"country_code":"DE","name":"Berlin","translations":[]}]`
 	cities := compressed(t, `[
  {"id":11,"name":"Mitte","type":"section","parent_id":"10","country_id":1,"country_code":"DE","state_id":4,"type_local":"Bezirk"},
- {"id":10,"name":"Berlin","country_id":1,"country_code":"DE","state_id":4,"type":"city","population":0,"timezone":"Europe/Berlin","latitude":"52.5","longitude":"13.4","translations":{"ru":"Берлин","fr":""}},
+ {"id":10,"name":"Berlin","country_id":1,"country_code":"DE","state_id":4,"type":"city","population":0,
+ "timezone":"Europe/Berlin","latitude":"52.5","longitude":"13.4","translations":{"ru":"Берлин","fr":""}},
  {"id":12,"country_id":1,"country_code":"DE","state_id":4,"type":"historical"}
  ]`)
 	var out candidate
@@ -22,10 +23,17 @@ func TestSelectCurrentHierarchy(t *testing.T) {
 	}
 	country, state, district, city := out.rows[0], out.rows[1], out.rows[2], out.rows[3]
 	if country.ID != "de" || country.Flag != "🇩🇪" || country.ISO3 != "DEU" || state.ID != "csc-state-4" || state.ParentID != country.ID ||
-		city.ID != "csc-10" || city.ParentID != state.ID || district.ParentID != city.ID || district.TypeLocal != "Bezirk" ||
-		city.Population == nil || *city.Population != 0 || city.Timezone != "Europe/Berlin" || city.Latitude == nil || *city.Latitude != 52.5 ||
-		len(city.Translations) != 1 || city.Translations["ru"] != "Берлин" {
+		city.ID != "csc-10" || city.ParentID != state.ID || district.ParentID != city.ID || district.TypeLocal != "Bezirk" {
 		t.Fatal(out.rows)
+	}
+	checkCityDetails(t, city)
+}
+
+func checkCityDetails(t *testing.T, city catalogue.Location) {
+	t.Helper()
+	if city.Population == nil || *city.Population != 0 || city.Timezone != "Europe/Berlin" || city.Latitude == nil || *city.Latitude != 52.5 ||
+		len(city.Translations) != 1 || city.Translations["ru"] != "Берлин" {
+		t.Fatal(city)
 	}
 }
 

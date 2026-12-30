@@ -14,7 +14,10 @@ import (
 )
 
 func TestCSCImportModes(t *testing.T) {
-	for _, extra := range [][]string{{"-country", "DE"}, {"-config", "x"}, {"-sample=false"}, {"-distribution=false"}, {"-snapshot", "national"}, {"-additions", ""}, {"extra"}} {
+	for _, extra := range [][]string{
+		{"-country", "DE"}, {"-config", "x"}, {"-sample=false"}, {"-distribution=false"},
+		{"-snapshot", "national"}, {"-additions", ""}, {"extra"},
+	} {
 		args := []string{"-csc", "input", "-out", "output"}
 		err := run(append(args, extra...), io.Discard, io.Discard)
 		if err == nil || !strings.Contains(err.Error(), "CSC import") {
@@ -24,6 +27,7 @@ func TestCSCImportModes(t *testing.T) {
 }
 
 func TestCSCImportRejectsMissingInputs(t *testing.T) {
+	t.Chdir("../..")
 	dir := t.TempDir()
 	var report bytes.Buffer
 	args := []string{"-csc", dir, "-out", filepath.Join(dir, "candidate")}
@@ -65,7 +69,13 @@ func TestBundledAmsterdamDistricts(t *testing.T) {
 		t.Fatal(rows[1])
 	}
 	want := map[string]string{"csc-77341": "Amsterdam-Zuidoost",
-		"local-amsterdam-centrum": "Centrum", "local-amsterdam-oost": "Oost", "local-amsterdam-noord": "Noord", "local-amsterdam-west": "West", "local-amsterdam-zuid": "Zuid", "local-amsterdam-nieuw-west": "Nieuw-West", "local-amsterdam-westpoort": "Westpoort"}
+		"local-amsterdam-centrum":    "Centrum",
+		"local-amsterdam-oost":       "Oost",
+		"local-amsterdam-noord":      "Noord",
+		"local-amsterdam-west":       "West",
+		"local-amsterdam-zuid":       "Zuid",
+		"local-amsterdam-nieuw-west": "Nieuw-West",
+		"local-amsterdam-westpoort":  "Westpoort"}
 	for _, row := range rows[1:] {
 		if want[row.ID] != row.Name {
 			t.Fatalf("unexpected district %s %s", row.ID, row.Name)
