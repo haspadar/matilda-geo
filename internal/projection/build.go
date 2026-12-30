@@ -15,22 +15,32 @@ import (
 var printableASCII = regexp.MustCompile(`^[ -~]*$`)
 var identifier = regexp.MustCompile("^[a-z0-9-]{1,64}$")
 
-// The 1 MiB health check reads 20 countries. Even with 6x JSON escaping,
-// this leaves room for metadata and two parents per country.
+// Preserve the installed release format's bound on the first country label.
 const maxCountryDisplayBytes = 8192
 
-// Build validates all evidence, including superseded and future observations.
-// Only direct observations available by Date contribute to the public view.
-// Labels and aliases are release-wide, in input order. Point and external
-// identifier data remain in the release input only.
+// Build accepts one current CSC snapshot or a legacy German release.
 func Build(version string, input Input) (*catalogue.Catalogue, error) {
 	if strings.TrimSpace(version) == "" || strings.TrimSpace(input.System) == "" || !validDate(input.Date) {
 		return nil, errors.New("release requires a version, system and valid date")
 	}
-	// HTTP trims surrounding whitespace. Keep the header and export identical.
+	// The attribution must round-trip through an HTTP header.
 	if a := input.Attribution; len(a) > 2048 || strings.TrimSpace(a) != a || !printableASCII.MatchString(a) {
 		return nil, errors.New("invalid release attribution")
 	}
+	if input.System == "csc" || len(input.Locations) != 0 {
+		if input.System != "csc" || input.Date != "2026-12-28" || input.Attribution == "" {
+			return nil, errors.New("expected the attributed CSC snapshot dated 2026-12-28")
+		}
+		if len(input.Places) != 0 || len(input.Observations) != 0 || len(input.Corrections) != 0 {
+			return nil, errors.New("CSC locations cannot include legacy evidence")
+		}
+		return catalogue.NewLocations(version, input.Date, input.Attribution, input.Locations)
+	}
+	return input.buildLegacy(version)
+}
+
+// Validate all evidence, but project only direct observations by the cutoff.
+func (input Input) buildLegacy(version string) (*catalogue.Catalogue, error) {
 	records, err := input.records()
 	if err != nil {
 		return nil, err
@@ -48,7 +58,6 @@ func Build(version string, input Input) (*catalogue.Catalogue, error) {
 			continue
 		}
 		r := records[o.Subject]
-		r.Sources = append(r.Sources, o.Evidence.Source)
 		for _, name := range o.Names {
 			r.Names = append(r.Names, catalogue.Name{Text: name.Text, Lang: strings.ToLower(name.Language), Role: name.Role})
 		}
@@ -102,7 +111,7 @@ func (in Input) records() (map[string]*catalogue.Record, error) {
 			return nil, fmt.Errorf("duplicate place ID %q", p.ID)
 		}
 		records[p.ID] = &catalogue.Record{ID: p.ID, Role: string(p.Role), Status: p.Status,
-			ISO: p.ISO, CountryID: p.CountryID, History: slices.Clone(p.History), Successors: slices.Clone(p.Successors)}
+			ISO: p.ISO, CountryID: p.CountryID}
 	}
 	if !hasCountry {
 		return nil, errors.New("missing active country")

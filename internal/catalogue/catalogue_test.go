@@ -2,160 +2,183 @@ package catalogue_test
 
 import (
 	"errors"
+	"math"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/haspadar/matilda-geo/internal/catalogue"
 )
 
-func read(t *testing.T, c *catalogue.Catalogue, q catalogue.Query) catalogue.Result {
+func snapshot() []catalogue.Location {
+	return []catalogue.Location{
+		{ID: "de", Type: "country", Name: "Germany", ISO: "DE"},
+		{ID: "csc-state-1", Type: "state", Name: "Bavaria", CountryID: "de", ParentID: "de"},
+		{ID: "csc-2", Type: "region", Name: "Munich", Native: "München", Aliases: []string{"Minga"},
+			Translations: map[string]string{"pt-BR": "Munique", "ru": "Мюнхен"},
+			CountryID:    "de", StateID: "csc-state-1", ParentID: "csc-state-1",
+			Latitude: new(90.0), Longitude: new(-180.0), Population: new(0), PopulationYear: new(2026)},
+		{ID: "csc-1", Type: "urban district", Name: "Munich East", CountryID: "de", StateID: "csc-state-1", ParentID: "csc-2"},
+		{ID: "csc-state-2", Type: "state", Name: "Oberbayern", CountryID: "de", ParentID: "csc-state-1"},
+		{ID: "mo", Type: "country", Name: "Macao", ISO: "MO"},
+		{ID: "local-mo", Type: "section", Name: "Sé", CountryID: "mo", ParentID: "mo"},
+	}
+}
+
+func build(t *testing.T, rows []catalogue.Location) *catalogue.Catalogue {
 	t.Helper()
-	got, err := c.Read(q)
+	c, err := catalogue.NewLocations("v", "2026-12-28", "CSC", rows)
 	if err != nil {
-		t.Fatalf("Read(%+v): %v", q, err)
+		t.Fatal(err)
 	}
-	return got
+	return c
 }
 
-func checkIDs(t *testing.T, result catalogue.Result, expected ...string) {
+func browse(t *testing.T, c *catalogue.Catalogue, f catalogue.Filter, ids ...string) catalogue.Page {
 	t.Helper()
-	var ids []string
-	for _, item := range result.Items {
-		ids = append(ids, item.ID)
+	page, err := c.Browse(f)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if result.Items == nil || !slices.Equal(ids, expected) {
-		t.Fatalf("got %#v, want IDs %v", result.Items, expected)
+	var got []string
+	for _, l := range page.Items {
+		got = append(got, l.ID)
 	}
+	if page.Items == nil || !slices.Equal(got, ids) {
+		t.Fatalf("Browse(%+v) returned %+v, want %v", f, page, ids)
+	}
+	return page
 }
 
-func record(id, role, text string) catalogue.Record {
-	return catalogue.Record{ID: id, Role: role, Names: []catalogue.Name{{Text: text, Lang: "de", Role: "label"}}}
+func TestCurrentPages(t *testing.T) {
+	c := build(t, snapshot())
+	f := catalogue.Filter{Q: " munich ", Limit: 1}
+	if !browse(t, c, f, "csc-1").More {
+		t.Fatal("missing continuation")
+	}
+	f.Offset = 1
+	if browse(t, c, f, "csc-2").More {
+		t.Fatal("spurious continuation")
+	}
+	f.Offset = math.MaxInt
+	browse(t, c, f)
+	browse(t, c, catalogue.Filter{ParentID: "csc-state-1", Limit: 100}, "csc-2", "csc-state-2")
+	browse(t, c, catalogue.Filter{Type: "region", CountryID: "de", StateID: "csc-state-1",
+		ParentID: "csc-state-1", Q: "min", Limit: 1}, "csc-2")
+	browse(t, c, catalogue.Filter{StateID: "csc-state-2", CountryID: "de", Q: "Munich", Limit: 1})
+	browse(t, c, catalogue.Filter{Type: "unknown", Limit: 1})
+	browse(t, c, catalogue.Filter{CountryID: "at", Limit: 1})
 }
 
-func TestRejectedQueries(t *testing.T) {
-	c := catalogue.New([]catalogue.Record{record("a", "settlement", "Iff")}, nil)
-	for _, q := range []catalogue.Query{
-		{Operation: "export", ID: "a", Scope: "all"}, {Operation: "export", ID: "a", Role: "region"},
-		{Operation: "export", ID: "a", Date: catalogue.ReferenceDate}, {Operation: "export", ID: "a", Depth: 1},
-		{}, {Operation: "place", ID: "A"}, {Operation: "place", ID: strings.Repeat("a", 65)},
-		{Operation: "countries", Lang: "é"}, {Operation: "descendants", ID: "a", Depth: -1, Date: catalogue.ReferenceDate},
-		{Operation: "descendants", ID: "a"}, {Operation: "membership", ID: "a", Level: "district", Date: catalogue.ReferenceDate},
-		{Operation: "membership", ID: "a", Level: "country"}, {Operation: "search", Q: "\u2002\t "},
-		{Operation: "search", Q: "I", Date: "2025-02-29"}, {Operation: "search", Q: "I", Date: "0000-01-01"},
-		{Operation: "search", Q: "I", Country: "a"}, {Operation: "search", Q: "I", Ancestor: "a"}, {Operation: "search", Q: "I", Role: "city"},
+func TestSearchSpellingsAndLocalization(t *testing.T) {
+	c := build(t, snapshot())
+	for _, tc := range []struct{ query, lang, want string }{
+		{"Mu\u0308N", "pt-br", "Munique"}, {"Muniqu", "en", "Munich"}, {"MING", "ru", "Мюнхен"}, {"мюн", "fr", "Munich"},
 	} {
-		if _, err := c.Read(q); !errors.Is(err, catalogue.ErrInvalid) {
-			t.Errorf("Read(%+v): %v", q, err)
+		page := browse(t, c, catalogue.Filter{Q: tc.query, Lang: tc.lang, Limit: 2}, "csc-2")
+		if page.Items[0].Name != tc.want {
+			t.Errorf("%+v: %+v", tc, page)
 		}
 	}
-	for _, q := range []catalogue.Query{
-		{Operation: "export", ID: "b"},
-		{Operation: "place", ID: "b"}, {Operation: "search", Q: "I", Country: "b"}, {Operation: "search", Q: "I", Ancestor: "b"},
-	} {
-		if _, err := c.Read(q); !errors.Is(err, catalogue.ErrUnknown) {
-			t.Errorf("Read(%+v): %v", q, err)
-		}
-	}
 }
 
-func TestVersionOwnsItsRecords(t *testing.T) {
-	old := record("old", "country", "Former")
-	old.Status = "retired"
-	old.Successors = []string{"a"}
-	a := record("a", "country", "New")
-	a.ISO = "AA"
-	c := catalogue.New([]catalogue.Record{record("z", "country", "Last"), old, a}, nil)
-	a.Names[0].Text = "Changed"
-	list := read(t, c, catalogue.Query{Operation: "countries"})
-	checkIDs(t, list, "a", "z")
-	if list.Items[0].ISO != "AA" || list.Items[0].Display != (catalogue.Display{Text: "New", Lang: "de"}) {
-		t.Fatal(list)
+func TestCurrentSnapshotOwnsAllValues(t *testing.T) {
+	rows := snapshot()
+	c := build(t, rows)
+	change := func(l *catalogue.Location) {
+		l.Translations["ru"] = "changed"
+		l.Aliases[0] = "changed"
+		*l.Latitude, *l.Longitude = 1, 2
+		*l.Population, *l.PopulationYear = 1, 2
 	}
-	q := catalogue.Query{Operation: "place", ID: "old"}
+	change(&rows[2])
 	for range 2 {
-		card, ok := read(t, c, q).Detail.(catalogue.Card)
-		if !ok || card.ID != "old" || card.Status != "retired" || !slices.Equal(card.Successors, []string{"a"}) {
-			t.Fatal(card)
+		page := browse(t, c, catalogue.Filter{ID: "csc-2", Limit: 1}, "csc-2")
+		l := &page.Items[0]
+		if l.Translations["ru"] != "Мюнхен" || !slices.Equal(l.Aliases, []string{"Minga"}) ||
+			*l.Latitude != 90 || *l.Longitude != -180 || *l.Population != 0 || *l.PopulationYear != 2026 {
+			t.Fatal(l)
 		}
-		card.Successors[0] = "changed"
+		change(l)
 	}
 }
 
-func TestSearchPreservesAssociationsAndRanksBestMatch(t *testing.T) {
-	a := record("a", "settlement", "Stadt")
-	a.Names = append(a.Names, catalogue.Name{Text: "Yorke", Lang: "en", Role: "alias"})
-	c := record("c", "municipality", "Yorkshire")
-	c.Names = append(c.Names,
-		catalogue.Name{Text: "York", Lang: "en", Role: "alias"},
-		catalogue.Name{Text: "York", Lang: "mul", Role: "alias"},
-	)
-	d := record("d", "settlement", "York")
-	d.Names = append(d.Names, catalogue.Name{Text: "Йорк", Lang: "ru", Role: "label"})
-	f := record("f", "settlement", "York")
-	f.Status = "retired"
-	data := catalogue.New([]catalogue.Record{a, record("b", "municipality", "Yorkshire"), c, record("e", "municipality", "York"), d, f}, nil)
-	for _, lang := range []string{"", "RU", "en"} {
-		result := read(t, data, catalogue.Query{Operation: "search", Q: " York ", Lang: lang})
-		checkIDs(t, result, "d", "e", "c", "b", "a")
-		hit := result.Items[2]
-		if !slices.Equal(hit.Matches, c.Names) {
-			t.Fatal(hit)
-		}
-		hit.Matches[0].Text = "Changed"
-		if lang == "en" && hit.Display != (catalogue.Display{Text: "Yorkshire", Lang: "de", RequestedLang: "en", Fallback: true}) {
-			t.Fatal(hit)
-		}
-		if lang == "RU" && result.Items[0].Display != (catalogue.Display{Text: "Йорк", Lang: "ru", RequestedLang: "ru"}) {
-			t.Fatal(result)
-		}
-	}
-	// Sorting broad results must not disturb a subsequent narrower lookup.
-	checkIDs(t, read(t, data, catalogue.Query{Operation: "search", Q: "Yorksh"}), "b", "c")
-}
-
-func TestSearchKeepsReleaseSpellingsSeparate(t *testing.T) {
-	place := record("x", "settlement", "Linden")
-	old := catalogue.NewRelease("old", "2024-01-01", []catalogue.Record{place}, nil)
-	place.Names[0].Text = "Birken"
-	current := catalogue.NewRelease("new", "2025-01-01", []catalogue.Record{place}, nil)
-	for _, tc := range []struct {
-		data         *catalogue.Catalogue
-		text, absent string
-	}{
-		{old, "Linden", "Birken"}, {current, "Birken", "Linden"},
+func TestInvalidFilter(t *testing.T) {
+	c := build(t, snapshot())
+	for _, f := range []catalogue.Filter{
+		{}, {Limit: 101}, {Limit: 1, Offset: -1}, {Limit: 1, ID: "A"}, {Limit: 1, StateID: "a/b"},
+		{Limit: 1, Type: " city"}, {Limit: 1, Q: " "}, {Limit: 1, Lang: "de-DE-"},
 	} {
-		got := read(t, tc.data, catalogue.Query{Operation: "search", Q: tc.text})
-		checkIDs(t, got, "x")
-		if got.Items[0].Display.Text != tc.text {
-			t.Fatal(got)
+		if _, err := c.Browse(f); !errors.Is(err, catalogue.ErrInvalid) {
+			t.Errorf("%+v: %v", f, err)
 		}
-		checkIDs(t, read(t, tc.data, catalogue.Query{Operation: "search", Q: tc.absent}))
+	}
+	if _, err := c.Browse(catalogue.Filter{ID: "at", Limit: 1}); !errors.Is(err, catalogue.ErrUnknown) {
+		t.Fatal(err)
 	}
 }
 
-func TestUnicodePrefix(t *testing.T) {
-	c := catalogue.New([]catalogue.Record{record("a", "settlement", " Köln\u2002"), record("b", "settlement", "Straße")}, nil)
-	for _, tc := range []struct{ q, text string }{
-		{"\u00a0KO\u0308LN", " Köln\u2002"}, {"STRASSE", "Straße"}, {"ALTSTRASSE", ""}, {"Koln", ""},
+func TestInvalidLocation(t *testing.T) {
+	type row = catalogue.Location
+	for name, change := range map[string]func([]row){
+		"duplicate":          func(r []row) { r[2].ID = r[3].ID },
+		"wrong ISO":          func(r []row) { r[0].ISO = "AT" },
+		"country parent":     func(r []row) { r[0].ParentID = "mo" },
+		"state identity":     func(r []row) { r[4].ID = "csc-42" },
+		"state country":      func(r []row) { r[4].CountryID = "mo" },
+		"city identity":      func(r []row) { r[3].ID = "csc-0" },
+		"missing state":      func(r []row) { r[2].StateID = "" },
+		"wrong state":        func(r []row) { r[3].StateID = r[4].ID },
+		"wrong country":      func(r []row) { r[3].CountryID = "mo" },
+		"missing country":    func(r []row) { r[3].CountryID = "at" },
+		"missing parent":     func(r []row) { r[3].ParentID = "csc-4" },
+		"cycle":              func(r []row) { r[2].ParentID = r[3].ID },
+		"missing name":       func(r []row) { r[2].Name = " " },
+		"control":            func(r []row) { r[2].Type = "bad\nvalue" },
+		"empty alias":        func(r []row) { r[2].Aliases = []string{""} },
+		"bad language":       func(r []row) { r[2].Translations["_"] = "A" },
+		"duplicate language": func(r []row) { r[2].Translations["PT-br"] = "B" },
+		"partial point":      func(r []row) { r[2].Latitude = nil },
+		"latitude":           func(r []row) { r[2].Latitude = new(91.0) },
+		"longitude":          func(r []row) { r[2].Longitude = new(math.NaN()) },
+		"population":         func(r []row) { r[2].Population = new(-1) },
+		"unassociated year":  func(r []row) { r[2].Population = nil },
 	} {
-		got := read(t, c, catalogue.Query{Operation: "search", Q: tc.q})
-		if tc.text == "" {
-			checkIDs(t, got)
-			continue
-		}
-		if len(got.Items) != 1 || len(got.Items[0].Matches) != 1 || got.Items[0].Matches[0].Text != tc.text {
-			t.Errorf("%s: %+v", tc.q, got)
-		}
+		t.Run(name, func(t *testing.T) {
+			rows := snapshot()
+			change(rows)
+			if c, err := catalogue.NewLocations("v", "2026-12-28", "CSC", rows); err == nil || c != nil {
+				t.Fatal("accepted invalid location")
+			}
+		})
 	}
 }
 
-func TestOmittedLanguageKeepsCanonicalLabel(t *testing.T) {
-	place := record("x", "settlement", "Eiche")
-	place.Names = append(place.Names, catalogue.Name{Role: "label", Text: "Oak"})
-	data := catalogue.New([]catalogue.Record{place}, nil)
-	card, ok := read(t, data, catalogue.Query{Operation: "place", ID: "x"}).Detail.(catalogue.Card)
-	if !ok || card.Display != (catalogue.Display{Text: "Eiche", Lang: "de"}) {
-		t.Fatalf("default display: %+v", card.Display)
+func TestLegacyParentUsesLatestDirectObservation(t *testing.T) {
+	records := []catalogue.Record{
+		{ID: "de", Role: "country"},
+		{ID: "east", Role: "municipality", CountryID: "de"},
+		{ID: "west", Role: "municipality", CountryID: "de"},
+		{ID: "old", Role: "municipality", CountryID: "de", Status: "retired"},
+		{ID: "ward", Role: "district", CountryID: "de", Names: []catalogue.Name{
+			{Role: "label", Text: "Mitte", Lang: "de"}, {Role: "alias", Text: "Centre"},
+		}},
+	}
+	browse(t, catalogue.New(records, nil), catalogue.Filter{Type: "municipality", Limit: 10}, "east", "west")
+	const date = "2026-01-01"
+	newer := catalogue.Claim{Child: "ward", Level: "municipality", Parent: "east", Kind: "snapshot", Observed: "2025-12-01"}
+	earlier := newer
+	earlier.Parent, earlier.Observed = "west", "2025-01-01"
+	for _, tc := range []struct{ name, kind, observed, parent string }{
+		{"conflicting", "snapshot", newer.Observed, "de"},
+		{"future", "snapshot", "2027-01-01", "east"},
+		{"inferred", "inference", date, "east"},
+		{"replaced", "interval", date, "west"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			other := earlier
+			other.Kind, other.Observed = tc.kind, tc.observed
+			c := catalogue.NewRelease("v", date, records, []catalogue.Claim{newer, earlier, other})
+			browse(t, c, catalogue.Filter{ParentID: tc.parent, Q: "cent", Limit: 1}, "ward")
+		})
 	}
 }

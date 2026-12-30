@@ -1,7 +1,10 @@
-// Package projection builds the read model shared by both HTTP versions.
+// Package projection builds a validated, immutable catalogue from release data.
 package projection
 
-import "github.com/haspadar/matilda-geo/internal/geography"
+import (
+	"github.com/haspadar/matilda-geo/internal/catalogue"
+	"github.com/haspadar/matilda-geo/internal/geography"
+)
 
 // Input pins the observation cutoff and the one administrative system
 // exposed by an API that has no system selector.
@@ -10,7 +13,8 @@ type Input struct {
 	Places       []Place
 	Observations []geography.Observation
 	Corrections  []Correction
-	Attribution  string `json:",omitempty"`
+	Attribution  string               `json:",omitempty"`
+	Locations    []catalogue.Location `json:",omitempty"`
 }
 
 // Place holds release-wide metadata. Empty status means active.
