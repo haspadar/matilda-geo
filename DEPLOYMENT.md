@@ -97,11 +97,15 @@ It builds a Linux amd64 image and scans the saved image with digest-pinned
 Trivy. Scanner failures, missing Go binary coverage and HIGH or CRITICAL
 findings stop deployment. The task runs the image on an isolated network
 and checks authenticated readiness before transfer.
+The same scanned image also runs the [catalogue image check](scripts/catalogue-image-test.sh)
+with a read-only store and the external-store memory profile. Using two fixture
+releases, it verifies denied writes, readiness and SIGHUP reloads A → B → A.
+This check does not qualify the nationwide input data.
 It transfers the same image over SSH without a registry and validates its ID,
 revision label and runtime configuration on the target.
 
-To build and scan the committed image without contacting the target, run
-`task image`. This task does not require main or successful CI and does not
+To build, scan and run both sample and read-only-store image checks without
+contacting the target, run `task image`. This task does not require main or successful CI and does not
 replace the deployment gates.
 
 ## Verify and retain releases
@@ -279,9 +283,10 @@ task catalogue:rollback
 task catalogue:status
 ```
 
-Catalogue rollback requires a preceding retained data release. It restores
-that selection without changing the image, checks HTTP readiness and removes
-the former current ID from catalogue history. Repeated rollbacks move back
+Catalogue rollback requires a preceding retained data release and a clean
+checkout of upstream `main` with successful Checks for its exact push revision.
+It restores that selection without changing the image, checks HTTP readiness
+and removes the former current ID from catalogue history. Repeated rollbacks move back
 through history. Both deployment and data rollback reject a release that the
 running image cannot validate.
 
@@ -316,11 +321,12 @@ commands. Reimporting inputs is not a substitute for restoring exact artifacts.
 For live recovery, keep all writers paused under the same lock, stop the
 container, restore the store, selector and catalogue history together, and
 preserve the credential and compatible image history. Restore permissions,
-restart the retained compatible container and run `task status` plus the target
-place reads before reopening deployment access. Image rollback alone cannot
-repair a lost store.
+restart the retained compatible container, then release the lock while keeping
+all writers paused. Run `task status` and the target place reads before reopening
+deployment access; status acquires the same lock itself. Image rollback alone
+cannot repair a lost store.
 
-### Import custom reviewed observations
+## Import custom reviewed observations
 
 For prepared files, supply both a configuration and an unused output path.
 
