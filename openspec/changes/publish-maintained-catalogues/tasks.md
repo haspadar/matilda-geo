@@ -54,7 +54,7 @@
 ## 9. Country and territory coverage
 
 - [x] 9.1 Pin the agreed set of 224 codes and verify country identities against the dated source, including the Hong Kong territory and city distinction.
-- [ ] 9.1a Pin the primary international source and verify the full offline snapshot against the target list without population filtering.
+- [x] 9.1a Pin the primary international source and verify the full offline snapshot against the target list without population filtering.
 - [ ] 9.2 Qualify settlement selection and exceptions per code. Check local names, small territories, ambiguous features and evidence for country filters separately.
 - [ ] 9.3 Verify reuse, attribution and access obligations for HTTP and exports. Build a combined candidate through the shared importer. Preserve German IDs and prior releases, check attribution, release size and memory during reload.
 - [ ] 9.4 Remove the first-page assumption in deployment health checks. Exercise all pages in v1 and v2, including Germany beyond page one, before promoting and rehearsing rollback.

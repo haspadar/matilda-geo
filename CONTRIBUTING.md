@@ -85,8 +85,10 @@ The command checks the input files and [target list](openspec/specs/source-evalu
 against their pinned hashes and prints a JSON report. `missing_codes` lists
 absent country records. `codes_without_cities` lists present countries with
 no city rows, including `MO` in this snapshot. `target_city_rows` includes
-all source types and the German comparison rows. The command leaves the
-catalogue store untouched.
+all source types and the German comparison rows. The population counts
+distinguish missing, zero and positive values. The command leaves the
+catalogue store untouched. Set `CSC_INPUT_DIR` to the absolute input
+directory to include this snapshot in the CLI tests.
 
 ## Prepare pinned German inputs
 
