@@ -12,7 +12,7 @@ addresses when they adopt a maintained catalogue.
 - Establish the coverage and compatibility baseline of an existing consumer.
 - Extend the identity model and persist dated observations and release history.
 - Publish a reproducible pilot release before expanding country coverage.
-- Define the 125-country and territory target independently of publication and consumer adoption.
+- Define the target of 224 countries and territories independently of publication and consumer adoption.
 - Compare consumer results in parallel and switch one country at a time.
 
 ## Impact
