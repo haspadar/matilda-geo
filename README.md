@@ -5,7 +5,7 @@ Find places by name and browse their current hierarchy.
 With Docker running, start the public demo:
 
 ```fish
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/haspadar/matilda-geo
+docker run --pull=always --rm -p 127.0.0.1:8080:8080 ghcr.io/haspadar/matilda-geo
 ```
 
 In another terminal, with curl and jq installed:
