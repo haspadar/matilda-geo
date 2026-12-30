@@ -1,2 +1,3 @@
-# Reviewed catalogue releases approved for distribution
+# Reviewed catalogue releases approved for the authenticated service
 r1-dde29ca38154bb6a850960de2bc23b7dbb351ce6325f4e86941b9c63a588df85
+r1-14d899d95802cf4968f95f8324a037a1c88332dfdac4dd6ae91ea586ea9d34d8

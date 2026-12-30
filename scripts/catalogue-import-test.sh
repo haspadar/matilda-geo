@@ -7,80 +7,39 @@ trap 'echo "Catalogue import check failed on line $LINENO" >&2' ERR
 unset GITHUB_ACTIONS
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-export IMPORT_COUNTRY=DE IMPORT_CONFIG='' IMPORT_OUT=''
-if task catalogue:import COUNTRY=FR >"$dir/report" 2>"$dir/error"; then
-    echo 'Task replaced an unsupported country with a sample' >&2
-    exit 1
-fi
-grep -q 'unsupported country "FR"' "$dir/error"
-if task catalogue:import COUNTRY=DE CONFIG="$dir/missing" OUT="$dir/unused" >"$dir/report" 2>"$dir/error"; then
-    echo 'Task replaced a missing configuration with a sample' >&2
-    exit 1
-fi
-grep -Fq "$dir/missing" "$dir/error"
-export IMPORT_OUT="$dir/different"
-out="$dir/candidate with spaces.json"
-task catalogue:import COUNTRY=DE CONFIG=cmd/catalogue-import/testdata/DE.json OUT="$out" >"$dir/report"
-test -s "$out"
-test ! -e "$IMPORT_OUT"
 
-# A blank variable in automation must never select the sample or another mode.
-reject_empty_input() {
-    if task catalogue:import COUNTRY=DE "$@" >"$dir/report" 2>"$dir/error"; then
-        echo 'Task accepted an empty input mode' >&2
+reject() {
+    local expected=$1
+    shift
+    if task catalogue:import "$@" OUT="$dir/new file.json" >"$dir/report" 2>"$dir/error"; then
+        echo 'Unexpectedly built a catalogue' >&2
         exit 1
     fi
+    grep -Fq "$expected" "$dir/error"
     test ! -s "$dir/report"
-    test ! -e "$dir/unexpected"
-    grep -Eq 'use -snapshot DIR|both -config and -out' "$dir/error"
+    test ! -e "$dir/new file.json"
 }
-reject_empty_input SNAPSHOT_DIR= OUT=
-reject_empty_input SNAPSHOT_DIR= CONFIG=cmd/catalogue-import/testdata/DE.json OUT="$dir/unexpected"
-reject_empty_input CONFIG= OUT=
-reject_empty_input OUT=
-
-# Exercise the compiled snapshot path even on machines without source downloads.
 mkdir "$dir/input files"
-printf 'altered\n' >"$dir/input files/earlier.csv"
-if task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$dir/input files" OUT="$dir/rejected" >"$dir/report" 2>"$dir/error"; then
-    echo 'Task accepted altered input' >&2
-    exit 1
-fi
-grep -Fq 'earlier.csv' "$dir/error"
-test ! -e "$dir/rejected"
-test ! -s "$dir/report"
+reject 'expected -csc' CSC_DIR=
+reject 'countries.json' CSC_DIR="$dir/input files"
+reject 'empty additions path' CSC_DIR="$dir/input files" ADDITIONS=
+reject 'missing file.json' CSC_DIR="$dir/input files" ADDITIONS="$dir/missing file.json"
+for legacy in COUNTRY=DE DISTRIBUTION=false SNAPSHOT_DIR= CONFIG=x; do
+    reject 'Use CSC_DIR' CSC_DIR="$dir/input files" "$legacy"
+done
 
-# The server must never pull in the offline import adapters.
 deps=$(go list -deps ./cmd/matilda-geo)
-if grep -Eq '/internal/(german|importer|csc)(/|$)' <<<"$deps"; then
+if grep -Fq '/internal/csc' <<<"$deps"; then
     echo 'Server depends on the offline importer' >&2
     exit 1
 fi
 
-# CSC never accepts a second source or a distribution flag.
-for distribution in true false; do
-    if task catalogue:import CSC_DIR="$dir" SNAPSHOT_DIR="$dir" OUT="$dir/mixed" DISTRIBUTION="$distribution" >"$dir/report" 2>"$dir/error"; then
-        exit 1
-    fi
-    grep -Fq 'CSC import requires' "$dir/error"
-    test ! -e "$dir/mixed"
-done
-
-adapters=$(go list -deps ./internal/importer)
-if grep -Eq '/internal/(german|csc)(/|$)' <<<"$adapters"; then
-    echo 'Shared importer depends on a source adapter' >&2
-    exit 1
-fi
-
-if [[ -n ${NATIONAL_INPUT_DIR:-} ]]; then
-    task catalogue:import COUNTRY=DE SNAPSHOT_DIR="$NATIONAL_INPUT_DIR" OUT="$dir/national.json" >"$dir/report"
-    test ! -s "$dir/report"
-    echo "5a400609e27480cefa4d09df49a42357223f75d7f36427639cf583c49825bc44  $dir/national.json" | shasum -a 256 -c -
-fi
-
 if [[ -n ${CSC_INPUT_DIR:-} ]]; then
-    task catalogue:import CSC_DIR="$CSC_INPUT_DIR" OUT="$dir/current.json" >"$dir/report" 2>"$dir/status"
+    task catalogue:import CSC_DIR="$CSC_INPUT_DIR" OUT="$dir/current.json" >"$dir/report"
     echo "14d899d95802cf4968f95f8324a037a1c88332dfdac4dd6ae91ea586ea9d34d8  $dir/current.json" | shasum -a 256 -c -
-    grep -Fq 'Not approved for installation.' "$dir/status"
-    jq -e '.coverage.target_countries == 224 and .locations == 184020' "$dir/report" >/dev/null
+    jq -e '.locations == 184020 and (.coverage |
+        .target_codes == 224 and .target_countries == 224 and .target_city_rows == 178543 and
+        .target_positive_population == 164442 and .out_of_scope_city_rows == 3 and
+        .target_missing_population == 14086 and .target_zero_population == 15 and
+        .out_of_scope_unresolved_states == 3 and .missing_codes == [] and .codes_without_cities == ["MO"])' "$dir/report" >/dev/null
 fi

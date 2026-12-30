@@ -16,11 +16,7 @@ type asset struct {
 	digest string
 }
 
-// Compare verifies all input bytes before decoding any of the four files.
-func Compare(input, repository fs.FS) (Report, error) {
-	return inspect(input, repository, nil)
-}
-
+// Verify all input bytes before decoding any of the four files.
 func inspect(input, repository fs.FS, candidate *candidate) (Report, error) {
 	coverage, err := (asset{
 		coveragePath, 7947,

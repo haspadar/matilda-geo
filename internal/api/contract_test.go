@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,7 +181,7 @@ func (f failedRead) Browse(catalogue.Filter) (catalogue.Page, error) {
 
 func contractRead(t *testing.T, tc contractCase, data Reader, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	id := "p003"
+	id := "csc-27540"
 	switch tc.status {
 	case 404:
 		id = "unknown"
@@ -239,33 +238,9 @@ func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.Respons
 	return value
 }
 
-const storedCredits = "Register (2026) & contributors"
-
-func attributedManifest(t *testing.T) string {
-	t.Helper()
-	data, err := os.ReadFile("../release/testdata/first.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var input map[string]any
-	if err := json.Unmarshal(data, &input); err != nil {
-		t.Fatal(err)
-	}
-	input["Attribution"] = storedCredits
-	data, err = json.Marshal(input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "attributed.json")
-	if err := os.WriteFile(path, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 func TestStoredReleaseContract(t *testing.T) {
 	dir := t.TempDir()
-	version, err := release.Publish(dir, attributedManifest(t))
+	version, err := release.Publish(dir, "../release/testdata/first.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +260,7 @@ func TestStoredReleaseContract(t *testing.T) {
 	type routeCase struct{ route, id, query string }
 	for _, tc := range []routeCase{
 		{"/v1/countries", "", ""},
-		{"/v1/locations/{id}", "s", ""},
+		{"/v1/locations/{id}", "csc-1", ""},
 		{"/v1/locations", "", "&q=south"},
 	} {
 		target := strings.Replace(tc.route, "{id}", tc.id, 1) + "?version=" + version + tc.query
@@ -300,7 +275,7 @@ func TestStoredReleaseContract(t *testing.T) {
 func (doc *contract) checkStoredResponse(t *testing.T, path, version string, w *httptest.ResponseRecorder) {
 	t.Helper()
 	body := doc.validate(t, contractCase{path: path, status: 200}, w)
-	if w.Header().Get("Catalogue-Attribution") != storedCredits {
+	if w.Header().Get("Catalogue-Attribution") != "Example register" {
 		t.Fatalf("%s: unexpected headers %v", path, w.Header())
 	}
 	if body["version"] != version {

@@ -98,7 +98,7 @@ func TestAccessBeforeDispatch(t *testing.T) {
 		t.Fatal("missing Allow")
 	}
 	for _, path := range []string{"/countries", "/locations", "/locations/a", "/v2/countries", "/v2/locations", "/v2/locations/a",
-		"/v1/search", "/v1/places/p001", "/v2/places/p001/export", "/v1/locations/", "/v1/locations/a/membership"} {
+		"/v1/search", "/v1/places/de", "/v2/places/de/export", "/v1/locations/", "/v1/locations/a/membership"} {
 		checkProblem(t, request(t, h, "GET", path, bearer), 404, "not_found")
 	}
 	if len(r.queries) != 0 {
@@ -112,7 +112,7 @@ func TestReadRoutes(t *testing.T) {
 		filter catalogue.Filter
 	}{
 		{"/countries?version=" + catalogue.Version + "&limit=100", catalogue.Filter{Type: "country", Limit: 100}},
-		{"/locations/p005?lang=EN", catalogue.Filter{ID: "p005", Lang: "EN", Limit: 1}},
+		{"/locations/csc-state-3009?lang=EN", catalogue.Filter{ID: "csc-state-3009", Lang: "EN", Limit: 1}},
 		{"/locations?q=M%C3%BC&lang=ru&country_id=de&state_id=by&parent_id=m&type=city",
 			catalogue.Filter{Q: "Mü", Lang: "ru", CountryID: "de", StateID: "by", ParentID: "m", Type: "city", Limit: 20}},
 	} {
@@ -136,8 +136,8 @@ func TestRejectedParameters(t *testing.T) {
 		"locations?q=%zz", "locations?q=%FF", "locations?q=%E3%80%80", "locations?q=x&q=y", "locations?country_id=",
 		"locations?q=x;lang=de", "locations?date=2025-01-01", "locations?q=" + strings.Repeat("a", 4095),
 		"locations?cursor=x&q=" + strings.Repeat("b", 4600), "countries?type=city", "countries?limit=0",
-		"countries?limit=101", "countries?limit=%2B1", "countries?limit=1.5", "locations/p001?limit=2",
-		"locations/p001?cursor=x", "locations/p001?date=2026-01-01", "locations/%FF", "locations?version=",
+		"countries?limit=101", "countries?limit=%2B1", "countries?limit=1.5", "locations/de?limit=2",
+		"locations/de?cursor=x", "locations/de?date=2026-01-01", "locations/%FF", "locations?version=",
 	} {
 		checkProblem(t, request(t, h, "GET", "/v1/"+path, bearer), 400, "invalid_request")
 	}
@@ -162,7 +162,7 @@ func TestFailedReads(t *testing.T) {
 		{nil, 503, "temporary_failure"},
 	} {
 		r := &reader{err: tc.err}
-		checkProblem(t, request(t, newHandler(t, r), "GET", "/v1/locations/p001", bearer), tc.status, tc.code)
+		checkProblem(t, request(t, newHandler(t, r), "GET", "/v1/locations/de", bearer), tc.status, tc.code)
 	}
 }
 
@@ -239,7 +239,7 @@ func TestMaximumQueryCanContinue(t *testing.T) {
 
 func TestEncodingFailure(t *testing.T) {
 	r := &reader{result: catalogue.Page{Items: []catalogue.Location{{Latitude: new(math.NaN())}}}}
-	checkProblem(t, request(t, newHandler(t, r), "GET", "/v1/locations/p001", bearer), 503, "temporary_failure")
+	checkProblem(t, request(t, newHandler(t, r), "GET", "/v1/locations/de", bearer), 503, "temporary_failure")
 }
 
 func TestEmptyPage(t *testing.T) {

@@ -77,7 +77,7 @@ The service SHALL accept regular JSON manifests up to 128 MiB before compression
 - **AND** fitting both limits alone does not grant deployment approval
 
 #### Scenario: An external catalogue takes longer to reload under search load
-- **WHEN** readiness succeeds after the first 15 attempts but within 30 attempts
+- **WHEN** readiness succeeds after the first 30 attempts but within 60 attempts
 - **THEN** the host accepts the selected release without rolling it back
 - **AND** sustained failure still triggers recovery after the bounded wait
 

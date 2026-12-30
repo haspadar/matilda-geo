@@ -3,24 +3,15 @@ includes:
   code: ./Taskfile.code.yml
 tasks:
   catalogue:import:
-    desc: Build an offline candidate from a sample, reviewed configuration or pinned snapshot
+    desc: Build a current catalogue from pinned CSC files and optional local changes
     silent: true
     cmds:
       - >-
-        {{if and (ne .DISTRIBUTION nil) (ne .DISTRIBUTION "true") (ne .DISTRIBUTION "false")}}printf '%s\n' 'DISTRIBUTION must be true or false' >&2; exit 1;{{end}}
-        {{if and (eq .DISTRIBUTION "true") (not .SNAPSHOT_DIR)}}printf '%s\n' 'DISTRIBUTION requires SNAPSHOT_DIR' >&2; exit 1;{{end}}
+        {{if or (ne .COUNTRY nil) (ne .CONFIG nil) (ne .SNAPSHOT_DIR nil) (ne .DISTRIBUTION nil)}}printf '%s\n' 'Use CSC_DIR, OUT and optional ADDITIONS only' >&2; exit 1;{{end}}
         go run ./cmd/catalogue-import
-        {{if ne .ADDITIONS nil}}-additions {{.ADDITIONS | shellQuote}}{{end}}
-        {{if ne .CSC_DIR nil}}-csc {{.CSC_DIR | shellQuote}}{{end}}
-        {{if ne .COUNTRY nil}}-country {{.COUNTRY | shellQuote}}{{end}}
-        {{if eq .DISTRIBUTION "true"}}-distribution{{else if and (ne .CSC_DIR nil) (eq .DISTRIBUTION "false")}}-distribution=false{{end}}
-        {{if or (ne .CSC_DIR nil) (ne .CONFIG nil) (ne .SNAPSHOT_DIR nil) (ne .OUT nil)}}
-        {{if ne .CONFIG nil}}-config {{.CONFIG | shellQuote}}{{end}}
-        {{if ne .SNAPSHOT_DIR nil}}-snapshot {{.SNAPSHOT_DIR | shellQuote}}{{end}}
+        -csc {{.CSC_DIR | default "" | shellQuote}}
         -out {{.OUT | default "" | shellQuote}}
-        {{else}}
-        -sample
-        {{end}}
+        {{if ne .ADDITIONS nil}}-additions {{.ADDITIONS | shellQuote}}{{end}}
   catalogue:deploy:
     desc: Publish and activate an approved catalogue without rebuilding the service
     requires:

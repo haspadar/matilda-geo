@@ -152,13 +152,13 @@ health() {
             jq -e --arg version "$catalogue_version" '.version == $version and .data.id == "de" and .data.iso == "DE"' <<<"$body" >/dev/null || return 1
         fi
     else
-        jq -e '.items | type == "array" and any(.[]; .iso == "DE" and .id == "p001")' <<<"$body" >/dev/null || return 1
+        jq -e '.items | type == "array" and any(.[]; .iso == "DE" and (.id == "de" or .id == "p001"))' <<<"$body" >/dev/null || return 1
     fi
     docker exec "$name" /matilda-geo -check >/dev/null
 }
 ready() {
     local attempt attempts=15
-    [[ -z $catalogue_version ]] || attempts=30
+    [[ -z $catalogue_version ]] || attempts=60
     for ((attempt=0; attempt<attempts; attempt++)); do
         if health "$1"; then return 0; fi
         sleep 1

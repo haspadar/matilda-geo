@@ -44,7 +44,7 @@ cursor. Errors SHALL use application/problem+json with a stable code.
 
 #### Scenario: Choose a display language
 - **WHEN** the demo receives a search for munich with lang=de
-- **THEN** the municipality and settlement both use München
+- **THEN** the city csc-27540 uses München
 
 #### Scenario: Pin a release
 - **WHEN** a client requests a version other than the active one
@@ -70,7 +70,6 @@ references, match methods and effective paths against the handler in both
 directions, and check real responses against declared schemas and media types.
 It SHALL reject incompatible changes to supported versions against the
 target revision or the pre-push main revision when a prior contract exists.
-Only the exact reviewed pre-launch replacement and its expected compatibility report are exempt.
 
 #### Scenario: An operation drifts from its schema
 

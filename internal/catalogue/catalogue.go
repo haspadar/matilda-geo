@@ -10,10 +10,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const (
-	Version       = "de-demo-1"
-	ReferenceDate = "2026-12-03"
-)
+const Version = "de-demo-2"
 
 var (
 	ErrUnknown = errors.New("unknown place")

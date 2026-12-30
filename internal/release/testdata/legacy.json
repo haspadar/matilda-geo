@@ -1,0 +1,31 @@
+{
+  "Date": "2026-01-01",
+  "System": "civil",
+  "Places": [
+    {
+      "ID": "c",
+      "Role": "country",
+      "ISO": "DE"
+    }
+  ],
+  "Observations": [
+    {
+      "Subject": "c",
+      "Names": [
+        {
+          "Text": "Germany",
+          "Role": "label",
+          "Language": "en"
+        }
+      ],
+      "Evidence": {
+        "Source": "register",
+        "Revision": "1",
+        "Record": "01",
+        "Observed": "2026-01-01",
+        "Basis": "direct",
+        "Support": "snapshot"
+      }
+    }
+  ]
+}
