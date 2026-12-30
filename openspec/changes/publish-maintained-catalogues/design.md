@@ -224,6 +224,24 @@ Keep the complete comparison snapshot isolated. Build a separately pinned distri
 
 Approve exact distribution IDs before transport. Keep the read-only store outside the image and serialize code and data promotions. Validate the candidate before activation, check the selected version over HTTP and restore the previous selection on failure. Refuse an incompatible image rollback. The standalone demo retains its bundled sample. Consumer matching remains a separate decision.
 
+## International source
+
+Use [Countries States Cities](../../specs/source-evaluation/evidence.md#international-source)
+as the primary international input. Keep complete, versioned source files
+outside the repository. Compare the three inputs from one release against
+the target list before selecting records. Retain all population values,
+including missing values, during acquisition. Population filters apply
+downstream. Keep the existing German profile and its IDs. Use GeoNames
+for cross-checks and gaps such as Macao, with independent provenance.
+
+The source type can describe a legal municipality, a populated place or
+an administrative role. Keep source IDs scoped to the source and entity
+type. Differences in spelling or coordinates alone need not block intake.
+Review ambiguous identity, role and membership before assigning public IDs.
+A missing row in a later snapshot is a reconciliation case, not evidence
+of dissolution. Check redistribution terms before promoting any derived
+catalogue, including public API responses and exports.
+
 ## Country and territory coverage
 
 The [target list](../../specs/source-evaluation/coverage.csv) fixes the catalogue

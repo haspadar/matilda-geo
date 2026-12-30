@@ -1,4 +1,4 @@
-// Command catalogue-compare compares German source observations offline.
+// Command catalogue-compare compares source observations offline.
 package main
 
 import (
@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/haspadar/matilda-geo/internal/csc"
 	"github.com/haspadar/matilda-geo/internal/german"
 	"github.com/haspadar/matilda-geo/internal/names"
 	"github.com/haspadar/matilda-geo/internal/sample/namesdata"
@@ -26,11 +27,13 @@ func main() {
 }
 
 func run(args []string, input io.Reader, output io.Writer) error {
-	const usage = "usage: catalogue-compare <names|settlements|municipalities> [options]"
+	const usage = "usage: catalogue-compare <names|settlements|municipalities|csc> [options]"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "csc":
+		return compareCSC(args[1:], output)
 	case "names":
 		return compareNames(args[1:], output)
 	case "settlements":
@@ -110,4 +113,23 @@ func settlementReports(input []settlements.Snapshot, expand bool) ([]settlements
 		return nil, fmt.Errorf("expanded.json: %w", err)
 	}
 	return settlements.CompareExpanded(input, extra)
+}
+
+func compareCSC(args []string, output io.Writer) error {
+	if len(args) != 2 || args[0] != "-input" || args[1] == "" {
+		return errors.New("usage: catalogue-compare csc -input <directory>")
+	}
+	root, err := os.OpenRoot(args[1])
+	if err != nil {
+		return err
+	}
+	report, err := csc.Compare(root.FS(), os.DirFS("."))
+	closeErr := root.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return json.NewEncoder(output).Encode(report)
 }

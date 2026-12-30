@@ -13,6 +13,7 @@ addresses when they adopt a maintained catalogue.
 - Extend the identity model and persist dated observations and release history.
 - Publish a reproducible pilot release before expanding country coverage.
 - Define the target of 224 countries and territories independently of publication and consumer adoption.
+- Use Countries States Cities as the primary international source and keep the German national profile.
 - Compare consumer results in parallel and switch one country at a time.
 
 ## Impact
