@@ -277,3 +277,22 @@ an explicit change to the list. A source refresh SHALL NOT expand it implicitly.
 - **WHEN** an input is qualified or a partial catalogue is published
 - **THEN** the operator distinguishes target coverage, available source records and the countries and settlements served by the active release
 - **AND** adoption by a consumer remains independent of catalogue publication
+
+### Requirement: Qualify the primary international source
+
+The maintained catalogue SHALL use Countries States Cities as its primary
+international source. Offline comparison SHALL verify pinned country, state
+and city inputs from one release against the agreed coverage without filtering
+by population. The German national profile SHALL retain its identifiers.
+
+#### Scenario: Assess a complete snapshot
+
+- **WHEN** an operator compares a verified snapshot
+- **THEN** the report accounts for target and out-of-scope city rows separately
+- **AND** a target country with no city rows is distinguishable from a missing country
+- **AND** source rows do not establish public settlement identities or dated membership
+
+#### Scenario: Reject an incomplete or changed input
+
+- **WHEN** a required input is missing or fails the pinned digest check
+- **THEN** comparison fails without reporting success or modifying any served release
