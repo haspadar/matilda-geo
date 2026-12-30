@@ -19,9 +19,8 @@ export CAT_PORT=${CATALOGUE_TEST_PORT:-21879}
 CAT_IMAGE="sha256:$(printf '%064d' 1)"
 CAT_SHA="$(printf '%040d' 2)"
 export CAT_IMAGE CAT_SHA
-jq 'walk(if type == "object" then with_entries(.value |= (if . == "c" then "de" elif . == "XX" then "DE" else . end)) else . end)' \
-    internal/release/testdata/first.json >"$work/a.json"
-jq '(.Observations[1].Names[0].Text) = "North"' "$work/a.json" >"$work/b.json"
+cp internal/release/testdata/first.json "$work/a.json"
+jq '(.Locations[] | select(.id == "csc-1").name) = "North"' "$work/a.json" >"$work/b.json"
 a=$(MATILDA_GEO_STORE="$work/local-store" "$CAT_BINARY" -publish "$work/a.json")
 b=$(MATILDA_GEO_STORE="$work/local-store" "$CAT_BINARY" -publish "$work/b.json")
 cat >"$work/bin/docker" <<'FAKE'
@@ -130,6 +129,25 @@ exit 0
 FAKE
 cp "$work/bin/flock" "$work/bin/ss"
 chmod +x "$work/bin/"*
+# Retained images can still use the former embedded sample country ID.
+export CAT_REAL_CURL
+CAT_REAL_CURL=$(command -v curl)
+cat >"$work/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+last=${!#}
+if [[ " $* " == *' --config '* && $last == */v1/countries ]]; then
+    if [[ -f $CAT_WORK/legacy-sample ]]; then
+        "$CAT_REAL_CURL" "$@" | jq '(.items[] | select(.id == "de").id) = "p001"'
+        exit
+    elif [[ -f $CAT_WORK/paged-countries ]]; then
+        "$CAT_REAL_CURL" "$@" | jq '.items = [{id:"aa",type:"country",name:"Earlier country",iso:"AA"}] | .next_cursor = "more"'
+        exit
+    fi
+fi
+exec "$CAT_REAL_CURL" "$@"
+FAKE
+chmod +x "$work/bin/curl"
 export PATH="$work/bin:$PATH"
 host() {
     { printf 'approved=(%q %q)\n' "$a" "$b"; cat "$root/scripts/release-host.sh"; } | env HOME="$work/home" bash -s -- "$CAT_PORT" "$@"
@@ -146,7 +164,7 @@ assert_selected() {
     [[ $1 != "$b" ]] || expected=North
     token=$(cat "$work/runtime/token")
     printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -q --config - --noproxy '*' -fsS \
-        "http://127.0.0.1:$CAT_PORT/v1/locations/s" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.name == $expected' >/dev/null
+        "http://127.0.0.1:$CAT_PORT/v1/locations/csc-1" | jq -e --arg version "$1" --arg expected "$expected" '.version == $version and .data.name == $expected' >/dev/null
 }
 # Skip sleeps only for the simulated readiness delays.
 mkdir "$work/fast"
@@ -158,13 +176,20 @@ grep -Fq 'Candidate health check failed' "$work/error"
 [[ ! -e $work/state/history && ! -e $work/runtime/info && ! -e $work/runtime/pending ]]
 printf 'PASS sample deployment stopped after 15 failed checks without publishing\n'
 host deploy "$CAT_IMAGE" "$CAT_SHA"
+touch "$work/legacy-sample"
+host status | grep -Fx 'Catalogue: embedded-sample'
+rm "$work/legacy-sample"
+printf 'PASS retained image sample country ID remains healthy\n'
 touch "$work/reject-start"
 if upload "$a" >"$work/error" 2>&1; then exit 1; fi
 [[ ! -e $work/state/catalogue/active && ! -e $work/state/catalogue-history ]]
 host status | grep -Fx 'Catalogue: embedded-sample'
 printf 'PASS failed first enablement restored the sample service\n'
 upload "$a"
+touch "$work/paged-countries"
 assert_selected "$a"
+rm "$work/paged-countries"
+printf 'PASS store health finds Germany beyond the first country page\n'
 touch "$work/reject-signal"
 if upload "$b" >"$work/error" 2>&1; then exit 1; fi
 assert_selected "$a"

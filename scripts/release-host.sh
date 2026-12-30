@@ -152,7 +152,7 @@ health() {
             jq -e --arg version "$catalogue_version" '.version == $version and .data.id == "de" and .data.iso == "DE"' <<<"$body" >/dev/null || return 1
         fi
     else
-        jq -e '.items | type == "array" and any(.[]; .iso == "DE" and .id == "p001")' <<<"$body" >/dev/null || return 1
+        jq -e '.items | type == "array" and any(.[]; .iso == "DE" and (.id == "de" or .id == "p001"))' <<<"$body" >/dev/null || return 1
     fi
     docker exec "$name" /matilda-geo -check >/dev/null
 }

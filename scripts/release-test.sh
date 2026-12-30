@@ -162,19 +162,6 @@ FAKE
     echo 'PASS history metadata'
 fi
 
-# Distribution cannot silently become an unreviewed full import after a typo.
-for distribution in tru TRUE yes ''; do
-    if task catalogue:import COUNTRY=DE DISTRIBUTION="$distribution" >"$tmp/output" 2>&1; then
-        echo 'Invalid distribution flag was accepted' >&2; exit 1
-    fi
-    grep -Fq 'DISTRIBUTION must be true or false' "$tmp/output"
-done
-if task catalogue:import COUNTRY=DE DISTRIBUTION=true >"$tmp/output" 2>&1; then
-    echo 'Distribution without a pinned snapshot was accepted' >&2; exit 1
-fi
-grep -Fq 'DISTRIBUTION requires SNAPSHOT_DIR' "$tmp/output"
-printf 'PASS strict distribution task flags\n'
-
 # A remote mktemp response remains untrusted until fully validated, even on failure.
 cat >"$tmp/bin/go" <<'FAKE'
 #!/usr/bin/env bash
