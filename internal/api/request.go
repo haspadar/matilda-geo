@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,62 +16,45 @@ var (
 	errMethod   = errors.New("unsupported method")
 	errNotFound = errors.New("unknown endpoint")
 	errVersion  = errors.New("version unavailable")
-	language    = regexp.MustCompile(`^[A-Za-z]{2}$`)
 )
 
 type request struct {
-	query   catalogue.Query
-	limit   int
+	filter  catalogue.Filter
 	version string
 	cursor  string
 	binding string
 }
 
 type endpoint struct {
-	method, path, operation string
-	fields                  []string
+	method, path string
+	fields       []string
 }
 
 func routes() []endpoint {
-	var all []endpoint
-	for _, prefix := range []string{"/v1", "/v2"} {
-		all = append(all,
-			endpoint{http.MethodGet, prefix + "/countries", "countries", []string{"limit", "cursor"}},
-			endpoint{http.MethodGet, prefix + "/search", "search", []string{"q", "role", "country", "ancestor", "date", "limit", "cursor"}},
-			endpoint{http.MethodGet, prefix + "/places/{id}", "place", nil},
-			endpoint{http.MethodGet, prefix + "/places/{id}/membership", "membership", []string{"level", "date"}},
-			endpoint{http.MethodGet, prefix + "/places/{id}/descendants", "descendants", []string{"depth", "date", "limit", "cursor"}},
-		)
+	return []endpoint{
+		{http.MethodGet, "/v1/countries", []string{"limit", "cursor"}},
+		{http.MethodGet, "/v1/locations", []string{"q", "country_id", "state_id", "parent_id", "type", "limit", "cursor"}},
+		{http.MethodGet, "/v1/locations/{id}", nil},
 	}
-	return append(all, endpoint{http.MethodGet, "/v2/places/{id}/export", "export", []string{"scope", "role"}})
 }
 
 func (e endpoint) match(path string) (string, bool) {
-	prefix, suffix, hasID := strings.Cut(e.path, "{id}")
+	prefix, hasID := strings.CutSuffix(e.path, "{id}")
 	if !hasID {
 		return "", path == e.path
 	}
-	rest, ok := strings.CutPrefix(path, prefix)
-	if !ok {
-		return "", false
-	}
-	id, ok := strings.CutSuffix(rest, suffix)
-	return id, ok && !strings.Contains(id, "/")
+	id, ok := strings.CutPrefix(path, prefix)
+	return id, ok && id != "" && !strings.Contains(id, "/")
 }
 
 func (h *handler) parseRequest(method string, u *url.URL) (request, error) {
-	supported := false
 	for _, route := range h.routes {
-		if route.method != method {
-			continue
-		}
-		supported = true
 		if id, ok := route.match(u.Path); ok {
+			if route.method != method {
+				return request{}, errMethod
+			}
 			return route.parse(u, id)
 		}
-	}
-	if !supported {
-		return request{}, errMethod
 	}
 	return request{}, errNotFound
 }
@@ -85,28 +67,27 @@ func (e endpoint) parse(u *url.URL, id string) (request, error) {
 	if err != nil {
 		return request{}, err
 	}
-	query := catalogue.Query{
-		Operation: e.operation, ID: id, Lang: strings.ToLower(values.Get("lang")), Date: values.Get("date"),
-		Level: values.Get("level"), Q: values.Get("q"), Role: values.Get("role"), Country: values.Get("country"),
-		Ancestor: values.Get("ancestor"), Scope: values.Get("scope"),
+	filter := catalogue.Filter{
+		ID: id, Lang: values.Get("lang"), Q: values.Get("q"),
+		Type: values.Get("type"), CountryID: values.Get("country_id"), StateID: values.Get("state_id"), ParentID: values.Get("parent_id"),
+		Limit: 20,
 	}
-	if values.Has("depth") {
-		query.Depth, err = positive(values.Get("depth"))
-		if err != nil {
-			return request{}, err
-		}
+	if e.path == "/v1/countries" {
+		filter.Type = "country"
 	}
-	limit := 20
+	if id != "" {
+		filter.Limit = 1
+	}
 	if values.Has("limit") {
-		limit, err = positive(values.Get("limit"))
-		if err != nil || limit > 100 {
+		filter.Limit, err = strconv.Atoi(values.Get("limit"))
+		if err != nil || filter.Limit < 1 || filter.Limit > 100 || strings.HasPrefix(values.Get("limit"), "+") {
 			return request{}, catalogue.ErrInvalid
 		}
 	}
 	cursor := values.Get("cursor")
 	values.Del("cursor")
 	return request{
-		query: query, limit: limit, cursor: cursor, version: values.Get("version"),
+		filter: filter, cursor: cursor, version: values.Get("version"),
 		binding: u.Path + "?" + values.Encode(),
 	}, nil
 }
@@ -122,15 +103,11 @@ func (e endpoint) parameters(raw string) (url.Values, error) {
 	if !values.Has("cursor") && len(raw) > 4096 {
 		return nil, catalogue.ErrInvalid
 	}
-	// Existing routes report oversized cursors before validating allowed fields.
-	if e.operation != "export" && len(values.Get("cursor")) > 512 {
-		return nil, errInvalidCursor
-	}
 	if !validFields(values, e.fields) {
 		return nil, catalogue.ErrInvalid
 	}
-	if values.Has("lang") && !language.MatchString(values.Get("lang")) {
-		return nil, catalogue.ErrInvalid
+	if len(values.Get("cursor")) > 512 {
+		return nil, errInvalidCursor
 	}
 	return values, nil
 }
@@ -145,12 +122,4 @@ func validFields(values url.Values, fields []string) bool {
 		}
 	}
 	return true
-}
-
-func positive(value string) (int, error) {
-	n, err := strconv.Atoi(value)
-	if err != nil || n < 1 || value[0] == '+' {
-		return 0, catalogue.ErrInvalid
-	}
-	return n, nil
 }

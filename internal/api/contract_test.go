@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,7 +96,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 		t.Fatalf("got %d documented paths for %d GET routes", len(doc.Paths), len(registered))
 	}
 	for _, route := range registered {
-		if !strings.HasPrefix(route.path, "/v1/") && !strings.HasPrefix(route.path, "/v2/") {
+		if !strings.HasPrefix(route.path, "/v1/") {
 			t.Fatalf("unversioned or unsupported route: %s", route.path)
 		}
 		methods := doc.Paths[route.path]
@@ -125,8 +124,7 @@ func checkContractParameters(t *testing.T, doc *contract, op contractOperation, 
 		if (param.Name == "id" && param.In != "path") || (param.Name != "id" && param.In != "query") {
 			t.Fatalf("%s: misplaced parameter %s", route.path, ref.Ref)
 		}
-		required := param.Name == "id" || param.Name == "q" || param.Name == "level" ||
-			(param.Name == "date" && route.operation != "search")
+		required := param.Name == "id"
 		if param.Required != required {
 			t.Fatalf("%s: expected required=%t for %s", route.path, required, param.Name)
 		}
@@ -155,76 +153,39 @@ func TestOpenAPIResponses(t *testing.T) {
 	}
 	token := strings.Repeat("x", 32)
 	for _, tc := range []contractCase{
-		{"/countries", "", 200},
-		{"/places/{id}", "", 200},
-		{"/places/{id}/membership", "?date=2026-01-01&level=municipality", 200},
-		{"/places/{id}/descendants", "?date=2026-12-03", 200},
-		{"/search", "?q=m&limit=2&lang=ru", 200},
-		{"/search", "?q=zzzz", 200},
-		{"/search", "", 400},
-		{"/countries", "", 401},
-		{"/places/{id}", "", 404},
-		{"/countries", "", 405},
-		{"/search", "?q=m&ancestor=p001", 409},
-		{"/countries", "?version=old", 410},
-		{"/countries", "", 503},
+		{"/v1/countries", "", 200},
+		{"/v1/locations/{id}", "?lang=ru", 200},
+		{"/v1/locations", "?limit=1", 200},
+		{"/v1/locations", "?q=zzzz", 200},
+		{"/v1/locations", "?date=2026-01-01", 400},
+		{"/v1/countries", "", 401},
+		{"/v1/locations/{id}", "", 404},
+		{"/v1/countries", "", 405},
+		{"/v1/countries", "?version=old", 410},
+		{"/v1/countries", "", 503},
 	} {
 		t.Run(fmt.Sprintf("%s/%d", strings.TrimPrefix(tc.path, "/"), tc.status), func(t *testing.T) {
-			read := func(prefix string) any {
-				t.Helper()
-				q := tc
-				q.path = prefix + tc.path
-				w := contractRead(t, q, data, token)
-				body := doc.validate(t, q, w)
-				return sharedResponse(t, prefix, tc.status, body)
-			}
-			legacy, current := read("/v1"), read("/v2")
-			if !reflect.DeepEqual(legacy, current) {
-				t.Errorf("catalogue response differs between HTTP versions for %s%s: v1 %v, v2 %v", tc.path, tc.query, legacy, current)
+			w := contractRead(t, tc, data, token)
+			body := doc.validate(t, tc, w)
+			if tc.status != 200 && body["status"] != float64(tc.status) {
+				t.Fatalf("problem status mismatch: %v", body)
 			}
 		})
 	}
 }
 
-// Only the error envelope and the representation of continuations differ.
-func sharedResponse(t *testing.T, version string, status int, body map[string]any) any {
-	t.Helper()
-	if status != http.StatusOK {
-		if version == "/v1" {
-			return body["error"]
-		}
-		return body["code"]
-	}
-	if cursor, ok := body["next_cursor"]; ok {
-		if body["complete"] == true {
-			if (version == "/v1" && cursor != "") || (version == "/v2" && cursor != nil) {
-				t.Fatalf("%s: unexpected final cursor %v", version, cursor)
-			}
-		} else if token, ok := cursor.(string); !ok || token == "" {
-			t.Fatalf("%s: missing continuation", version)
-		}
-		delete(body, "next_cursor")
-	}
-	return body
-}
-
 type failedRead struct{ err error }
 
-func (f failedRead) Read(catalogue.Query) (catalogue.Result, error) {
-	return catalogue.Result{}, f.err
+func (f failedRead) Browse(catalogue.Filter) (catalogue.Page, error) {
+	return catalogue.Page{}, f.err
 }
 
 func contractRead(t *testing.T, tc contractCase, data Reader, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	id := "p009"
-	if strings.HasSuffix(tc.path, "/descendants") {
-		id = "p001"
-	}
+	id := "p003"
 	switch tc.status {
 	case 404:
 		id = "unknown"
-	case 409:
-		data = failedRead{catalogue.ErrCycle}
 	case 503:
 		data = failedRead{fmt.Errorf("private failure")}
 	}
@@ -254,7 +215,7 @@ func (doc *contract) validate(t *testing.T, tc contractCase, w *httptest.Respons
 	response := doc.Paths[tc.path]["get"].Responses[strconv.Itoa(w.Code)]
 	if tc.status == 405 {
 		// A rejected method is not itself an OpenAPI operation.
-		response = doc.Components.Responses["Error405"+strings.ToUpper(strings.Split(tc.path, "/")[1])]
+		response = doc.Components.Responses["Error405"]
 	}
 	if response.Ref != "" {
 		response = doc.Components.Responses[strings.TrimPrefix(response.Ref, "#/components/responses/")]
@@ -322,26 +283,17 @@ func TestStoredReleaseContract(t *testing.T) {
 	}
 	doc := loadContract(t)
 	type routeCase struct{ route, id, query string }
-	cases := []routeCase{
-		{"/countries", "", ""},
-		{"/places/{id}", "s", ""},
-		{"/places/{id}/membership", "s", "&level=country&date=2026-01-01"},
-		{"/places/{id}/descendants", "c", "&date=2026-01-01"},
-		{"/search", "", "&q=south"},
-	}
-	for _, prefix := range []string{"/v1", "/v2"} {
-		if prefix == "/v2" {
-			cases = append(cases, routeCase{"/places/{id}/export", "s", ""})
-		}
-		for _, tc := range cases {
-			path := prefix + tc.route
-			target := strings.Replace(path, "{id}", tc.id, 1) + "?version=" + version + tc.query
-			req := httptest.NewRequest(http.MethodGet, target, nil)
-			req.Header.Set("Authorization", "Bearer "+token)
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, req)
-			doc.checkStoredResponse(t, path, version, w)
-		}
+	for _, tc := range []routeCase{
+		{"/v1/countries", "", ""},
+		{"/v1/locations/{id}", "s", ""},
+		{"/v1/locations", "", "&q=south"},
+	} {
+		target := strings.Replace(tc.route, "{id}", tc.id, 1) + "?version=" + version + tc.query
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		doc.checkStoredResponse(t, tc.route, version, w)
 	}
 }
 
@@ -351,13 +303,39 @@ func (doc *contract) checkStoredResponse(t *testing.T, path, version string, w *
 	if w.Header().Get("Catalogue-Attribution") != storedCredits {
 		t.Fatalf("%s: unexpected headers %v", path, w.Header())
 	}
-	if path == exportPath && body["attribution"] != storedCredits {
-		t.Fatalf("unexpected export attribution: %v", body)
-	}
-	if body["version"] != version || body["reference_date"] != "2026-01-01" {
+	if body["version"] != version {
 		t.Fatalf("%s returned stale metadata: %v", path, body)
 	}
 	if items, ok := body["items"].([]any); ok && len(items) != 1 {
 		t.Fatalf("%s: %v", path, items)
+	}
+}
+
+func TestCurrentLocationContract(t *testing.T) {
+	data, err := catalogue.NewLocations("current", "2026-01-01", "Source", []catalogue.Location{
+		{ID: "de", Name: "Germany", ISO: "DE", Type: "country", ISO3: "DEU", Flag: "🇩🇪", Currency: "EUR", PhoneCode: "49", Capital: "Berlin"},
+		{ID: "csc-state-1", Name: "Bavaria", Type: "state", ParentID: "de", CountryID: "de"},
+		{ID: "csc-1", Name: "Munich", Native: "München", Aliases: []string{"Muenchen"}, Type: "city", TypeLocal: "Stadt",
+			CountryID: "de", StateID: "csc-state-1", ParentID: "csc-state-1", Translations: map[string]string{"de": "München"},
+			Latitude: new(48.14), Longitude: new(11.57), WikidataID: "Q1726", Timezone: "Europe/Berlin",
+			Population: new(1500000), PopulationYear: new(2024)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := loadContract(t)
+	for _, tc := range []contractCase{
+		{"/v1/countries", "", 200},
+		{"/v1/locations", "?q=muen&country_id=de&state_id=csc-state-1&parent_id=csc-state-1&type=city&lang=DE", 200},
+	} {
+		body := doc.validate(t, tc, contractRead(t, tc, data, strings.Repeat("x", 32)))
+		items, ok := body["items"].([]any)
+		if !ok || len(items) != 1 {
+			t.Fatalf("expected one match: %v", body)
+		}
+		row, ok := items[0].(map[string]any)
+		if !ok || tc.path == "/v1/locations" && row["name"] != "München" {
+			t.Fatalf("unexpected match: %v", row)
+		}
 	}
 }

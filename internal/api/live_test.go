@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,6 +19,15 @@ func liveHandler(t *testing.T, current func() *catalogue.Catalogue) http.Handler
 	return h
 }
 
+func countries(t *testing.T, version string, rows ...catalogue.Location) *catalogue.Catalogue {
+	t.Helper()
+	data, err := catalogue.NewLocations(version, "2026-01-01", version+" register", rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 func TestSnapshotSelection(t *testing.T) {
 	if _, err := api.NewLive(nil, token); err == nil {
 		t.Fatal("missing snapshot source accepted")
@@ -29,92 +39,63 @@ func TestSnapshotSelection(t *testing.T) {
 	h := liveHandler(t, func() *catalogue.Catalogue {
 		calls++
 		if calls == 1 {
-			return catalogue.NewRelease("first", "2024-01-01", []catalogue.Record{{ID: "a"}}, nil)
+			return countries(t, "first", catalogue.Location{ID: "de", Name: "Germany", ISO: "DE", Type: "country"})
 		}
 		return nil
 	})
-	checkProblem(t, request(t, h, "GET", "/v2/places/a"), 401, "unauthorized")
+	const path = "/v1/locations/de"
+	checkProblem(t, request(t, h, "GET", path), 401, "unauthorized")
 	if calls != 0 {
 		t.Fatal("selected snapshot without authentication")
 	}
-	var result migrationDetail[catalogue.Card]
-	readMigrationResponse(t, request(t, h, "GET", "/v2/places/a?version=first", bearer), &result)
-	if calls != 1 || result.release != (release{"first", "2024-01-01"}) || result.Data.ID != "a" {
-		t.Fatalf("snapshot reads: %d, response: %+v", calls, result)
+	w := request(t, h, "GET", path+"?version=first", bearer)
+	var result struct {
+		Version string
+		Data    catalogue.Location
 	}
-	checkProblem(t, request(t, h, "GET", "/v2/places/a", bearer), 503, "temporary_failure")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || calls != 1 || result.Version != "first" || result.Data.ID != "de" ||
+		w.Header().Get("Catalogue-Attribution") != "first register" {
+		t.Fatalf("reads %d, response %s, headers %v", calls, w.Body, w.Header())
+	}
+	checkProblem(t, request(t, h, "GET", path, bearer), 503, "temporary_failure")
 }
 
 func TestSwitchBetweenPages(t *testing.T) {
-	for _, tc := range []struct {
-		prefix string
-		check  func(*testing.T, *httptest.ResponseRecorder, int, string)
-	}{
-		{"/v1", checkError}, {"/v2", checkProblem},
-	} {
-		t.Run(tc.prefix, func(t *testing.T) {
-			records := []catalogue.Record{{ID: "a", Role: "country"}, {ID: "b", Role: "country"}}
-			active := catalogue.NewRelease("first", "2024-01-01", records, nil)
-			current := func() *catalogue.Catalogue { return active }
-			h := liveHandler(t, current)
-			path := tc.prefix + "/countries?limit=1"
-			cursor := getPage(t, h, path).Cursor
-			pinned := path + "&version=first"
-			pinnedCursor := getPage(t, h, pinned).Cursor
-			if cursor == "" || pinnedCursor == "" {
-				t.Fatal("missing continuation")
-			}
-			active = catalogue.NewRelease("second", "2025-01-01", records[1:], nil)
-			next := path + "&cursor=" + cursor
-			for _, target := range []string{pinned, pinned + "&cursor=" + pinnedCursor, next} {
-				tc.check(t, request(t, h, "GET", target, bearer), 410, "version_unavailable")
-			}
-			forged := []byte(next)
-			forged[len(forged)-2] ^= 1
-			tc.check(t, request(t, h, "GET", string(forged), bearer), 400, "invalid_cursor")
-			tc.check(t, request(t, liveHandler(t, current), "GET", next, bearer), 400, "invalid_cursor")
-			var result struct {
-				release
-				page
-			}
-			readMigrationResponse(t, request(t, h, "GET", path+"&version=second", bearer), &result)
-			if result.release != (release{"second", "2025-01-01"}) || len(result.Items) != 1 || result.Items[0].ID != "b" {
-				t.Fatalf("fresh page: %+v", result)
-			}
-		})
+	de := catalogue.Location{ID: "de", Name: "Germany", ISO: "DE", Type: "country"}
+	fr := catalogue.Location{ID: "fr", Name: "France", ISO: "FR", Type: "country"}
+	active := countries(t, "first", fr, de)
+	current := func() *catalogue.Catalogue { return active }
+	h := liveHandler(t, current)
+	const path = "/v1/countries?limit=1"
+	first := getPage(t, h, path)
+	const pinned = path + "&version=first"
+	pinnedCursor := getPage(t, h, pinned).Cursor
+	if first.Cursor == "" || pinnedCursor == "" || len(first.Items) != 1 || first.Items[0].ID != "de" {
+		t.Fatalf("first: %+v", first)
 	}
+	next := path + "&cursor=" + first.Cursor
+	last := getPage(t, h, next)
+	if len(last.Items) != 1 || last.Items[0].ID != "fr" || last.Cursor != "" {
+		t.Fatalf("last: %+v", last)
+	}
+	active = countries(t, "second", fr)
+	for _, target := range []string{pinned, pinned + "&cursor=" + pinnedCursor, next} {
+		w := request(t, h, "GET", target, bearer)
+		checkProblem(t, w, 410, "version_unavailable")
+		if w.Header().Values("Catalogue-Attribution") != nil {
+			t.Fatal("credits sent for an unavailable release")
+		}
+	}
+	checkProblem(t, request(t, liveHandler(t, current), "GET", next, bearer), 400, "invalid_cursor")
+	checkFreshPage(t, request(t, h, "GET", path+"&version=second", bearer))
 }
 
-func TestExportReleaseSwitch(t *testing.T) {
-	district := func(name string) map[string]*catalogue.Record {
-		return map[string]*catalogue.Record{"a": {ID: "a", Role: "district", Names: []catalogue.Name{{Text: name, Role: "label"}}}}
-	}
-	active := catalogue.NewOwnedRelease("first", "2024-01-01", "Oak register", district("Oak"), nil)
-	h := liveHandler(t, func() *catalogue.Catalogue { return active })
-	const path = "/v2/places/a/export"
-	var before, after struct {
-		release
-		Items       []catalogue.Place
-		Attribution string
-	}
-	first := request(t, h, "GET", path, bearer)
-	readMigrationResponse(t, first, &before)
-	active = catalogue.NewOwnedRelease("second", "2025-01-01", "Pine register", district("Pine"), nil)
-	stale := request(t, h, "GET", path+"?version="+before.Version, bearer)
-	checkProblem(t, stale, 410, "version_unavailable")
-	if stale.Header().Values("Catalogue-Attribution") != nil {
-		t.Fatal("credits sent for an unavailable release")
-	}
-	second := request(t, h, "GET", path, bearer)
-	readMigrationResponse(t, second, &after)
-	if before.Attribution != "Oak register" || after.Attribution != "Pine register" ||
-		first.Header().Get("Catalogue-Attribution") != before.Attribution ||
-		second.Header().Get("Catalogue-Attribution") != after.Attribution {
-		t.Fatalf("unexpected attribution: %v, %v", before, after)
-	}
-	if before.release != (release{"first", "2024-01-01"}) || after.release != (release{"second", "2025-01-01"}) ||
-		len(before.Items) != 1 || len(after.Items) != 1 || before.Items[0].Display.Text != "Oak" || after.Items[0].Display.Text != "Pine" {
-		t.Fatalf("unexpected releases: %v, %v", before, after)
+func checkFreshPage(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	var fresh page
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &fresh) != nil || fresh.Version != "second" ||
+		len(fresh.Items) != 1 || fresh.Items[0].ID != "fr" || w.Header().Get("Catalogue-Attribution") != "second register" {
+		t.Fatalf("fresh page: %s, headers: %v", w.Body, w.Header())
 	}
 }
 
@@ -123,23 +104,19 @@ func TestAnonymousDemoReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		path, id string
-	}{
-		{"/v1/countries", "p001"},
-		{"/v2/search?q=munich&role=settlement", "p003"},
-		{"/v2/places/p002/export", "p002"},
+	for _, tc := range []struct{ path, id, name string }{
+		{"/v1/countries?lang=en", "p001", "Germany"},
+		{"/v1/locations?q=munich&type=settlement&lang=ru", "p003", "Мюнхен"},
 	} {
-		t.Run(tc.path, func(t *testing.T) {
-			var got struct {
-				release
-				page
-			}
-			readMigrationResponse(t, request(t, h, "GET", tc.path), &got)
-			if got.release != (release{catalogue.Version, catalogue.ReferenceDate}) || len(got.Items) != 1 || got.Items[0].ID != tc.id {
-				t.Fatalf("unexpected sample: %+v", got)
-			}
-		})
+		w := request(t, h, "GET", tc.path)
+		var got page
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Version != catalogue.Version ||
+			len(got.Items) != 1 || got.Items[0].ID != tc.id || got.Items[0].Name != tc.name {
+			t.Fatalf("unexpected sample: %s", w.Body)
+		}
 	}
-	checkProblem(t, request(t, h, "POST", "/v2/countries"), 405, "method_not_allowed")
+	checkProblem(t, request(t, h, "POST", "/v1/countries"), 405, "method_not_allowed")
+	for _, target := range []string{"/v1/countries?lang=a1", "/v1/countries?lang=Ko", "/v1/locations?country_id=DE", "/v1/locations/ID"} {
+		checkProblem(t, request(t, h, "GET", target), 400, "invalid_request")
+	}
 }
