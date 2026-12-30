@@ -2,26 +2,32 @@
 
 Find places by name and browse their current hierarchy.
 
-```sh
+With Docker running, start the public demo:
+
+```fish
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/haspadar/matilda-geo
 ```
 
-With Docker running, search the German demo without a token. The query uses curl and jq:
+In another terminal, with curl and jq installed:
 
-```sh
+```fish
 curl -fsS 'http://127.0.0.1:8080/v1/locations?q=munich&lang=de' \
   | jq -c '.items[] | {id, type, name}'
 ```
 
 ```json
-{"id":"p002","type":"municipality","name":"München"}
-{"id":"p003","type":"settlement","name":"München"}
+{"id":"csc-27540","type":"city","name":"München"}
 ```
 
-The municipality and settlement have separate IDs. The demo contains a small German sample; the port is published on host loopback.
+[Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database)
+(CSC) supplies the full catalogue, including Germany, for the
+[224 target countries and territories](openspec/specs/source-evaluation/coverage.csv).
+The hand-written demo contains only Germany → Bavaria → Munich and needs no token.
 
-The authenticated service reads an operator-selected local catalogue into memory. The reviewed German distribution is separate from the demo. A pinned CSC import covers the [224 target countries and territories](openspec/specs/source-evaluation/coverage.csv), including Germany from CSC; it remains an offline evaluation candidate and is not approved for installation.
+The full catalogue is installed separately for private use behind Bearer authentication;
+it is never included in Git or the public GHCR image. Public serving and redistribution
+require a separate review of the [source terms](openspec/specs/source-evaluation/evidence.md#international-source).
+The server reads a local catalogue into memory, without a database or live source requests.
+Updates are explicit; failed reloads preserve the previous catalogue.
 
-Catalogue updates are explicit: publish a release, activate it and send `SIGHUP`. Failed reloads keep the previous catalogue. The server does not fetch live data or require a database.
-
-[Integration and API examples](INTEGRATION.md) · [OpenAPI](api/openapi.yaml) · [Development](CONTRIBUTING.md) · [Import and deployment](DEPLOYMENT.md)
+[Integration](INTEGRATION.md) · [OpenAPI](api/openapi.yaml) · [Development](CONTRIBUTING.md) · [Import, deployment and recovery](DEPLOYMENT.md)
