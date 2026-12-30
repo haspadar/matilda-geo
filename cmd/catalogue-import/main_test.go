@@ -180,6 +180,8 @@ func TestCommandFailures(t *testing.T) {
 		{"-country", "DE", "-sample", "-out", path},
 		{"-country", "DE", "-sample", "-config", configPath},
 		{"-country", "DE", "-snapshot", dir},
+		{"-country", "DE", "-distribution", "-sample"},
+		{"-country", "DE", "-distribution", "-config", configPath, "-out", path},
 		{"-country", "DE", "-sample", "-snapshot", dir},
 		{"-country", "DE", "-config", configPath, "-snapshot", dir, "-out", path},
 		{"-country", "DE", "-snapshot", "", "-config", configPath, "-out", path},

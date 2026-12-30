@@ -24,12 +24,13 @@ func main() {
 
 type countryProfile struct {
 	importer.Profile
-	buildSnapshot func(string) ([]byte, error)
+	buildDistribution func(string) ([]byte, error)
+	buildSnapshot     func(string) ([]byte, error)
 }
 
 func selectProfile(country string) (countryProfile, error) {
 	for _, profile := range []countryProfile{
-		{Profile: german.Profile(), buildSnapshot: snapshot.Build},
+		{Profile: german.Profile(), buildSnapshot: snapshot.Build, buildDistribution: snapshot.BuildDistribution},
 	} {
 		if country == profile.ISO {
 			return profile, nil
@@ -45,6 +46,7 @@ func run(args []string, output, status io.Writer) error {
 	config := flags.String("config", "", "snapshot configuration file")
 	dir := flags.String("snapshot", "", "directory of pinned source projections")
 	out := flags.String("out", "", "new candidate file")
+	distribution := flags.Bool("distribution", false, "build a reviewed distribution from -snapshot")
 	sample := flags.Bool("sample", false, "use the bundled example from the repository root")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -60,7 +62,11 @@ func run(args []string, output, status io.Writer) error {
 		return err
 	}
 	if *dir != "" {
-		candidate, err := profile.buildSnapshot(*dir)
+		assemble := profile.buildSnapshot
+		if *distribution {
+			assemble = profile.buildDistribution
+		}
+		candidate, err := assemble(*dir)
 		if err != nil {
 			return err
 		}
@@ -83,6 +89,8 @@ func validateMode(flags *flag.FlagSet, sample bool, dir, config, out string) err
 	provided := make(map[string]bool)
 	flags.Visit(func(f *flag.Flag) { provided[f.Name] = true })
 	switch {
+	case provided["distribution"] && dir == "":
+		return errors.New("-distribution requires -snapshot DIR")
 	case sample:
 		if provided["config"] || provided["out"] || provided["snapshot"] {
 			return errors.New("cannot combine -sample with -config, -snapshot or -out")
