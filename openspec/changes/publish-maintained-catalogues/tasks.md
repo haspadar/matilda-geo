@@ -61,5 +61,5 @@
 - [ ] 9.3c Resolve redistribution terms and test the delivery of applicable notices and database access.
 - [ ] 9.3d Resolve the release size and memory budget. Verify retained versions and memory during reload.
 - [ ] 9.3e Verify country-scoped search and Berlin district exports at the combined cutoff without extending dated claims beyond the evidence.
-- [ ] 9.3f Prepare search keys per release and measure query cost, load time and peak memory while checking result parity.
+- [x] 9.3f Prepare search keys per release and measure query cost, load time and peak memory while checking result parity.
 - [ ] 9.4 Remove the first-page assumption in deployment health checks. Exercise all pages in v1 and v2, including Germany beyond page one, before promoting and rehearsing rollback.

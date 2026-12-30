@@ -118,3 +118,39 @@ OOM events. A separate run without the Go memory limit hit the 256 MiB
 ceiling and the kernel killed the server. An emulated amd64 run also hit
 that ceiling with the soft limit enabled. These results cover reloads and
 readiness probes. They exclude concurrent broad searches and full exports.
+
+### Name search index
+
+The 2026-12-30 trial compared the scan in `25b12c9` with the sorted name index in
+`5d55f5f` on native Linux arm64. The German distribution used 38,049,952
+bytes of JSON. The offline international candidate used 111,519,112 bytes.
+Only the experimental builds raised the input limit to 112 MiB via a Go
+build overlay. The server still accepts at most 48 MiB.
+
+Load each catalogue with `release.Load`. Warm up each query once, then
+average five `Catalogue.Read` calls per process. The table gives medians
+across three processes, excluding HTTP and JSON encoding. Allocation is
+the change in Go's `TotalAlloc` per call.
+
+| Catalogue and query | Matches | Scan | Index | Allocated MiB, scan → index |
+| --- | ---: | ---: | ---: | ---: |
+| German, `berlin`, settlements | 12 | 46.77 ms | 0.82 ms | 21.8 → 2.0 |
+| International, `berlin`, settlements | 18 | 94.99 ms | 0.74 ms | 48.6 → 2.0 |
+| International, `a`, all roles | 11,688 | 127.87 ms | 6.55 ms | 80.5 → 13.0 |
+
+The serialized results matched for 19 search strings across both catalogues
+and four role selections (all roles, settlement, municipality and country).
+Of the 152 comparisons, 62 had matches.
+
+For the international candidate, live heap after GC rose from 87.9 to
+99.1 MiB. In three fresh containers per build, switch between two copies
+differing by a trailing newline three times per container. Use the external
+store profile (768 MiB, no swap, `GOMEMLIMIT=480MiB`), send SIGHUP and
+poll the countries endpoint for the selected version while one client
+repeats the Berlin settlement search with a 60 ms pause between requests.
+Verify each switch with `-check`.
+
+Median startup rose from 933 to 1,198 ms and median reload from 1,039 to
+1,142 ms. Container peaks ranged from 484–522 MiB before indexing and
+490–500 MiB afterwards. No search failed or triggered an OOM event.
+These timings include polling and can vary with host load.
