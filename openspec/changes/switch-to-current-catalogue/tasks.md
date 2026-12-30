@@ -1,0 +1,4 @@
+- [ ] 1. Verify the pinned current release and the transition and recovery sequence.
+- [ ] 2. Remove old source adapters and simplify the runtime, importer and sample.
+- [ ] 3. Replace obsolete instructions and tests with current snapshot checks.
+- [ ] 4. Check release compatibility, demo output, HTTP reads and source attribution.
