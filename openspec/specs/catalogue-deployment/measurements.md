@@ -125,7 +125,7 @@ The 2026-12-30 trial compared the scan in `25b12c9` with the sorted name index i
 `5d55f5f` on native Linux arm64. The German distribution used 38,049,952
 bytes of JSON. The offline international candidate used 111,519,112 bytes.
 Only the experimental builds raised the input limit to 112 MiB via a Go
-build overlay. The server still accepts at most 48 MiB.
+build overlay. At the time of this trial, the standard server accepted at most 48 MiB.
 
 Load each catalogue with `release.Load`. Warm up each query once, then
 average five `Catalogue.Read` calls per process. The table gives medians

@@ -254,9 +254,10 @@ then adds the international selection. It runs offline, preserves existing
 output files and requires an unused output path in an existing directory.
 It writes a JSON report to stdout and an installation warning to stderr.
 
-The result is for internal evaluation only. It exceeds the server's 48 MiB
-uncompressed release limit and is not approved by the deployment allowlist.
-It cannot be installed or served through the documented release tasks.
+The result is for internal evaluation only. It fits the server's
+[release size limits](#operate-a-local-catalogue-store), but is not approved by
+the deployment allowlist. The capacity increase does not authorize installing
+or serving it through the deployment tasks.
 The [candidate evidence](openspec/specs/source-evaluation/evidence.md#combined-candidate)
 records the measured artifact, selection rules, relationship dates and
 publication blockers. No import mode publishes or activates it.
@@ -437,7 +438,10 @@ same user works. Keep the directory, its parents and source inputs protected
 from untrusted writers. The filesystem must support hard links, atomic rename
 and file and directory sync. Network and object stores are not supported.
 
-The input is one regular JSON file, at most 48 MiB before compression. Start
+The input is one regular JSON file, at most 128 MiB before compression.
+A stored gzip artifact must be at most 129 MiB and contain a single gzip member
+expanding to at most 128 MiB. These are capacity limits, not distribution approval.
+Start
 with the fictional [release fixture](internal/release/testdata/first.json).
 Its structure follows [projection.Input and Correction](internal/projection/input.go),
 [Observation and its value types](internal/geography/model.go),
@@ -493,7 +497,9 @@ After the server reports `Listening on http://127.0.0.1:8080`, check it
 `<version>.json.gz` and prints its ID. The ID is `r1-` followed by the SHA-256
 of the exact source bytes. Whitespace changes produce another ID. Publishing
 the same bytes again returns the same ID without replacing the existing file.
-It does not select the release. `-activate <version>` validates that stored
+It does not select the release. Local `-publish` and `-activate` do not check
+the deployment allowlist; successful validation does not authorize distribution.
+`-activate <version>` validates that stored
 release and atomically replaces the `active` selector. It does not notify a
 running server. Do not edit manifests or the selector manually. If activation
 reports a directory sync error, the selector may already have changed. Read
@@ -551,7 +557,8 @@ expected results. The
 restored data through both HTTP versions in process.
 
 Before rolling back the binary, use the current binary to activate a
-compatible release. Versions predating streaming require at most 16 MiB
+compatible release. Versions predating the 128 MiB limit require at most
+48 MiB of uncompressed JSON. Versions predating streaming require at most 16 MiB
 of uncompressed JSON. Versions predating district support also require a
 release without districts. Keep a compatible release for each rollback
 target or the older binary may fail at startup.

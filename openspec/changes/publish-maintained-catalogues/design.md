@@ -290,6 +290,9 @@ and MO and the eleven additional targets with no candidate settlements.
 A low population or an existing municipal identity does not disqualify a
 separate populated place. Treat zero in the GeoNames extract as unknown. These candidate roles require review before publication.
 
-Validate the complete projection offline. Keep the existing size bound
-for installable releases and the independent deployment allowlist. Measure
-the serialized candidate before designing storage and reload changes.
+Validate the complete projection offline. The [release size limits](../../../DEPLOYMENT.md#operate-a-local-catalogue-store)
+allow 128 MiB of JSON and a 129 MiB gzip artifact for capacity trials.
+Keep the independent deployment allowlist: fitting these limits does not
+authorize installing or distributing the candidate. Local `-publish` validates
+the artifact without enforcing that allowlist. Measure reloads under the
+deployment memory profile before qualifying a larger catalogue.
