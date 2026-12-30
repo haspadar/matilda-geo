@@ -255,7 +255,7 @@ The deployment SHALL accept only approved distribution versions, preserve the ac
 ### Requirement: Limit the maintained catalogue to the agreed coverage
 
 The target for the maintained catalogue SHALL be the exact set of 125 country
-and territory codes in the `openspec/specs/source-evaluation/coverage.csv`.
+and territory codes in `openspec/specs/source-evaluation/coverage.csv`.
 Each code SHALL have one distinct country-level identity. New coverage requires
 an explicit change to the list. A source refresh SHALL NOT expand it implicitly.
 
