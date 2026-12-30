@@ -150,7 +150,7 @@ FAKE
 chmod +x "$work/bin/curl"
 export PATH="$work/bin:$PATH"
 host() {
-    { printf 'approved=(%q %q)\n' "$a" "$b"; cat "$root/scripts/release-host.sh"; } | env HOME="$work/home" bash -s -- "$CAT_PORT" "$@"
+    { printf 'approved=(%q %q %q)\n' "$a" "$b" "${legacy:-$a}"; cat "$root/scripts/release-host.sh"; } | env HOME="$work/home" bash -s -- "$CAT_PORT" "$@"
 }
 upload() {
     local version=$1
@@ -196,16 +196,16 @@ assert_selected "$a"
 grep -Fq 'Previous catalogue restored' "$work/error"
 printf 'PASS failed reload restored the previous catalogue without sample fallback\n'
 image_before=$(jq -r '.[0].Image' "$work/runtime/info")
-printf '30' >"$work/delay-reload"
+printf '60' >"$work/delay-reload"
 if PATH="$work/fast:$PATH" upload "$b" >"$work/error" 2>&1; then exit 1; fi
 grep -Fq 'Selected catalogue failed readiness' "$work/error"
 grep -Fq 'Previous catalogue restored' "$work/error"
 assert_selected "$a"
-printf '29' >"$work/delay-reload"
+printf '59' >"$work/delay-reload"
 PATH="$work/fast:$PATH" upload "$b"
 [[ ! -e $work/delay-reload && ! -e $work/runtime/pending ]]
 assert_selected "$b"
-printf 'PASS external catalogue became ready on the last of 30 attempts\n'
+printf 'PASS external catalogue became ready on the last of 60 attempts\n'
 host catalogue-rollback
 assert_selected "$a"
 [[ $(jq -r '.[0].Image' "$work/runtime/info") == "$image_before" ]]
@@ -227,6 +227,24 @@ assert_selected "$a"
 upload "$b"
 assert_selected "$b"
 printf 'PASS corrupt upload was rejected and a corrected retry succeeded\n'
+# A retained legacy manifest may be valid for an older image only. Refuse it
+# before changing the selector, committed history or the serving snapshot.
+cp internal/release/testdata/legacy.json "$work/legacy.json"
+legacy="r1-$(openssl dgst -sha256 "$work/legacy.json" | awk '{print $NF}')"
+gzip -c "$work/legacy.json" >"$work/state/catalogue/$legacy.json.gz"
+chmod 644 "$work/state/catalogue/$legacy.json.gz"
+cp "$work/state/catalogue-history" "$work/compatible-history"
+printf '%s\n' "$b" "$legacy" >"$work/state/catalogue-history"
+cp "$work/state/catalogue-history" "$work/before-rollback-history"
+cp "$work/state/catalogue/active" "$work/before-rollback-active"
+if host catalogue-rollback >"$work/error" 2>&1; then exit 1; fi
+grep -Fq 'Catalogue is corrupt or incompatible with the service image' "$work/error"
+grep -Fq 'unknown object member name "Places"' "$work/error" || { cat "$work/error" >&2; exit 1; }
+cmp "$work/before-rollback-active" "$work/state/catalogue/active"
+cmp "$work/before-rollback-history" "$work/state/catalogue-history"
+assert_selected "$b"
+mv "$work/compatible-history" "$work/state/catalogue-history"
+printf 'PASS incompatible rollback preserved selection, history and HTTP\n'
 # The post-commit sync failure must preserve agreement between history and selection.
 export CAT_SYNC_FAIL="$work/home/.local/share/matilda-geo"
 if host catalogue-rollback >"$work/error" 2>&1; then exit 1; fi

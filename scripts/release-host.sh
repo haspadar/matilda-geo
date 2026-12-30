@@ -158,7 +158,7 @@ health() {
 }
 ready() {
     local attempt attempts=15
-    [[ -z $catalogue_version ]] || attempts=30
+    [[ -z $catalogue_version ]] || attempts=60
     for ((attempt=0; attempt<attempts; attempt++)); do
         if health "$1"; then return 0; fi
         sleep 1
