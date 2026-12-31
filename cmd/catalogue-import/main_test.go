@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,18 +68,46 @@ func TestCSCReportFailureAfterSave(t *testing.T) {
 	}
 }
 
-func TestBundledAmsterdamDistricts(t *testing.T) {
+func bundledLocations(t *testing.T) []catalogue.Location {
+	t.Helper()
 	source := []catalogue.Location{
 		{ID: "csc-77340", CountryID: "nl", StateID: "csc-state-2612", Name: "Amsterdam", Type: "city"},
 		{ID: "csc-77341", CountryID: "nl", StateID: "csc-state-2612", Name: "Amsterdam-Zuidoost", Type: "section", ParentID: "csc-77340"},
+		{ID: "csc-30620", CountryID: "dk", StateID: "csc-state-1530", Name: "Copenhagen", Type: "capital"},
+		{ID: "csc-state-4991", CountryID: "fr", Name: "Doubs", Type: "state"},
 	}
 	rows, err := csc.Merge(source, defaultChanges)
-	if err != nil || len(rows) != 9 {
-		t.Fatalf("Amsterdam: %d rows, %v", len(rows), err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(rows[1].Aliases) != 1 || rows[1].Aliases[0] != "Zuidoost" {
-		t.Fatal(rows[1])
+	return rows
+}
+
+func TestBundledLocalities(t *testing.T) {
+	rows := bundledLocations(t)
+	for _, want := range []catalogue.Location{
+		{ID: "local-copenhagen-valby", CountryID: "dk", Name: "Valby", Type: "section", TypeLocal: "bydel",
+			ParentID: "csc-30620", StateID: "csc-state-1530"},
+		{ID: "local-doubs-abbans-dessus", CountryID: "fr", Name: "Abbans-Dessus", Type: "municipality", TypeLocal: "commune",
+			ParentID: "csc-state-4991", StateID: "csc-state-4991", Aliases: []string{"Abbans Dessus"}},
+	} {
+		t.Run(want.Name, func(t *testing.T) {
+			i := slices.IndexFunc(rows, func(row catalogue.Location) bool { return row.ID == want.ID })
+			if i < 0 {
+				t.Fatalf("missing location %s", want.ID)
+			}
+			got := rows[i]
+			if got.Name != want.Name || got.Type != want.Type || got.TypeLocal != want.TypeLocal ||
+				got.ParentID != want.ParentID || got.CountryID != want.CountryID || got.StateID != want.StateID ||
+				!slices.Equal(got.Aliases, want.Aliases) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
 	}
+}
+
+func TestBundledAmsterdamDistricts(t *testing.T) {
+	rows := bundledLocations(t)
 	want := map[string]string{"csc-77341": "Amsterdam-Zuidoost",
 		"local-amsterdam-centrum":    "Centrum",
 		"local-amsterdam-oost":       "Oost",
@@ -87,13 +116,22 @@ func TestBundledAmsterdamDistricts(t *testing.T) {
 		"local-amsterdam-zuid":       "Zuid",
 		"local-amsterdam-nieuw-west": "Nieuw-West",
 		"local-amsterdam-westpoort":  "Westpoort"}
-	for _, row := range rows[1:] {
+	for _, row := range rows {
+		if row.ParentID != "csc-77340" {
+			continue
+		}
+		if row.ID == "csc-77341" && !slices.Equal(row.Aliases, []string{"Zuidoost"}) {
+			t.Fatal(row)
+		}
 		if want[row.ID] != row.Name {
 			t.Fatalf("unexpected district %s %s", row.ID, row.Name)
 		}
 		delete(want, row.ID)
-		if row.ParentID != source[0].ID || row.StateID != source[0].StateID || row.Type != "section" {
+		if row.CountryID != "nl" || row.StateID != "csc-state-2612" || row.Type != "section" {
 			t.Fatal(row)
 		}
+	}
+	if len(want) != 0 {
+		t.Errorf("missing districts: %v", want)
 	}
 }
