@@ -36,8 +36,8 @@ fi
 
 if [[ -n ${CSC_INPUT_DIR:-} ]]; then
     task catalogue:import CSC_DIR="$CSC_INPUT_DIR" OUT="$dir/current.json" >"$dir/report"
-    echo "14d899d95802cf4968f95f8324a037a1c88332dfdac4dd6ae91ea586ea9d34d8  $dir/current.json" | shasum -a 256 -c -
-    jq -e '.locations == 184020 and (.coverage |
+    echo "9a82af65cfedf48f7c9b5f438da0b64f195f6fd9d81c2e528fee3123c19e9a76  $dir/current.json" | shasum -a 256 -c -
+    jq -e '.locations == 184022 and (.coverage |
         .target_codes == 224 and .target_countries == 224 and .target_city_rows == 178543 and
         .target_positive_population == 164442 and .out_of_scope_city_rows == 3 and
         .target_missing_population == 14086 and .target_zero_population == 15 and

@@ -17,9 +17,8 @@ before reading it. Keep the three original files together.
 The [scope](coverage.csv) includes 224 of 250 countries and territories.
 The importer selects the in-scope regions and places without a population
 threshold. Historical, abandoned and destroyed places are excluded.
-Macao has a country record but no city rows in this release. The
-[local changes](../../../cmd/catalogue-import/additions.json) supply seven
-Amsterdam districts and a short name for Amsterdam-Zuidoost.
+Macao has a country record but no city rows in this release.
+[Bundled local changes](#bundled-local-changes) supplement this snapshot.
 
 The scope CSV selects codes and source columns from the [3 December 2026
 GeoNames snapshot][geo26] converted to Parquet by [do-me][mirror].
@@ -27,6 +26,19 @@ The extract retains [GeoNames](https://www.geonames.org/) attribution
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 `XK` is a catalogue code, without an assertion of ISO assignment.
 GeoNames identifiers in the selection file are not served as place IDs.
+
+## Bundled local changes
+
+The [local changes](../../../cmd/catalogue-import/additions.json) add Amsterdam
+districts and a short name for Amsterdam-Zuidoost, plus these reviewed places:
+
+- `local-copenhagen-valby`: Valby, a `section` (`bydel`) under Copenhagen.
+  The municipal [Valby district plan](https://valbylokaludvalg.kk.dk/dit-lokaludvalg/publikationer/valbys-bydelsplan-2023)
+  identifies Valby as a district
+- `local-doubs-abbans-dessus`: Abbans-Dessus, a `municipality` (`commune`)
+  under Doubs. [INSEE](https://www.insee.fr/fr/metadonnees/geographie/commune/25002-abbans-dessus)
+  identifies commune 25002 in Doubs. `Abbans Dessus` is a local search alias
+  for the official hyphenated name
 
 ## Use and updates
 
