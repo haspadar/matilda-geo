@@ -40,6 +40,12 @@ districts and a short name for Amsterdam-Zuidoost, plus these reviewed places:
   identifies commune 25002 in Doubs. `Abbans Dessus` is a local search alias
   for the official hyphenated name
 
+- The Brussels-Capital Region lists its municipalities in
+  [French names](https://be.brussels/en/about-region/structure-and-organisations/local-authorities-and-municipalities/municipalities)
+  and [Dutch](https://be.brussels/nl/node/611). The pinned source already includes
+  Brussels and Anderlecht. The other municipalities use `local-brussels-` IDs
+  under `csc-state-1376` with both language forms for lookup and display.
+
 ## Use and updates
 
 The full CSC release is for private operation. Successful catalogue reads

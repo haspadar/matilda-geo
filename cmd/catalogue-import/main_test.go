@@ -74,6 +74,7 @@ func bundledLocations(t *testing.T) []catalogue.Location {
 		{ID: "csc-77340", CountryID: "nl", StateID: "csc-state-2612", Name: "Amsterdam", Type: "city"},
 		{ID: "csc-77341", CountryID: "nl", StateID: "csc-state-2612", Name: "Amsterdam-Zuidoost", Type: "section", ParentID: "csc-77340"},
 		{ID: "csc-30620", CountryID: "dk", StateID: "csc-state-1530", Name: "Copenhagen", Type: "capital"},
+		{ID: "csc-state-1376", CountryID: "be", Name: "Brussels-Capital", Type: "state"},
 		{ID: "csc-state-4991", CountryID: "fr", Name: "Doubs", Type: "state"},
 	}
 	rows, err := csc.Merge(source, defaultChanges)
@@ -133,5 +134,22 @@ func TestBundledAmsterdamDistricts(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Errorf("missing districts: %v", want)
+	}
+}
+
+func TestBrusselsMunicipalities(t *testing.T) {
+	names := map[string]string{}
+	for _, row := range bundledLocations(t) {
+		if row.ParentID != "csc-state-1376" {
+			continue
+		}
+		if row.Type != "municipality" || row.CountryID != "be" || row.StateID != row.ParentID ||
+			row.Translations["fr"] != row.Name || row.Translations["nl"] == "" {
+			t.Fatalf("incomplete municipality: %+v", row)
+		}
+		names[row.Name] = row.Translations["nl"]
+	}
+	if len(names) != 17 || names["Watermael-Boitsfort"] != "Watermaal-Bosvoorde" || names["Ixelles"] != "Elsene" {
+		t.Errorf("unexpected Brussels additions: %v", names)
 	}
 }
